@@ -44,6 +44,7 @@ type Unidad struct {
 	NumSerie    string `json:"numSerie"`
 	FechaAlta   string `json:"fechaAlta"` // AAAA-MM-DD
 	UsosPrevios int    `json:"usosPrevios"`
+	Usos        int    `json:"usos"` // usos previos + cirugías cerradas (calculado)
 }
 
 // Tarifa es el costo por hora vigente desde una fecha.

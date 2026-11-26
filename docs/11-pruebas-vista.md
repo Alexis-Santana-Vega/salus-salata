@@ -243,3 +243,39 @@ Cambio del usuario (2026-11-26): ventana de horas completas y sin "programar de 
 Recorrido 2026-11-26 (cambio de horas completas, 2.1 y 2.6): por API (`prueba-integracion.sh`, 248/248) C6, C9, C11, C18, P5, D19, D20, T1–T6 y T8; en vista con `qa-admin` C6 (la devolución ofrece 13:20 · 4 h, 14:20 · 5 h…), C9 (Morcelador deshabilitado "Sin unidades libres · ocupadas en CIR-001-26"), C11 (técnico deshabilitado con el folio), C15, P6 (fin 13:00), D21, T1–T3, T5 y T7 (móvil). Pendientes en vista: el tope de cantidad (C16) y el aviso cuando un equipo ya elegido deja de estar libre (C17).
 
 Recorrido completo de flujos 2026-11-26 (navegador integrado, `qa-admin`): C2, C16 (tope en las unidades libres, "+" deshabilitado), C17 (al cambiar la fecha: "Solo queda 1 unidad libre en este horario" y no guarda), C18/R2 (reprogramar sin cambios conserva su unidad), R4/T6 (cancelar libera la unidad en el tablero), filtro por estado, R6 por URL ("Esta cirugía ya no se puede reprogramar"), R7 en vista (toast con el folio), P5, D19, hospitales del doctor primero con "Opera aquí" y tablero en modo oscuro: ✔. Corrección: en la tabla de cirugías el folio, la fecha, el horario, el estado y el total ya no se parten en dos líneas (`nowrap`).
+
+## 3.1–3.3 Entregas y devoluciones
+
+| # | Caso | Esperado | Resultado |
+|---|---|---|---|
+| ED1 | Lista de hoy | Entregas y devoluciones del día por hora, con su tipo, folio, procedimiento, hospital y situación | ✔ |
+| ED2 | Cambiar de día | Muestra las de ese día | ✔ |
+| ED3 | Entrega de un día anterior sin confirmar | Sale en hoy como atrasada | ✔ |
+| ED4 | Iniciar entrega | Estado En entrega; stock baja en las piezas llevadas; la unidad sale En tránsito en el tablero | ✔ |
+| ED5 | Iniciar entrega sin stock suficiente | Aviso con el insumo y las piezas; no cambia nada | ✔ |
+| ED6 | Marcar y desmarcar elementos | El avance "N de M" cambia y se guarda (al recargar sigue igual) | ✔ |
+| ED7 | Confirmar con elementos sin revisar | Botón deshabilitado; por API 409 | ✔ |
+| ED8 | Confirmar sin quién recibe | Error en el campo | ✔ |
+| ED9 | Confirmar entrega | Estado En hospital; la unidad sale En hospital ‹hospital›; vuelve a la lista con la entrega confirmada | ✔ |
+| ED10 | Iniciar devolución | Revisión con unidades e insumos (sin personal), retornó 0 de N | ✔ |
+| ED11 | Retornadas más que llevadas o negativas | No deja (tope en llevadas); por API 422 | ✔ |
+| ED12 | Confirmar devolución con 1 de 3 retornadas | Estado Devuelta; stock sube 1; cotización final cobra 2 piezas | ✔ |
+| ED13 | Cotización final | Equipo igual que la inicial; insumos solo consumidas; total correcto | ✔ |
+| ED14 | Tablero tras devolver | La unidad vuelve a Disponible (almacén) | ✔ |
+| ED15 | Cerrar cirugía | Estado Cerrada; los usos de la unidad suben 1 | ✔ |
+| ED16 | Saltos no permitidos (confirmar sin iniciar, cerrar una programada, reprogramar en entrega) | 409 | ✔ |
+| ED17 | Cancelar o reprogramar una En entrega | No se ofrece; por API 409 | ✔ |
+| ED18 | Doctor (rol) | 403 | ✔ |
+| ED19 | Volver a la lista desde la revisión | Regresa sin perder lo marcado | ✔ |
+| ED20 | Móvil 375 px | Lista y revisión sin scroll horizontal; checks grandes; acción fija abajo | ✔ |
+
+| # | Ficha según el momento | Esperado | Resultado |
+|---|---|---|---|
+| F1 | Programada | Botón "Iniciar entrega" (además de Reprogramar y Cancelar) | ✔ |
+| F2 | En entrega | "Continuar entrega" | ✔ |
+| F3 | En hospital | Resumen de la entrega (hora, quién recibió) y "Iniciar devolución" | ✔ |
+| F4 | Devuelta | Resumen de entrega y devolución, insumos con retornadas y consumidas, cotización inicial y final, "Cerrar cirugía" | ✔ |
+| F5 | Cerrada | Solo resumen, sin acciones | ✔ |
+| F6 | Móvil | Una columna, acción principal fija abajo | ✔ |
+
+Recorrido 2026-11-26 (Fase 3): por API (`prueba-integracion.sh`, 323/323) ED1–ED18; en vista con `qa-admin` el flujo completo de una cirugía de hoy: lista del día → Iniciar entrega (stock 10→7 y 10→8, unidades En tránsito) → marcar y recargar (se conserva) → confirmar sin quién recibe (error) → contacto sugerido → confirmada (En hospital) → ficha F3 → Iniciar devolución → retornó con tope en las llevadas → confirmar (stock +1, cotización final $6,900 contra $7,250 inicial, unidades Disponibles) → ficha F4 → Cerrar (F5, usos +1); en móvil la lista, la revisión y el aviso de stock insuficiente (ED5, ED20). Corrección: ya no se puede programar más piezas de las que hay en stock (el campo se recorta al stock y el back responde 422 en `insumos[N].piezas`); al iniciar la entrega se vuelve a validar por si otra salida lo consumió.

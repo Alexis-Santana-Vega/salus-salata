@@ -11,6 +11,7 @@ export interface Unidad {
   numSerie: string
   fechaAlta: string // AAAA-MM-DD
   usosPrevios: number
+  usos?: number // usos previos + cirugías cerradas (calculado por el back)
 }
 
 // Fila del formulario: sin id es nueva (aún sin clave).
@@ -20,6 +21,7 @@ export interface DatosUnidad {
   numSerie: string
   fechaAlta: string
   usosPrevios: string
+  usos?: number // solo lectura
 }
 
 export interface Equipo {

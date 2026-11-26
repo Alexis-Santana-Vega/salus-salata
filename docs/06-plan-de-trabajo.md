@@ -100,6 +100,13 @@ Cada paso se entrega y se revisa antes de seguir.
 
 **Listo cuando:** llevo una cirugía de Programada a Cerrada desde el celular y veo la cotización final y el stock ajustado.
 
+| Paso | Qué entrega | Listo cuando |
+|---|---|---|
+| **3.1 Flujo en el back** ✅ | Migración 0019 (revisión por elemento, datos de entrega, devolución y cierre), estados Programada → En entrega → En hospital → Devuelta → Cerrada, stock (sale al iniciar la entrega, regresa lo retornado), cotización final, lista del día y usos por unidad | Matriz ED1–ED20 por API |
+| **3.2 Vista Entregas y devoluciones** ✅ | Lista del día (con atrasadas) → revisión a pantalla completa por elemento con check manual, piezas retornadas, quién recibe o entrega → regreso a la lista | Matriz ED en vista, web y móvil |
+| **3.3 Ficha según el momento** ✅ | Botón principal según el estado (Iniciar entrega, Continuar entrega, Iniciar devolución, Cerrar cirugía), resumen confirmado (hora, quién, cantidades), insumos con retornados, cotización inicial y final | Matriz F1–F6 |
+| **3.4 Cierre** ✅ | Criterio de la fase: de Programada a Cerrada desde el celular, cotización final y stock ajustado; integración y docs | Criterio de la fase |
+
 ### Fase 4 · Mantenimiento y semáforo
 **Entrega:** el equipo se cuida solo con avisos.
 - Ficha de equipo/unidad: ubicación, reservas, historial de uso, historial de mantenimiento.

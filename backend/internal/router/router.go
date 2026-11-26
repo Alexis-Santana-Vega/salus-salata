@@ -81,6 +81,16 @@ func Setup(app *fiber.App, d Deps) {
 	cg.Put("/:id", cir.Reprogramar)
 	cg.Post("/:id/cancelacion", cir.Cancelar)
 
+	// --- Entregas y devoluciones (Sysadmin y Admin) ---
+	cg.Post("/:id/entrega/inicio", cir.IniciarEntrega)
+	cg.Post("/:id/entrega/confirmacion", cir.ConfirmarEntrega)
+	cg.Post("/:id/devolucion/inicio", cir.IniciarDevolucion)
+	cg.Post("/:id/devolucion/confirmacion", cir.ConfirmarDevolucion)
+	cg.Post("/:id/cierre", cir.Cerrar)
+	cg.Get("/:id/revision/:etapa", cir.Revision)
+	cg.Put("/:id/revision/:etapa/items/:itemId", cir.MarcarItem)
+	v1.Group("/entregas-devoluciones", admin...).Get("", cir.Dia)
+
 	// --- Disponibilidad y tablero de unidades (Sysadmin y Admin) ---
 	disp := handler.DisponibilidadHandler{Svc: d.Disponibilidad}
 	dg := v1.Group("/disponibilidad", admin...)

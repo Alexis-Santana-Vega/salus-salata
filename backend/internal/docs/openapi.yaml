@@ -28,6 +28,8 @@ tags:
     description: Administración de usuarios (Sysadmin)
   - name: Cirugías
     description: Programar, listar, reprogramar y cancelar cirugías (Sysadmin y Admin)
+  - name: Entregas y devoluciones
+    description: Iniciar y confirmar la entrega y la devolución, revisión por elemento, cierre y lista del día (Sysadmin y Admin)
   - name: Disponibilidad
     description: Unidades y técnicos libres en una ventana y tablero de unidades (Sysadmin y Admin)
 paths:
@@ -668,6 +670,165 @@ paths:
         '404': { $ref: '#/components/responses/Error' }
         '409': { $ref: '#/components/responses/Error' }
 
+  /cirugias/{id}/entrega/inicio:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    post:
+      tags: [Entregas y devoluciones]
+      summary: Iniciar entrega (Programada → En entrega)
+      description: |
+        Solo `PROGRAMADA` (otro estado → 409 `CONFLICT`). Con equipo "Sin unidad" → 409. Valida el stock de cada insumo
+        (si no alcanza → 409 `CONFLICT` "Stock insuficiente de X: hay N, se llevan M", un `details` por insumo `insumos.N`, y no cambia nada).
+        Descuenta las piezas llevadas, crea la revisión de la entrega (unidades, insumos y personal) y responde la revisión.
+      operationId: iniciarEntrega
+      security: [{ bearer: [] }]
+      responses:
+        '200': { $ref: '#/components/responses/Revision' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+  /cirugias/{id}/entrega/confirmacion:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    post:
+      tags: [Entregas y devoluciones]
+      summary: Confirmar entrega (En entrega → En hospital)
+      description: |
+        Solo `EN_ENTREGA`. Con elementos sin revisar → 409 `FALTAN_REVISAR` ("Faltan N elementos por revisar").
+        Marca cada unidad como entregada y guarda quién recibe en el hospital.
+      operationId: confirmarEntrega
+      security: [{ bearer: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [recibe]
+              properties:
+                recibe: { type: string, maxLength: 120, description: 'Nombre de quien recibe (regla nombre)' }
+      responses:
+        '200': { $ref: '#/components/responses/Cirugia' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+  /cirugias/{id}/devolucion/inicio:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    post:
+      tags: [Entregas y devoluciones]
+      summary: Iniciar devolución (sigue En hospital)
+      description: Solo `EN_HOSPITAL`. Crea la revisión de unidades e insumos (0 retornados). Si ya se inició responde la misma revisión.
+      operationId: iniciarDevolucion
+      security: [{ bearer: [] }]
+      responses:
+        '200': { $ref: '#/components/responses/Revision' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+  /cirugias/{id}/devolucion/confirmacion:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    post:
+      tags: [Entregas y devoluciones]
+      summary: Confirmar devolución (En hospital → Devuelta)
+      description: |
+        Solo `EN_HOSPITAL` con la devolución iniciada; con elementos sin revisar → 409 `FALTAN_REVISAR`.
+        Guarda los retornados de cada insumo y los suma al stock, marca cada unidad como devuelta y guarda la
+        cotización final (equipo igual que la inicial; insumos por piezas consumidas al precio de la inicial).
+      operationId: confirmarDevolucion
+      security: [{ bearer: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [entrega]
+              properties:
+                entrega: { type: string, maxLength: 120, description: 'Nombre de quien entrega en el hospital (regla nombre)' }
+      responses:
+        '200': { $ref: '#/components/responses/Cirugia' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+  /cirugias/{id}/cierre:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    post:
+      tags: [Entregas y devoluciones]
+      summary: Cerrar cirugía (Devuelta → Cerrada)
+      description: Solo `DEVUELTA`. Cada unidad suma un uso.
+      operationId: cerrarCirugia
+      security: [{ bearer: [] }]
+      responses:
+        '200': { $ref: '#/components/responses/Cirugia' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+  /cirugias/{id}/revision/{etapa}:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+      - $ref: '#/components/parameters/Etapa'
+    get:
+      tags: [Entregas y devoluciones]
+      summary: Revisión de una etapa
+      description: 404 si la etapa no se ha iniciado. `confirmable` = etapa abierta y todo revisado.
+      operationId: obtenerRevision
+      security: [{ bearer: [] }]
+      responses:
+        '200': { $ref: '#/components/responses/Revision' }
+        '404': { $ref: '#/components/responses/Error' }
+  /cirugias/{id}/revision/{etapa}/items/{itemId}:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+      - $ref: '#/components/parameters/Etapa'
+      - { name: itemId, in: path, required: true, schema: { type: string, format: uuid } }
+    put:
+      tags: [Entregas y devoluciones]
+      summary: Marcar o desmarcar un elemento
+      description: |
+        Solo con la etapa abierta (entrega: `EN_ENTREGA`; devolución: `EN_HOSPITAL` iniciada), si no 409.
+        `retornados` solo en insumos de la devolución, de 0 a las piezas llevadas (si no 422 en `retornados`). Método MANUAL.
+      operationId: marcarElemento
+      security: [{ bearer: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [revisado]
+              properties:
+                revisado: { type: boolean }
+                retornados: { type: integer, minimum: 0 }
+      responses:
+        '200':
+          description: Elemento
+          content:
+            application/json:
+              schema: { type: object, properties: { data: { $ref: '#/components/schemas/ItemRevision' } } }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+  /entregas-devoluciones:
+    get:
+      tags: [Entregas y devoluciones]
+      summary: Lista del día
+      description: |
+        Entregas y devoluciones de las cirugías no canceladas de la fecha (México), por fecha y hora. Si la fecha es hoy
+        agrega las atrasadas (`atrasada: true`): entregas Programada/En entrega y devoluciones En hospital de días anteriores.
+        `total` es el de la revisión o, si no se ha iniciado, los elementos que tendrá.
+      operationId: listarEntregasDevoluciones
+      security: [{ bearer: [] }]
+      parameters:
+        - { name: fecha, in: query, description: 'AAAA-MM-DD (hoy si no viene)', schema: { type: string, format: date } }
+      responses:
+        '200':
+          description: Movimientos del día
+          content:
+            application/json:
+              schema: { type: object, properties: { data: { type: array, items: { $ref: '#/components/schemas/MovimientoDia' } } } }
+        '403': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+
   /disponibilidad/equipos:
     get:
       tags: [Disponibilidad]
@@ -767,6 +928,7 @@ components:
     Desde: { name: desde, in: query, required: true, description: "Inicio de la ventana, hora de México (AAAA-MM-DDTHH:MM)", schema: { type: string, example: "2026-12-10T09:20" } }
     Hasta: { name: hasta, in: query, required: true, description: "Fin de la ventana, hora de México; debe ser después de desde (si no, 422 en hasta)", schema: { type: string, example: "2026-12-10T14:20" } }
     CirugiaExcluida: { name: cirugiaId, in: query, description: "Cirugía que no cuenta (la que se reprograma)", schema: { type: string, format: uuid } }
+    Etapa: { name: etapa, in: path, required: true, schema: { type: string, enum: [entrega, devolucion] } }
   requestBodies:
     Cirugia:
       required: true
@@ -999,6 +1161,8 @@ components:
               nombre: { type: string }
               unidadId: { type: [string, 'null'], format: uuid }
               unidadClave: { type: [string, 'null'] }
+              entregadoEn: { type: [string, 'null'], format: date-time }
+              devueltoEn: { type: [string, 'null'], format: date-time }
         insumos:
           type: array
           items:
@@ -1010,10 +1174,88 @@ components:
               unidad: { type: string }
               piezas: { type: integer }
               precio: { type: number }
+              retornados: { type: [integer, 'null'], description: null hasta confirmar la devolución }
+              consumidos: { type: [integer, 'null'], description: piezas − retornados; null hasta confirmar la devolución }
         cotizacionInicial: { $ref: '#/components/schemas/Cotizacion' }
+        registroEntrega:
+          description: 'null hasta iniciar la entrega ("entrega" es la hora)'
+          oneOf:
+            - type: 'null'
+            - allOf:
+                - $ref: '#/components/schemas/Momento'
+                - { type: object, properties: { recibe: { type: [string, 'null'] } } }
+        registroDevolucion:
+          description: null hasta iniciar la devolución
+          oneOf:
+            - type: 'null'
+            - allOf:
+                - $ref: '#/components/schemas/Momento'
+                - { type: object, properties: { entrega: { type: [string, 'null'], description: Quién entregó en el hospital } } }
+        cerradaEn: { type: [string, 'null'], format: date-time }
+        cerradaPor: { type: [string, 'null'] }
+        cotizacionFinal:
+          description: null hasta confirmar la devolución
+          oneOf: [{ type: 'null' }, { $ref: '#/components/schemas/Cotizacion' }]
         creadoPor: { type: string, description: Nombre del usuario que la programó }
         creadoEn: { type: string, format: date-time }
         actualizadoEn: { type: string, format: date-time }
+    Momento:
+      type: object
+      properties:
+        iniciadaEn: { type: [string, 'null'], format: date-time }
+        iniciadaPor: { type: [string, 'null'], description: Nombre del usuario }
+        confirmadaEn: { type: [string, 'null'], format: date-time }
+        confirmadaPor: { type: [string, 'null'] }
+    MovimientoDia:
+      type: object
+      properties:
+        tipo: { type: string, enum: [ENTREGA, DEVOLUCION] }
+        cirugiaId: { type: string, format: uuid }
+        folio: { type: string }
+        procedimiento: { type: string }
+        hospital: { type: string }
+        hora: { type: string, example: '09:00' }
+        fecha: { type: string, format: date }
+        estado: { $ref: '#/components/schemas/EstadoCirugia' }
+        situacion: { type: string, enum: [PENDIENTE, EN_CURSO, CONFIRMADA] }
+        atrasada: { type: boolean }
+        revisados: { type: integer }
+        total: { type: integer }
+    ItemRevision:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        tipo: { type: string, enum: [EQUIPO, INSUMO, PERSONAL] }
+        nombre: { type: string }
+        clave: { type: [string, 'null'], description: Clave de la unidad o del insumo (null en personal) }
+        detalle: { type: string, description: 'Marca/modelo del equipo, unidad de medida del insumo o puesto del técnico' }
+        llevados: { type: [integer, 'null'], description: Solo insumos }
+        retornados: { type: [integer, 'null'], description: Solo insumos en la devolución }
+        revisado: { type: boolean }
+        revisadoEn: { type: [string, 'null'], format: date-time }
+    Revision:
+      type: object
+      properties:
+        cirugiaId: { type: string, format: uuid }
+        folio: { type: string }
+        etapa: { type: string, enum: [ENTREGA, DEVOLUCION] }
+        estado: { $ref: '#/components/schemas/EstadoCirugia' }
+        procedimiento: { type: string }
+        hospital:
+          type: object
+          properties:
+            id: { type: string, format: uuid }
+            nombre: { type: string }
+            contactos: { type: array, items: { type: object, properties: { nombre: { type: string }, telefono: { type: [string, 'null'] } } } }
+        hora: { type: string, description: Hora de entrega o de devolución según la etapa }
+        fecha: { type: string, format: date }
+        iniciadaEn: { type: string, format: date-time }
+        confirmadaEn: { type: [string, 'null'], format: date-time }
+        persona: { type: [string, 'null'], description: Quién recibe (entrega) o quién entrega (devolución) }
+        confirmable: { type: boolean }
+        revisados: { type: integer }
+        total: { type: integer }
+        items: { type: array, items: { $ref: '#/components/schemas/ItemRevision' } }
     CirugiaResumen:
       type: object
       properties:
@@ -1035,6 +1277,7 @@ components:
         numSerie: { type: string }
         fechaAlta: { type: string, format: date }
         usosPrevios: { type: integer }
+        usos: { type: integer, readOnly: true, description: Usos previos + cirugías cerradas donde estuvo }
     Tarifa:
       type: object
       properties:
@@ -1256,8 +1499,8 @@ components:
               enum:
                 [BAD_REQUEST, VALIDATION_ERROR, UNAUTHORIZED, INVALID_CREDENTIALS, PASSWORD_CHANGE_REQUIRED,
                  FORBIDDEN, NOT_FOUND, METHOD_NOT_ALLOWED, CONFLICT, PAYLOAD_TOO_LARGE,
-                 UNSUPPORTED_MEDIA_TYPE, TOO_MANY_REQUESTS, INTERNAL_ERROR, SERVICE_UNAVAILABLE, CHOQUE]
-              description: "`CHOQUE` (409): al programar o reprogramar hay unidades o técnicos ocupados; `details` trae un aviso por elemento (`equipos.N` / `personal.N`) y no se guarda nada."
+                 UNSUPPORTED_MEDIA_TYPE, TOO_MANY_REQUESTS, INTERNAL_ERROR, SERVICE_UNAVAILABLE, CHOQUE, FALTAN_REVISAR]
+              description: "`CHOQUE` (409): al programar o reprogramar hay unidades o técnicos ocupados; `details` trae un aviso por elemento (`equipos.N` / `personal.N`) y no se guarda nada. `FALTAN_REVISAR` (409): se quiso confirmar una entrega o devolución con elementos sin revisar."
             message: { type: string }
             details:
               type: array
@@ -1269,6 +1512,11 @@ components:
       content:
         application/json:
           schema: { type: object, properties: { data: { $ref: "#/components/schemas/Cirugia" } } }
+    Revision:
+      description: Revisión de la etapa
+      content:
+        application/json:
+          schema: { type: object, properties: { data: { $ref: "#/components/schemas/Revision" } } }
     Equipo:
       description: Equipo
       content:

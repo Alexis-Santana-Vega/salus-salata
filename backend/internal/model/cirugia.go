@@ -31,9 +31,16 @@ type Cirugia struct {
 	Equipos           []CirugiaEquipo      `json:"equipos"`
 	Insumos           []CirugiaInsumo      `json:"insumos"`
 	CotizacionInicial Cotizacion           `json:"cotizacionInicial"`
-	CreadoPor         string               `json:"creadoPor"`
-	CreadoEn          time.Time            `json:"creadoEn"`
-	ActualizadoEn     time.Time            `json:"actualizadoEn"`
+	// Fase 3. "entrega" ya es la hora de entrega: los datos de cada momento
+	// van en registroEntrega / registroDevolucion (null si no ha empezado).
+	RegistroEntrega    *RegistroEntrega    `json:"registroEntrega"`
+	RegistroDevolucion *RegistroDevolucion `json:"registroDevolucion"`
+	CerradaEn          *time.Time          `json:"cerradaEn"`
+	CerradaPor         *string             `json:"cerradaPor"`
+	CotizacionFinal    *Cotizacion         `json:"cotizacionFinal"` // null hasta confirmar la devolución
+	CreadoPor          string              `json:"creadoPor"`
+	CreadoEn           time.Time           `json:"creadoEn"`
+	ActualizadoEn      time.Time           `json:"actualizadoEn"`
 }
 
 type CirugiaProcedimiento struct {
@@ -63,14 +70,17 @@ type CirugiaPersonal struct {
 
 // CirugiaEquipo es un renglón por unidad; UnidadID nulo = "Sin unidad".
 type CirugiaEquipo struct {
-	ID          ID      `json:"id"`
-	EquipoID    ID      `json:"equipoId"`
-	Clave       string  `json:"clave"`
-	Nombre      string  `json:"nombre"`
-	UnidadID    *ID     `json:"unidadId"`
-	UnidadClave *string `json:"unidadClave"`
+	ID          ID         `json:"id"`
+	EquipoID    ID         `json:"equipoId"`
+	Clave       string     `json:"clave"`
+	Nombre      string     `json:"nombre"`
+	UnidadID    *ID        `json:"unidadId"`
+	UnidadClave *string    `json:"unidadClave"`
+	EntregadoEn *time.Time `json:"entregadoEn"`
+	DevueltoEn  *time.Time `json:"devueltoEn"`
 }
 
+// CirugiaInsumo: retornados y consumidos son null hasta confirmar la devolución.
 type CirugiaInsumo struct {
 	InsumoID    ID      `json:"insumoId"`
 	Clave       string  `json:"clave"`
@@ -78,6 +88,28 @@ type CirugiaInsumo struct {
 	Unidad      string  `json:"unidad"`
 	Piezas      int     `json:"piezas"`
 	Precio      float64 `json:"precio"`
+	Retornados  *int    `json:"retornados"`
+	Consumidos  *int    `json:"consumidos"`
+}
+
+// Momento: quién y cuándo se inició y se confirmó la entrega o la devolución.
+type Momento struct {
+	IniciadaEn    *time.Time `json:"iniciadaEn"`
+	IniciadaPor   *string    `json:"iniciadaPor"`
+	ConfirmadaEn  *time.Time `json:"confirmadaEn"`
+	ConfirmadaPor *string    `json:"confirmadaPor"`
+}
+
+// RegistroEntrega: el momento y quién recibió en el hospital.
+type RegistroEntrega struct {
+	Momento
+	Recibe *string `json:"recibe"`
+}
+
+// RegistroDevolucion: el momento y quién entregó en el hospital.
+type RegistroDevolucion struct {
+	Momento
+	Entrega *string `json:"entrega"`
 }
 
 // Cotizacion: conceptos (uno por modelo de equipo y uno por insumo) y total.

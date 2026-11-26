@@ -188,6 +188,7 @@ func (r *Cirugias) Equipos(ctx context.Context, ids []model.ID, fecha time.Time)
 type InsumoRef struct {
 	Clave, Descripcion, Unidad string
 	Precio                     int64 // centavos
+	Stock                      int
 }
 
 // Insumos devuelve los insumos activos de la lista.
@@ -197,7 +198,7 @@ func (r *Cirugias) Insumos(ctx context.Context, ids []model.ID) (map[model.ID]In
 		return out, nil
 	}
 	in, args := marcas(ids)
-	rows, err := r.db.QueryContext(ctx, `SELECT ID, CLAVE, DESCRIPCION, UNIDAD, PRECIO FROM INSUMO WHERE ACTIVO = TRUE AND ID IN (`+in+`)`, args...)
+	rows, err := r.db.QueryContext(ctx, `SELECT ID, CLAVE, DESCRIPCION, UNIDAD, PRECIO, STOCK_ACTUAL FROM INSUMO WHERE ACTIVO = TRUE AND ID IN (`+in+`)`, args...)
 	if err != nil {
 		return nil, err
 	}
@@ -206,7 +207,7 @@ func (r *Cirugias) Insumos(ctx context.Context, ids []model.ID) (map[model.ID]In
 		var id model.ID
 		var i InsumoRef
 		var precio string
-		if err := rows.Scan(&id, &i.Clave, &i.Descripcion, &i.Unidad, &precio); err != nil {
+		if err := rows.Scan(&id, &i.Clave, &i.Descripcion, &i.Unidad, &precio, &i.Stock); err != nil {
 			return nil, err
 		}
 		i.Precio = centavos(precio)
@@ -434,17 +435,7 @@ func (r *Cirugias) GuardarDetalle(ctx context.Context, id model.ID, d Detalle) e
 			return conflictoBloqueo(err)
 		}
 	}
-	for i, c := range d.Conceptos {
-		if _, err := r.db.ExecContext(ctx, `
-			INSERT INTO COTIZACION_CONCEPTO (ID, CIRUGIA_ID, ETAPA, TIPO, EQUIPO_ID, INSUMO_ID, DESCRIPCION, UNIDAD,
-			                                 CANTIDAD, PRECIO_UNITARIO, IMPORTE, ORDEN)
-			VALUES (?, ?, 'INICIAL', ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-			model.NuevoID(), id, c.Tipo, c.EquipoID, c.InsumoID, c.Descripcion, c.Unidad,
-			strconv.FormatInt(c.Cantidad, 10), importeSQL(c.PrecioUnitario), importeSQL(c.Importe), i); err != nil {
-			return conflictoBloqueo(err)
-		}
-	}
-	return nil
+	return r.GuardarConceptos(ctx, id, "INICIAL", d.Conceptos)
 }
 
 // --- Ficha ---
@@ -456,20 +447,23 @@ func (r *Cirugias) PorID(ctx context.Context, id model.ID) (*model.Cirugia, erro
 	var fecha, entrega, inicio, fin, devolucion time.Time
 	var dir direccionScan
 	var contacto, numero sql.NullString
+	var m momentosScan
 	dest := []any{&c.ID, &c.Folio, &c.Estado, &fecha, &entrega, &inicio, &fin, &devolucion,
 		&c.Procedimiento.ID, &c.Procedimiento.Nombre, &c.Hospital.ID, &c.Hospital.Clave, &c.Hospital.Nombre}
 	dest = append(dest, dir.destinos()...)
 	dest = append(dest, &contacto, &c.Doctor.ID, &numero, &c.Doctor.Nombre, &c.CreadoPor, &c.CreadoEn, &c.ActualizadoEn)
+	dest = append(dest, m.destinos()...)
 	err := r.db.QueryRowContext(ctx, `
 		SELECT C.ID, C.FOLIO, C.ESTADO, C.FECHA, C.ENTREGA, C.INICIO, C.FIN, C.DEVOLUCION,
 		       P.ID, P.NOMBRE, H.ID, H.CLAVE, H.NOMBRE, `+columnasDireccion("H")+`,
 		       (SELECT FIRST 1 K.NOMBRE FROM CONTACTO_HOSPITAL K WHERE K.HOSPITAL_ID = H.ID ORDER BY K.ORDEN),
-		       D.ID, D.NUMERO, D.NOMBRE, U.NOMBRE, C.CREADO_EN, C.ACTUALIZADO_EN
+		       D.ID, D.NUMERO, D.NOMBRE, U.NOMBRE, C.CREADO_EN, C.ACTUALIZADO_EN, `+columnasMomentos+`
 		FROM CIRUGIA C
 		JOIN PROCEDIMIENTO P ON P.ID = C.PROCEDIMIENTO_ID
 		JOIN HOSPITAL H ON H.ID = C.HOSPITAL_ID`+joinDireccion("H")+`
 		JOIN DOCTOR D ON D.ID = C.DOCTOR_ID
 		JOIN USUARIO U ON U.ID = C.CREADO_POR
+		`+joinMomentos+`
 		WHERE C.ID = ?`, id).Scan(dest...)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, ErrNoEncontrado
@@ -485,6 +479,7 @@ func (r *Cirugias) PorID(ctx context.Context, id model.ID) (*model.Cirugia, erro
 		c.Hospital.Contacto = &contacto.String
 	}
 	c.Doctor.Numero = numero.String
+	m.aplicar(&c)
 	if err := r.cargarDetalle(ctx, &c); err != nil {
 		return nil, err
 	}
@@ -507,6 +502,8 @@ func direccionTexto(d model.Direccion) string {
 }
 
 func (r *Cirugias) cargarDetalle(ctx context.Context, c *model.Cirugia) error {
+	// Retornados, consumidos y cotización final solo tras confirmar la devolución.
+	devuelta := c.RegistroDevolucion != nil && c.RegistroDevolucion.ConfirmadaEn != nil
 	c.Personal, c.Equipos, c.Insumos = []model.CirugiaPersonal{}, []model.CirugiaEquipo{}, []model.CirugiaInsumo{}
 	c.CotizacionInicial = model.Cotizacion{Conceptos: []model.Concepto{}}
 
@@ -530,7 +527,7 @@ func (r *Cirugias) cargarDetalle(ctx context.Context, c *model.Cirugia) error {
 	}
 
 	rows, err = r.db.QueryContext(ctx, `
-		SELECT CE.ID, E.ID, E.CLAVE, E.NOMBRE, CE.UNIDAD_ID, U.CLAVE
+		SELECT CE.ID, E.ID, E.CLAVE, E.NOMBRE, CE.UNIDAD_ID, U.CLAVE, CE.ENTREGADO, CE.DEVUELTO
 		FROM CIRUGIA_EQUIPO CE JOIN EQUIPO E ON E.ID = CE.EQUIPO_ID
 		LEFT JOIN EQUIPO_UNIDAD U ON U.ID = CE.UNIDAD_ID
 		WHERE CE.CIRUGIA_ID = ? ORDER BY CE.ORDEN`, c.ID)
@@ -541,13 +538,15 @@ func (r *Cirugias) cargarDetalle(ctx context.Context, c *model.Cirugia) error {
 		var e model.CirugiaEquipo
 		var unidad model.ID
 		var clave sql.NullString
-		if err := rows.Scan(&e.ID, &e.EquipoID, &e.Clave, &e.Nombre, &unidad, &clave); err != nil {
+		var entregado, devuelto sql.NullTime
+		if err := rows.Scan(&e.ID, &e.EquipoID, &e.Clave, &e.Nombre, &unidad, &clave, &entregado, &devuelto); err != nil {
 			rows.Close()
 			return err
 		}
 		if !unidad.IsZero() {
 			e.UnidadID, e.UnidadClave = &unidad, &clave.String
 		}
+		e.EntregadoEn, e.DevueltoEn = utcPtr(entregado), utcPtr(devuelto)
 		c.Equipos = append(c.Equipos, e)
 	}
 	rows.Close()
@@ -556,7 +555,7 @@ func (r *Cirugias) cargarDetalle(ctx context.Context, c *model.Cirugia) error {
 	}
 
 	rows, err = r.db.QueryContext(ctx, `
-		SELECT I.ID, I.CLAVE, I.DESCRIPCION, I.UNIDAD, CI.LLEVADOS, I.PRECIO
+		SELECT I.ID, I.CLAVE, I.DESCRIPCION, I.UNIDAD, CI.LLEVADOS, I.PRECIO, CI.RETORNADOS
 		FROM CIRUGIA_INSUMO CI JOIN INSUMO I ON I.ID = CI.INSUMO_ID
 		WHERE CI.CIRUGIA_ID = ? ORDER BY CI.ORDEN`, c.ID)
 	if err != nil {
@@ -565,11 +564,16 @@ func (r *Cirugias) cargarDetalle(ctx context.Context, c *model.Cirugia) error {
 	for rows.Next() {
 		var i model.CirugiaInsumo
 		var precio string
-		if err := rows.Scan(&i.InsumoID, &i.Clave, &i.Descripcion, &i.Unidad, &i.Piezas, &precio); err != nil {
+		var ret sql.NullInt64
+		if err := rows.Scan(&i.InsumoID, &i.Clave, &i.Descripcion, &i.Unidad, &i.Piezas, &precio, &ret); err != nil {
 			rows.Close()
 			return err
 		}
 		i.Precio = float64(centavos(precio)) / 100
+		if devuelta && ret.Valid {
+			n, k := int(ret.Int64), i.Piezas-int(ret.Int64)
+			i.Retornados, i.Consumidos = &n, &k
+		}
 		c.Insumos = append(c.Insumos, i)
 	}
 	rows.Close()
@@ -577,35 +581,42 @@ func (r *Cirugias) cargarDetalle(ctx context.Context, c *model.Cirugia) error {
 		return err
 	}
 
-	rows, err = r.db.QueryContext(ctx, `
-		SELECT TIPO, EQUIPO_ID, INSUMO_ID, DESCRIPCION, UNIDAD, CANTIDAD, PRECIO_UNITARIO, IMPORTE
-		FROM COTIZACION_CONCEPTO WHERE CIRUGIA_ID = ? AND ETAPA = 'INICIAL' ORDER BY ORDEN`, c.ID)
+	ini, err := r.Conceptos(ctx, c.ID, "INICIAL")
 	if err != nil {
 		return err
 	}
-	defer rows.Close()
-	var total int64
-	for rows.Next() {
-		var k model.Concepto
-		var eq, ins model.ID
-		var cant, precio, importe string
-		if err := rows.Scan(&k.Tipo, &eq, &ins, &k.Descripcion, &k.Unidad, &cant, &precio, &importe); err != nil {
+	c.CotizacionInicial = CotizacionDe(ini)
+	if devuelta {
+		fin, err := r.Conceptos(ctx, c.ID, "FINAL")
+		if err != nil {
 			return err
 		}
-		if !eq.IsZero() {
-			k.EquipoID = &eq
-		}
-		if !ins.IsZero() {
-			k.InsumoID = &ins
-		}
-		imp := centavos(importe)
-		total += imp
-		k.Cantidad = float64(centavos(cant)) / 100
-		k.PrecioUnitario, k.Importe = float64(centavos(precio))/100, float64(imp)/100
-		c.CotizacionInicial.Conceptos = append(c.CotizacionInicial.Conceptos, k)
+		k := CotizacionDe(fin)
+		c.CotizacionFinal = &k
 	}
-	c.CotizacionInicial.Total = float64(total) / 100
-	return rows.Err()
+	return nil
+}
+
+// CotizacionDe convierte los conceptos en centavos a la respuesta.
+func CotizacionDe(cs []ConceptoFila) model.Cotizacion {
+	out := model.Cotizacion{Conceptos: []model.Concepto{}}
+	var total int64
+	for _, k := range cs {
+		c := model.Concepto{Tipo: k.Tipo, Descripcion: k.Descripcion, Unidad: k.Unidad, Cantidad: float64(k.Cantidad),
+			PrecioUnitario: float64(k.PrecioUnitario) / 100, Importe: float64(k.Importe) / 100}
+		if !k.EquipoID.IsZero() {
+			id := k.EquipoID
+			c.EquipoID = &id
+		}
+		if !k.InsumoID.IsZero() {
+			id := k.InsumoID
+			c.InsumoID = &id
+		}
+		total += k.Importe
+		out.Conceptos = append(out.Conceptos, c)
+	}
+	out.Total = float64(total) / 100
+	return out
 }
 
 // --- Listado por cursor ---

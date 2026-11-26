@@ -74,12 +74,45 @@ export interface Cirugia {
   hospital: { id: string, clave: string, nombre: string, direccion: unknown, contacto: unknown }
   doctor: { id: string, numero: string, nombre: string }
   personal: { tecnicoId: string, nombre: string, puesto: string }[]
-  equipos: { id: string, equipoId: string, clave: string, nombre: string, unidadId: string | null, unidadClave: string | null }[]
-  insumos: { insumoId: string, clave: string, descripcion: string, unidad: string, piezas: number, precio: number }[]
+  equipos: {
+    id: string
+    equipoId: string
+    clave: string
+    nombre: string
+    unidadId: string | null
+    unidadClave: string | null
+    entregadoEn?: string | null // ISO 8601
+    devueltoEn?: string | null
+  }[]
+  insumos: {
+    insumoId: string
+    clave: string
+    descripcion: string
+    unidad: string
+    piezas: number
+    precio: number
+    retornados?: number | null // null sin devolución confirmada
+    consumidos?: number | null
+  }[]
   cotizacionInicial: Cotizacion
+  cotizacionFinal?: Cotizacion | null
+  // Inicio y confirmación de cada etapa (los llena normalizarCirugia).
+  momentoEntrega: MomentoEtapa | null
+  momentoDevolucion: MomentoEtapa | null
+  cerradaEn?: string | null
   creadoPor: RefCatalogo
   creadoEn: string
   actualizadoEn: string
+}
+
+// Inicio y confirmación de una etapa (fechas-hora ISO 8601). `persona` es
+// quien recibió (entrega) o entregó (devolución) en el hospital.
+export interface MomentoEtapa {
+  iniciadaEn: string | null
+  iniciadaPor: RefCatalogo
+  confirmadaEn: string | null
+  confirmadaPor: RefCatalogo
+  persona: string | null
 }
 
 // Cuerpo del alta, la reprogramación y la vista previa.
@@ -138,15 +171,44 @@ function normalizarCotizacion (c: Cotizacion | null | undefined): Cotizacion {
   return { conceptos: lista(c?.conceptos), total: c?.total ?? 0 }
 }
 
-function normalizar (c: Cirugia): Cirugia {
+// Datos de una etapa. El contrato los manda en `entrega` / `devolucion`
+// (objeto), pero esos nombres ya son las horas HH:MM del horario; si el back
+// los manda aparte (`registroEntrega` / `registroDevolucion`, como hace el
+// back) se leen de ahí.
+function momento (x: unknown, persona: 'recibe' | 'entrega'): MomentoEtapa | null {
+  if (!x || typeof x !== 'object') {
+    return null
+  }
+  const o = x as Record<string, unknown>
+  const texto = (v: unknown) => (typeof v === 'string' && v !== '' ? v : null)
+  return {
+    iniciadaEn: texto(o.iniciadaEn),
+    iniciadaPor: o.iniciadaPor as RefCatalogo,
+    confirmadaEn: texto(o.confirmadaEn),
+    confirmadaPor: o.confirmadaPor as RefCatalogo,
+    persona: texto(o[persona]),
+  }
+}
+
+export function normalizarCirugia (c: Cirugia): Cirugia {
+  const crudo = c as unknown as Record<string, unknown>
+  const objeto = (v: unknown) => (v && typeof v === 'object' ? v : null)
   return {
     ...c,
+    // Las horas del horario siempre como texto.
+    entrega: typeof crudo.entrega === 'string' ? crudo.entrega : '',
+    devolucion: typeof crudo.devolucion === 'string' ? crudo.devolucion : '',
     personal: lista(c.personal),
     equipos: lista(c.equipos),
     insumos: lista(c.insumos),
     cotizacionInicial: normalizarCotizacion(c.cotizacionInicial),
+    cotizacionFinal: c.cotizacionFinal ? normalizarCotizacion(c.cotizacionFinal) : null,
+    momentoEntrega: momento(crudo.registroEntrega ?? objeto(crudo.entrega), 'recibe'),
+    momentoDevolucion: momento(crudo.registroDevolucion ?? objeto(crudo.devolucion), 'entrega'),
   }
 }
+
+const normalizar = normalizarCirugia
 
 function normalizarPrevia (p: Previsualizacion): Previsualizacion {
   return {

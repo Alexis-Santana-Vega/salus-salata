@@ -143,6 +143,8 @@ type plan struct {
 	prev    model.Previsualizacion
 	detalle repository.Detalle
 	ventana repository.Ventana
+	// faltaStock: insumos que piden más piezas de las que hay (no bloquea la vista previa).
+	faltaStock []ErrCampo
 }
 
 // calcular valida referencias, asigna unidades, detecta choques y cotiza.
@@ -264,8 +266,12 @@ func calcular(ctx context.Context, db repository.DBTX, d DatosCirugia, excluir m
 		}
 	}
 
-	for _, x := range d.Insumos {
+	for i, x := range d.Insumos {
 		ref := insumos[x.InsumoID]
+		if x.Piezas > ref.Stock {
+			p.faltaStock = append(p.faltaStock, ErrCampo{fmt.Sprintf("insumos[%d].piezas", i),
+				fmt.Sprintf("Solo hay %d en stock de %s", ref.Stock, ref.Descripcion)})
+		}
 		p.detalle.Insumos = append(p.detalle.Insumos, repository.RenglonInsumo{InsumoID: x.InsumoID, Piezas: x.Piezas})
 		k := repository.ConceptoFila{Tipo: "INSUMO", InsumoID: x.InsumoID, Descripcion: ref.Descripcion, Unidad: "PIEZA",
 			Cantidad: int64(x.Piezas), PrecioUnitario: ref.Precio, Importe: int64(x.Piezas) * ref.Precio}
@@ -348,6 +354,9 @@ func (s *Cirugias) Crear(ctx context.Context, d DatosCirugia, usuario model.ID) 
 		if len(p.prev.Choques) > 0 {
 			return ErrChoque{p.prev.Choques}
 		}
+		if len(p.faltaStock) > 0 {
+			return p.faltaStock[0]
+		}
 		anio := ahora.In(model.ZonaNegocio).Year()
 		n, err := repo.SiguienteFolio(ctx, anio)
 		if err != nil {
@@ -389,6 +398,9 @@ func (s *Cirugias) Reprogramar(ctx context.Context, id model.ID, d DatosCirugia)
 		}
 		if len(p.prev.Choques) > 0 {
 			return ErrChoque{p.prev.Choques}
+		}
+		if len(p.faltaStock) > 0 {
+			return p.faltaStock[0]
 		}
 		if err := repo.Reprogramar(ctx, d.fila(id, ahora)); err != nil {
 			return err

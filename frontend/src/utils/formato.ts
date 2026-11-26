@@ -53,3 +53,14 @@ export function aHora (min: number): string | null {
   }
   return `${String(Math.floor(min / 60)).padStart(2, '0')}:${String(min % 60).padStart(2, '0')}`
 }
+
+// Hora de un instante (ISO con zona), en la hora de México: "5:06".
+const horasInstante = new Intl.DateTimeFormat('es-MX', { hour: 'numeric', minute: '2-digit', timeZone: 'America/Mexico_City' })
+export const horaDe = (iso: string) => horasInstante.format(new Date(iso))
+
+// Suma o resta días a una fecha "AAAA-MM-DD".
+export function sumarDias (iso: string, dias: number) {
+  const d = new Date(`${iso}T00:00:00Z`)
+  d.setUTCDate(d.getUTCDate() + dias)
+  return d.toISOString().slice(0, 10)
+}

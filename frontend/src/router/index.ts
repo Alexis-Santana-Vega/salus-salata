@@ -43,6 +43,9 @@ const router = createRouter({
         { path: 'cirugias/programar', component: () => import('@/pages/cirugias/CirugiaFormPage.vue'), meta: { roles: ADMINISTRACION } },
         { path: 'cirugias/:id/editar', component: () => import('@/pages/cirugias/CirugiaFormPage.vue'), meta: { roles: ADMINISTRACION } },
         { path: 'cirugias/:id', component: () => import('@/pages/cirugias/CirugiaPage.vue'), meta: { roles: ADMINISTRACION } },
+        // Entregas y devoluciones: lista del día y revisión a pantalla completa.
+        { path: 'entregas', component: () => import('@/pages/entregas/EntregasPage.vue'), meta: { roles: ADMINISTRACION } },
+        { path: 'entregas/:cirugiaId/:etapa(entrega|devolucion)', component: () => import('@/pages/entregas/RevisionPage.vue'), meta: { roles: ADMINISTRACION } },
         { path: 'equipos', component: () => import('@/pages/inventario/EquiposPage.vue'), meta: { roles: ADMINISTRACION } },
         { path: 'equipos/alta', component: () => import('@/pages/inventario/EquipoFormPage.vue'), meta: { roles: ADMINISTRACION } },
         { path: 'equipos/:id', component: () => import('@/pages/inventario/EquipoFormPage.vue'), meta: { roles: ADMINISTRACION } },

@@ -89,6 +89,7 @@ export default createVuetify({
     CampoBusqueda: VTextField, // buscador junto a tablas y en el header
     AlertaFormulario: VAlert, // alerta arriba de los campos de un formulario
     BtnPeligro: VBtn, // única excepción al primario: confirmar una baja (rojo sólido)
+    BtnCheck: VBtn, // check grande de la revisión (entregas y devoluciones)
   },
 
   // Estilo por defecto de cada componente. Aquí viven las decisiones de diseño.
@@ -101,6 +102,10 @@ export default createVuetify({
     BtnPrimario: { variant: 'elevated', color: 'primary', elevation: 2, rounded: 'lg' },
     BtnIcono: { variant: 'text', icon: true, color: 'text-secondary', rounded: 'lg' },
     BtnPeligro: { variant: 'elevated', color: 'error', elevation: 2, rounded: 'lg' },
+    // Check de revisión: contorno sin marcar; la página pone variant 'flat' al marcarlo.
+    BtnCheck: { variant: 'outlined', icon: '$revisado', color: 'secondary', size: 'large', rounded: 'lg' },
+    // Avance (revisado N de M).
+    VProgressLinear: { color: 'brand', height: 8, rounded: true },
 
     // Campos: siempre outlined con la etiqueta en el borde.
     VTextField: { variant: 'outlined', color: 'primary', rounded: 'lg', counter: true },

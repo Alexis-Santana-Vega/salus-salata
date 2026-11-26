@@ -195,3 +195,11 @@ export function todosEnLista (opciones: () => readonly { value: string }[]): Reg
     return valores.every(x => validas.has(String(x))) || 'Elige solo opciones de la lista'
   }
 }
+
+// Piezas que no pasan del stock actual (null = aún no se sabe el stock).
+export function hastaStock (stock: () => number | null): Regla {
+  return v => {
+    const s = stock()
+    return s == null || v === '' || v == null || Number(v) <= s || `Solo hay ${s} en stock`
+  }
+}

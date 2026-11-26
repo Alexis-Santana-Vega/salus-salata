@@ -350,9 +350,9 @@
                           v-model="n.piezas"
                           :error-messages="errores[`insumos.${i}.piezas`]"
                           label="Piezas *"
-                          :max="9999"
+                          :max="Math.max(1, Math.min(9999, stockDe(n.insumoId) ?? 9999))"
                           :min="1"
-                          :rules="[requerido, enteroEntre(1, 9999)]"
+                          :rules="[requerido, enteroEntre(1, 9999), hastaStock(() => stockDe(n.insumoId))]"
                           @update:model-value="limpiarError(`insumos.${i}.piezas`)"
                         />
                       </v-col>
@@ -467,7 +467,7 @@
   import { useAvisosStore } from '@/stores/avisos'
   import { direccionCompleta } from '@/utils/direccion'
   import { aHora, duracion, entero, hora, horario, minutos, moneda, piezas, unidades } from '@/utils/formato'
-  import { disponible, enteroEntre, horaDespuesDe, horasCompletasDesde, requerido } from '@/utils/rules'
+  import { disponible, enteroEntre, hastaStock, horaDespuesDe, horasCompletasDesde, requerido } from '@/utils/rules'
 
   interface FilaEquipo { fila: number, equipoId: string | null, cantidad: number | null }
   interface FilaInsumo { fila: number, insumoId: string | null, piezas: number | null }
@@ -794,6 +794,10 @@
       return ''
     }
     return o.extra == null ? o.subtitle : `${o.subtitle} · ${unidades(o.extra)}`
+  }
+  function stockDe (insumoId: string | null) {
+    const o = insumos.opciones.value.find(x => x.value === insumoId)
+    return o?.extra ?? null
   }
   function pistaInsumo (insumoId: string | null) {
     const o = insumos.opciones.value.find(x => x.value === insumoId)

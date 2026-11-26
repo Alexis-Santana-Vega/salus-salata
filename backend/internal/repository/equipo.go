@@ -110,10 +110,14 @@ func (r *Equipos) PorID(ctx context.Context, id model.ID, hoy time.Time) (*model
 }
 
 // Unidades devuelve las unidades activas del equipo, ordenadas por clave.
+// Usos = usos previos + cirugías CERRADAS donde estuvo (subconsulta por fila).
 func (r *Equipos) Unidades(ctx context.Context, equipo model.ID) ([]model.Unidad, error) {
 	rows, err := r.db.QueryContext(ctx, `
-		SELECT ID, CLAVE, NUM_SERIE, FECHA_ALTA, USOS_PREVIOS FROM EQUIPO_UNIDAD
-		WHERE EQUIPO_ID = ? AND ACTIVO = TRUE ORDER BY CLAVE`, equipo)
+		SELECT U.ID, U.CLAVE, U.NUM_SERIE, U.FECHA_ALTA, U.USOS_PREVIOS,
+		       U.USOS_PREVIOS + (SELECT COUNT(DISTINCT CE.CIRUGIA_ID) FROM CIRUGIA_EQUIPO CE JOIN CIRUGIA C ON C.ID = CE.CIRUGIA_ID
+		                         WHERE CE.UNIDAD_ID = U.ID AND C.ESTADO = 'CERRADA')
+		FROM EQUIPO_UNIDAD U
+		WHERE U.EQUIPO_ID = ? AND U.ACTIVO = TRUE ORDER BY U.CLAVE`, equipo)
 	if err != nil {
 		return nil, err
 	}
@@ -123,7 +127,7 @@ func (r *Equipos) Unidades(ctx context.Context, equipo model.ID) ([]model.Unidad
 		var u model.Unidad
 		var serie sql.NullString
 		var alta time.Time
-		if err := rows.Scan(&u.ID, &u.Clave, &serie, &alta, &u.UsosPrevios); err != nil {
+		if err := rows.Scan(&u.ID, &u.Clave, &serie, &alta, &u.UsosPrevios, &u.Usos); err != nil {
 			return nil, err
 		}
 		u.NumSerie, u.FechaAlta = serie.String, alta.Format("2006-01-02")
@@ -132,7 +136,7 @@ func (r *Equipos) Unidades(ctx context.Context, equipo model.ID) ([]model.Unidad
 	return out, rows.Err()
 }
 
-var indicesUnidades = map[string]string{"UQ_EQUIPO_UNIDAD_SERIE": "numSerie", "UQ_EQUIPO_UNIDAD_CLAVE": "clave"}
+var indicesUnidades = map[string]string{"UX_EQUIPO_UNIDAD_SERIE": "numSerie", "UQ_EQUIPO_UNIDAD_CLAVE": "clave"}
 
 func serieSQL(s string) any {
 	if s == "" {

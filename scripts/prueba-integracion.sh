@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Pruebas de integración: todo a través de nginx (puerta única). Cubre el
-# paso 0.6, los catálogos de la Fase 1 y las cirugías de la Fase 2.
+# paso 0.6, los catálogos de la Fase 1, las cirugías de la Fase 2 y las
+# entregas y devoluciones de la Fase 3.
 # Uso: bash scripts/prueba-integracion.sh   (con docker compose arriba)
 # Lee la contraseña inicial de .env sin imprimirla. Al final deja la base
 # como estaba: borra usuarios, sesiones y auditoría de prueba para que el
@@ -63,7 +64,8 @@ A=$(grep -oE '"accessToken":"[^"]+"' $T/r | cut -d'"' -f4)
 probar "Sysadmin entra a /usuarios" 200 "$(cod -H "Authorization: Bearer $A" $F/api/v1/usuarios)"
 
 # Parte de catálogos vacíos: lo que se probó a mano en la vista no interfiere.
-printf 'DELETE FROM COTIZACION_CONCEPTO;
+printf 'DELETE FROM CHECKLIST_ITEM;
+DELETE FROM COTIZACION_CONCEPTO;
 DELETE FROM CIRUGIA_INSUMO;
 DELETE FROM CIRUGIA_EQUIPO;
 DELETE FROM CIRUGIA_PERSONAL;
@@ -74,7 +76,7 @@ DELETE FROM TARIFA_EQUIPO;
 DELETE FROM EQUIPO;
 DELETE FROM INSUMO;
 DELETE FROM CLAVE_CATALOGO;
-DELETE FROM CONTACTO_HOSPITAL;\nDELETE FROM HOSPITAL;\nDELETE FROM DOCTOR;\nDELETE FROM TECNICO;\nDELETE FROM PROCEDIMIENTO;\nCOMMIT;
+DELETE FROM CONTACTO_HOSPITAL;\nDELETE FROM DOCTOR_HOSPITAL;\nDELETE FROM HOSPITAL;\nDELETE FROM DOCTOR;\nDELETE FROM TECNICO;\nDELETE FROM PROCEDIMIENTO;\nCOMMIT;
 ' | sql
 echo "Catálogo de procedimientos (patrón CRUD)"
 AU="Authorization: Bearer $A"
@@ -390,6 +392,104 @@ probar "estado fuera de la lista → 422" 422 "$(cod -H "$AU" "$DI/unidades?esta
 probar "buscar por modelo sin acentos (?q=LAMPARA) → 2" 2 "$(cod -H "$AU" "$DI/unidades?q=LAMPARA" >/dev/null; grep -o '"unidadId"' $T/r | wc -l | tr -d ' ')"
 probar "buscar por clave de unidad conserva posición y total" 1 "$(cod -H "$AU" "$DI/unidades?q=-02" >/dev/null; grep -c '"posicion":2,"numUnidades":2' $T/r)"
 
+reiniciar_limites
+echo "Entregas y devoluciones (ED1–ED18)"
+ED=$F/api/v1/entregas-devoluciones
+HOY=$(date +%F); AYER=$(date -d '-1 day' +%F)
+sel() { echo "$1" | sql | tail -2 | head -1 | tr -d ' '; }
+# Equipo de 1 unidad (2 usos previos) e insumo con 5 piezas, solo para este flujo.
+cod -H "$AU" -H "$J" -d '{"nombre":"Monitor Signos","marcaModelo":"Mindray","cicloMax":50,"costoHora":500,"unidades":[{"fechaAlta":"2026-01-15","usosPrevios":2}]}' $EC >/dev/null; EQM=$(id1)
+cod -H "$AU" -H "$J" -d '{"descripcion":"Sutura Vicryl","unidad":"PIEZA","precio":100,"stockActual":5,"stockMinimo":0}' $IC >/dev/null; SUT=$(id1)
+stock() { cod -H "$AU" $IC/$SUT >/dev/null; grep -oE '"stockActual":[0-9]+' $T/r | cut -d: -f2; }
+probar "programar hoy 06:00 → 09:00 con monitor, 3 suturas y técnico → 201" 201 "$(cod -H "$AU" -H "$J" -d "$(cir $HOY 06:00 07:00 08:00 09:00 "{\"equipoId\":\"$EQM\",\"cantidad\":1}" "{\"insumoId\":\"$SUT\",\"piezas\":3}" "\"$T1\"")" $CI)"
+XID=$(id1); XF=$(grep -oE '"folio":"[^"]+"' $T/r | head -1 | cut -d'"' -f4)
+probar "programar más piezas que el stock → 422 en insumos[0].piezas" 1 "$(cod -H "$AU" -H "$J" -d "$(cir $AYER 10:00 11:00 12:00 13:00 "" "{\"insumoId\":\"$SUT\",\"piezas\":6}" "")" $CI >/dev/null; grep -c '"field":"insumos\[0\].piezas","message":"Solo hay 5 en stock de Sutura Vicryl"' $T/r)"
+# Se programa con stock suficiente y luego otra salida lo baja (caso real de ED5).
+echo "UPDATE INSUMO SET STOCK_ACTUAL = 6 WHERE DESCRIPCION = 'Sutura Vicryl'; COMMIT;" | sql >/dev/null
+probar "ayer, 6 suturas (con stock 6) → 201" 201 "$(cod -H "$AU" -H "$J" -d "$(cir $AYER 10:00 11:00 12:00 13:00 "" "{\"insumoId\":\"$SUT\",\"piezas\":6}" "")" $CI)"
+YID=$(id1); YF=$(grep -oE '"folio":"[^"]+"' $T/r | head -1 | cut -d'"' -f4)
+echo "UPDATE INSUMO SET STOCK_ACTUAL = 5 WHERE DESCRIPCION = 'Sutura Vicryl'; COMMIT;" | sql >/dev/null
+probar "la ficha nueva no trae entrega, devolución ni cotización final" 1 "$(cod -H "$AU" $CI/$XID >/dev/null; grep -c '"registroEntrega":null,"registroDevolucion":null,"cerradaEn":null,"cerradaPor":null,"cotizacionFinal":null' $T/r)"
+probar "ED1 lista de hoy: entrega pendiente con 3 elementos" 1 "$(cod -H "$AU" $ED >/dev/null; grep -c "\"tipo\":\"ENTREGA\",\"cirugiaId\":\"$XID\",\"folio\":\"$XF\",\"procedimiento\":\"Colecistectomia\",\"hospital\":\"Hospital Cirugias Pachuca\",\"hora\":\"06:00\",\"fecha\":\"$HOY\",\"estado\":\"PROGRAMADA\",\"situacion\":\"PENDIENTE\",\"atrasada\":false,\"revisados\":0,\"total\":3" $T/r)"
+probar "ED1 y su devolución pendiente con 2 (sin personal)" 1 "$(grep -c "\"tipo\":\"DEVOLUCION\",\"cirugiaId\":\"$XID\",[^}]*\"hora\":\"09:00\",[^}]*\"situacion\":\"PENDIENTE\",\"atrasada\":false,\"revisados\":0,\"total\":2" $T/r)"
+probar "ED3 la entrega de ayer sin confirmar sale hoy como atrasada" 1 "$(grep -c "\"tipo\":\"ENTREGA\",\"cirugiaId\":\"$YID\",[^}]*\"fecha\":\"$AYER\",\"estado\":\"PROGRAMADA\",\"situacion\":\"PENDIENTE\",\"atrasada\":true" $T/r)"
+probar "ED3 la devolución de ayer (programada) no sale hoy" 0 "$(grep -c "\"tipo\":\"DEVOLUCION\",\"cirugiaId\":\"$YID\"" $T/r)"
+probar "ED1 ordenada por fecha y hora (la atrasada primero)" 1 "$(grep -c "^{\"data\":\[{\"tipo\":\"ENTREGA\",\"cirugiaId\":\"$YID\"" $T/r)"
+probar "ED2 lista de ayer: la de ayer sin marca de atrasada, sin la de hoy" "1 0" "$(cod -H "$AU" "$ED?fecha=$AYER" >/dev/null; grep -c "\"cirugiaId\":\"$YID\",[^}]*\"atrasada\":false" $T/r) $(grep -c "$XID" $T/r)"
+probar "fecha mal escrita → 422 en fecha" 1 "$(cod -H "$AU" "$ED?fecha=10-12-2026" >/dev/null; grep -c '"field":"fecha"' $T/r)"
+probar "ED16 confirmar entrega sin iniciarla → 409" 409 "$(cod -H "$AU" -H "$J" -d '{"recibe":"Ana Lopez"}' $CI/$XID/entrega/confirmacion)"
+probar "ED16 cerrar una programada → 409 con el estado" 1 "$(cod -H "$AU" -H "$J" -d '{}' $CI/$XID/cierre >/dev/null; grep -c '"code":"CONFLICT","message":"La cirug[^"]* est[^"]* Programada: no se puede cerrar"' $T/r)"
+probar "ED16 iniciar devolución de una programada → 409" 409 "$(cod -H "$AU" -H "$J" -d '{}' $CI/$XID/devolucion/inicio)"
+probar "revisión de una etapa sin iniciar → 404" 404 "$(cod -H "$AU" $CI/$XID/revision/entrega)"
+probar "etapa inexistente → 404" 404 "$(cod -H "$AU" $CI/$XID/revision/otra)"
+probar "ED5 iniciar entrega sin stock → 409 con insumo y piezas" 1 "$(cod -H "$AU" -H "$J" -d '{}' $CI/$YID/entrega/inicio >/dev/null; grep -c '"code":"CONFLICT","message":"Stock insuficiente de Sutura Vicryl: hay 5, se llevan 6","details":\[{"field":"insumos.0"' $T/r)"
+probar "ED5 no cambió nada (stock 5, sigue Programada, sin revisión)" "5 1 0" "$(stock) $(cod -H "$AU" $CI/$YID >/dev/null; grep -c '"estado":"PROGRAMADA"' $T/r) $(sel "SELECT COUNT(*) FROM CHECKLIST_ITEM;")"
+probar "ED4 iniciar entrega → 200 con la revisión (3 elementos, 0 revisados)" 1 "$(cod -H "$AU" -H "$J" -d '{}' $CI/$XID/entrega/inicio >/dev/null; grep -c "\"cirugiaId\":\"$XID\",\"folio\":\"$XF\",\"etapa\":\"ENTREGA\",\"estado\":\"EN_ENTREGA\",\"procedimiento\":\"Colecistectomia\",\"hospital\":{\"id\":\"$CHID\",\"nombre\":\"Hospital Cirugias Pachuca\",\"contactos\":\[{\"nombre\":\"Juan Perez\",\"telefono\":\"771 000 1111\"},{\"nombre\":\"Ana Lopez\",\"telefono\":null}\]},\"hora\":\"06:00\",\"fecha\":\"$HOY\",\"iniciadaEn\":\"[^\"]*\",\"confirmadaEn\":null,\"persona\":null,\"confirmable\":false,\"revisados\":0,\"total\":3" $T/r)"
+probar "ED4 elementos por tipo: unidad, insumo (llevados 3) y técnico" 1 "$(grep -cE '"tipo":"EQUIPO","nombre":"Monitor Signos","clave":"EQ-[0-9]+-01","detalle":"Mindray","llevados":null,"retornados":null,"revisado":false,"revisadoEn":null\},\{"id":"[^"]+","tipo":"INSUMO","nombre":"Sutura Vicryl","clave":"INS-[0-9]+","detalle":"PIEZA","llevados":3,"retornados":null,"revisado":false,"revisadoEn":null\},\{"id":"[^"]+","tipo":"PERSONAL","nombre":"Tecnico Uno","clave":null,"detalle":"AYUDANTE"' $T/r)"
+IT=$(grep -oE '"id":"[^"]+","tipo":"(EQUIPO|INSUMO|PERSONAL)"' $T/r | cut -d'"' -f4)
+IE1=$(echo "$IT" | sed -n 1p); IE2=$(echo "$IT" | sed -n 2p); IE3=$(echo "$IT" | sed -n 3p)
+probar "ED4 el stock bajó 3 (5 → 2)" 2 "$(stock)"
+probar "ED4 la unidad sale En tránsito en el tablero" 1 "$(cod -H "$AU" "$DI/unidades?q=Monitor" >/dev/null; grep -c "\"estado\":\"EN_TRANSITO\",\"hospital\":{\"id\":\"$CHID\"[^}]*},\"cirugiaActual\":{\"cirugiaId\":\"$XID\"" $T/r)"
+probar "ED4 la ficha trae quién inició la entrega" 1 "$(cod -H "$AU" $CI/$XID >/dev/null; grep -c '"registroEntrega":{"iniciadaEn":"[^"]*","iniciadaPor":"[^"]\+","confirmadaEn":null,"confirmadaPor":null,"recibe":null}' $T/r)"
+probar "iniciar la entrega otra vez → 409" 409 "$(cod -H "$AU" -H "$J" -d '{}' $CI/$XID/entrega/inicio)"
+probar "ED17 reprogramar una En entrega → 409" 409 "$(cod -X PUT -H "$AU" -H "$J" -d "$(cir $HOY 06:00 07:00 08:00 09:00 "" "" "")" $CI/$XID)"
+probar "ED17 cancelar una En entrega → 409" 409 "$(cod -H "$AU" -H "$J" -d '{}' $CI/$XID/cancelacion)"
+probar "ED7 confirmar sin revisar → 409 FALTAN_REVISAR" 1 "$(cod -H "$AU" -H "$J" -d '{"recibe":"Ana Lopez"}' $CI/$XID/entrega/confirmacion >/dev/null; grep -c '"code":"FALTAN_REVISAR","message":"Faltan 3 elementos por revisar"' $T/r)"
+probar "ED8 confirmar sin quién recibe → 422 en recibe" 1 "$(cod -H "$AU" -H "$J" -d '{"recibe":"  "}' $CI/$XID/entrega/confirmacion >/dev/null; grep -c '"field":"recibe"' $T/r)"
+probar "quién recibe con números → 422" 422 "$(cod -H "$AU" -H "$J" -d '{"recibe":"Ana 123"}' $CI/$XID/entrega/confirmacion)"
+reiniciar_limites
+probar "ED6 marcar la unidad → revisado con hora" 1 "$(cod -X PUT -H "$AU" -H "$J" -d '{"revisado":true}' $CI/$XID/revision/entrega/items/$IE1 >/dev/null; grep -c "\"id\":\"$IE1\",\"tipo\":\"EQUIPO\".*\"revisado\":true,\"revisadoEn\":\"" $T/r)"
+probar "ED6 el avance se guarda (1 de 3 al recargar)" 1 "$(cod -H "$AU" $CI/$XID/revision/entrega >/dev/null; grep -c '"revisados":1,"total":3' $T/r)"
+probar "ED6 la lista también lleva el avance (en curso, 1 de 3)" 1 "$(cod -H "$AU" $ED >/dev/null; grep -c "\"tipo\":\"ENTREGA\",\"cirugiaId\":\"$XID\",[^}]*\"situacion\":\"EN_CURSO\",\"atrasada\":false,\"revisados\":1,\"total\":3" $T/r)"
+probar "ED6 desmarcar → sin revisar y sin hora" 1 "$(cod -X PUT -H "$AU" -H "$J" -d '{"revisado":false}' $CI/$XID/revision/entrega/items/$IE1 >/dev/null; grep -c '"revisado":false,"revisadoEn":null' $T/r)"
+probar "marcar sin 'revisado' → 422" 422 "$(cod -X PUT -H "$AU" -H "$J" -d '{}' $CI/$XID/revision/entrega/items/$IE1)"
+probar "retornados en la entrega → 422 en retornados" 1 "$(cod -X PUT -H "$AU" -H "$J" -d '{"revisado":true,"retornados":1}' $CI/$XID/revision/entrega/items/$IE2 >/dev/null; grep -c '"field":"retornados"' $T/r)"
+probar "elemento de otra etapa o inexistente → 404" 404 "$(cod -X PUT -H "$AU" -H "$J" -d '{"revisado":true}' $CI/$XID/revision/entrega/items/0193f1c2-0000-7000-8000-000000000000)"
+for i in $IE1 $IE2 $IE3; do cod -X PUT -H "$AU" -H "$J" -d '{"revisado":true}' $CI/$XID/revision/entrega/items/$i >/dev/null; done
+probar "con todo revisado la revisión es confirmable" 1 "$(cod -H "$AU" $CI/$XID/revision/entrega >/dev/null; grep -c '"confirmable":true,"revisados":3,"total":3' $T/r)"
+probar "ED9 confirmar entrega → 200 En hospital" 1 "$(cod -H "$AU" -H "$J" --data-binary "$(cuerpo '{"recibe":"  Enfermera   López "}')" $CI/$XID/entrega/confirmacion >/dev/null; grep -c '"estado":"EN_HOSPITAL"' $T/r)"
+probar "ED9 guarda quién recibió (sin espacios de más) y la hora" 1 "$(grep -c '"registroEntrega":{"iniciadaEn":"[^"]*","iniciadaPor":"[^"]\+","confirmadaEn":"[^"]\+","confirmadaPor":"[^"]\+","recibe":"Enfermera L[^"]*pez"}' $T/r)"
+probar "ED9 la unidad queda entregada (entregadoEn) y sin devolver" 1 "$(grep -c '"entregadoEn":"[^"]\+","devueltoEn":null' $T/r)"
+probar "ED9 la unidad sale En hospital ‹hospital› en el tablero" 1 "$(cod -H "$AU" "$DI/unidades?q=Monitor" >/dev/null; grep -c "\"estado\":\"EN_HOSPITAL\",\"hospital\":{\"id\":\"$CHID\",\"clave\":\"[^\"]*\",\"nombre\":\"Hospital Cirugias Pachuca\"}" $T/r)"
+probar "ED9 en la lista la entrega queda confirmada" 1 "$(cod -H "$AU" $ED >/dev/null; grep -c "\"tipo\":\"ENTREGA\",\"cirugiaId\":\"$XID\",[^}]*\"estado\":\"EN_HOSPITAL\",\"situacion\":\"CONFIRMADA\"" $T/r)"
+probar "marcar la entrega ya confirmada → 409" 409 "$(cod -X PUT -H "$AU" -H "$J" -d '{"revisado":false}' $CI/$XID/revision/entrega/items/$IE1)"
+probar "confirmar la entrega otra vez → 409" 409 "$(cod -H "$AU" -H "$J" -d '{"recibe":"Ana Lopez"}' $CI/$XID/entrega/confirmacion)"
+probar "ED16 confirmar devolución sin iniciarla → 409" 1 "$(cod -H "$AU" -H "$J" -d '{"entrega":"Ana Lopez"}' $CI/$XID/devolucion/confirmacion >/dev/null; grep -c '"message":"Primero inicia la devoluci' $T/r)"
+# Atrasada: la misma cirugía movida a ayer (en hospital) sale hoy como devolución atrasada.
+printf "UPDATE CIRUGIA SET FECHA = FECHA - 1, ENTREGA = DATEADD(-1 DAY TO ENTREGA), INICIO = DATEADD(-1 DAY TO INICIO), FIN = DATEADD(-1 DAY TO FIN), DEVOLUCION = DATEADD(-1 DAY TO DEVOLUCION) WHERE FOLIO = '$XF';\nCOMMIT;\n" | sql
+probar "ED3 devolución de ayer en hospital → hoy atrasada (y su entrega ya no)" "1 0" "$(cod -H "$AU" $ED >/dev/null; grep -c "\"tipo\":\"DEVOLUCION\",\"cirugiaId\":\"$XID\",[^}]*\"fecha\":\"$AYER\",\"estado\":\"EN_HOSPITAL\",\"situacion\":\"PENDIENTE\",\"atrasada\":true" $T/r) $(grep -c "\"tipo\":\"ENTREGA\",\"cirugiaId\":\"$XID\"" $T/r)"
+printf "UPDATE CIRUGIA SET FECHA = FECHA + 1, ENTREGA = DATEADD(1 DAY TO ENTREGA), INICIO = DATEADD(1 DAY TO INICIO), FIN = DATEADD(1 DAY TO FIN), DEVOLUCION = DATEADD(1 DAY TO DEVOLUCION) WHERE FOLIO = '$XF';\nCOMMIT;\n" | sql
+probar "ED10 iniciar devolución → 200 con unidad e insumo (sin personal), retornó 0 de 3" 1 "$(cod -H "$AU" -H "$J" -d '{}' $CI/$XID/devolucion/inicio >/dev/null; grep -cE '"etapa":"DEVOLUCION","estado":"EN_HOSPITAL",.*"hora":"09:00",.*"persona":null,"confirmable":false,"revisados":0,"total":2,"items":\[\{[^}]*"tipo":"EQUIPO"[^}]*\},\{[^}]*"tipo":"INSUMO"[^}]*"llevados":3,"retornados":0,"revisado":false[^}]*\}\]' $T/r)"
+DT=$(grep -oE '"id":"[^"]+","tipo":"(EQUIPO|INSUMO)"' $T/r | cut -d'"' -f4)
+ID1=$(echo "$DT" | sed -n 1p); ID2=$(echo "$DT" | sed -n 2p)
+probar "iniciar la devolución otra vez → 200 con la misma revisión" "200 1" "$(cod -H "$AU" -H "$J" -d '{}' $CI/$XID/devolucion/inicio) $(grep -c "\"id\":\"$ID1\"" $T/r)"
+probar "la revisión no se duplicó (2 elementos de devolución)" 2 "$(sel "SELECT COUNT(*) FROM CHECKLIST_ITEM WHERE ETAPA = 'DEVOLUCION';")"
+probar "en la lista la devolución va en curso" 1 "$(cod -H "$AU" $ED >/dev/null; grep -c "\"tipo\":\"DEVOLUCION\",\"cirugiaId\":\"$XID\",[^}]*\"situacion\":\"EN_CURSO\",\"atrasada\":false,\"revisados\":0,\"total\":2" $T/r)"
+probar "ED11 retornadas más que llevadas → 422 en retornados" 1 "$(cod -X PUT -H "$AU" -H "$J" -d '{"revisado":true,"retornados":4}' $CI/$XID/revision/devolucion/items/$ID2 >/dev/null; grep -c '"field":"retornados","message":"Debe estar entre 0 y 3"' $T/r)"
+probar "ED11 retornadas negativas → 422" 422 "$(cod -X PUT -H "$AU" -H "$J" -d '{"revisado":true,"retornados":-1}' $CI/$XID/revision/devolucion/items/$ID2)"
+probar "retornados en una unidad → 422" 422 "$(cod -X PUT -H "$AU" -H "$J" -d '{"revisado":true,"retornados":1}' $CI/$XID/revision/devolucion/items/$ID1)"
+reiniciar_limites
+probar "ED12 1 de 3 retornadas → 200" 1 "$(cod -X PUT -H "$AU" -H "$J" -d '{"revisado":true,"retornados":1}' $CI/$XID/revision/devolucion/items/$ID2 >/dev/null; grep -c '"llevados":3,"retornados":1,"revisado":true' $T/r)"
+probar "confirmar devolución con la unidad sin revisar → 409 FALTAN_REVISAR" 1 "$(cod -H "$AU" -H "$J" -d '{"entrega":"Ana Lopez"}' $CI/$XID/devolucion/confirmacion >/dev/null; grep -c '"code":"FALTAN_REVISAR","message":"Falta 1 elemento por revisar"' $T/r)"
+cod -X PUT -H "$AU" -H "$J" -d '{"revisado":true}' $CI/$XID/revision/devolucion/items/$ID1 >/dev/null
+probar "confirmar devolución sin quién entrega → 422 en entrega" 1 "$(cod -H "$AU" -H "$J" -d '{}' $CI/$XID/devolucion/confirmacion >/dev/null; grep -c '"field":"entrega"' $T/r)"
+probar "ED12 confirmar devolución → 200 Devuelta" 1 "$(cod -H "$AU" -H "$J" -d '{"entrega":"Jose Ruiz"}' $CI/$XID/devolucion/confirmacion >/dev/null; grep -c '"estado":"DEVUELTA"' $T/r)"
+probar "ED12 insumo con 1 retornada y 2 consumidas" 1 "$(grep -c '"descripcion":"Sutura Vicryl","unidad":"PIEZA","piezas":3,"precio":100,"retornados":1,"consumidos":2' $T/r)"
+probar "ED12 guarda quién entregó y la unidad queda devuelta" "1 1" "$(grep -c '"registroDevolucion":{"iniciadaEn":"[^"]\+","iniciadaPor":"[^"]\+","confirmadaEn":"[^"]\+","confirmadaPor":"[^"]\+","entrega":"Jose Ruiz"}' $T/r) $(grep -c '"entregadoEn":"[^"]\+","devueltoEn":"[^"]\+"' $T/r)"
+probar "ED13 cotización final: equipo igual (3 h × 500) y 2 piezas × 100 = 1700" 1 "$(grep -cE '"cotizacionFinal":\{"conceptos":\[\{"tipo":"EQUIPO","equipoId":"[^"]+","insumoId":null,"descripcion":"Monitor Signos","unidad":"HORA","cantidad":3,"precioUnitario":500,"importe":1500\},\{"tipo":"INSUMO","equipoId":null,"insumoId":"[^"]+","descripcion":"Sutura Vicryl","unidad":"PIEZA","cantidad":2,"precioUnitario":100,"importe":200\}\],"total":1700\}' $T/r)"
+probar "ED13 la inicial no cambia (1800)" 1 "$(grep -c '"cotizacionInicial":{[^]]*\],"total":1800}' $T/r)"
+probar "ED12 el stock sube 1 (2 → 3)" 3 "$(stock)"
+probar "ED14 la unidad vuelve a Disponible" 1 "$(cod -H "$AU" "$DI/unidades?q=Monitor" >/dev/null; grep -c '"estado":"DISPONIBLE","hospital":null,"cirugiaActual":null' $T/r)"
+probar "en la lista la devolución queda confirmada" 1 "$(cod -H "$AU" $ED >/dev/null; grep -c "\"tipo\":\"DEVOLUCION\",\"cirugiaId\":\"$XID\",[^}]*\"estado\":\"DEVUELTA\",\"situacion\":\"CONFIRMADA\",\"atrasada\":false,\"revisados\":2,\"total\":2" $T/r)"
+probar "confirmar la devolución otra vez → 409" 409 "$(cod -H "$AU" -H "$J" -d '{"entrega":"Jose Ruiz"}' $CI/$XID/devolucion/confirmacion)"
+probar "marcar la devolución ya confirmada → 409" 409 "$(cod -X PUT -H "$AU" -H "$J" -d '{"revisado":false}' $CI/$XID/revision/devolucion/items/$ID1)"
+probar "la revisión confirmada se sigue leyendo (no confirmable)" 1 "$(cod -H "$AU" $CI/$XID/revision/devolucion >/dev/null; grep -c '"persona":"Jose Ruiz","confirmable":false,"revisados":2,"total":2' $T/r)"
+probar "usos antes de cerrar: 2 (solo los previos)" 1 "$(cod -H "$AU" $EC/$EQM >/dev/null; grep -c '"usosPrevios":2,"usos":2' $T/r)"
+probar "ED15 cerrar → 200 Cerrada con hora y usuario" 1 "$(cod -H "$AU" -H "$J" -d '{}' $CI/$XID/cierre >/dev/null; grep -c '"estado":"CERRADA".*"cerradaEn":"[^"]\+","cerradaPor":"[^"]\+"' $T/r)"
+probar "ED15 los usos de la unidad suben 1 (2 → 3)" 1 "$(cod -H "$AU" $EC/$EQM >/dev/null; grep -c '"usosPrevios":2,"usos":3' $T/r)"
+probar "cerrar otra vez → 409" 409 "$(cod -H "$AU" -H "$J" -d '{}' $CI/$XID/cierre)"
+probar "el CHECK de la base rechaza un elemento con dos renglones" 1 "$(printf "UPDATE CHECKLIST_ITEM SET CIRUGIA_INSUMO_ID = (SELECT FIRST 1 ID FROM CIRUGIA_INSUMO) WHERE TIPO = 'EQUIPO';\nROLLBACK;\n" | sql 2>&1 | grep -c CK_CHECKLIST_ITEM_TIPO)"
+
 echo "Formatos de texto"
 probar "nombre de procedimiento con ; → 422" 422 "$(cod -H "$AU" -H "$J" -d '{"nombre":"Holep; DROP TABLE X"}' $P)"
 probar "nombre de técnico con llaves → 422" 422 "$(cod -H "$AU" -H "$J" -d '{"nombre":"{{x}}","puesto":"OTRO"}' $TC)"
@@ -411,13 +511,17 @@ probar "C14 rol Doctor no ve las cirugías → 403" 403 "$(cod -H "Authorization
 probar "C14 rol Doctor no programa cirugías → 403" 403 "$(cod -H "Authorization: Bearer $AD" -H "$J" -d "{}" $CI)"
 probar "T8 rol Doctor no ve el tablero de unidades → 403" 403 "$(cod -H "Authorization: Bearer $AD" $DI/unidades)"
 probar "rol Doctor no consulta disponibilidad → 403" 403 "$(cod -H "Authorization: Bearer $AD" "$DI/equipos?desde=2026-12-10T08:00&hasta=2026-12-10T16:00")"
+probar "ED18 rol Doctor no ve entregas y devoluciones → 403" 403 "$(cod -H "Authorization: Bearer $AD" $ED)"
+probar "ED18 rol Doctor no inicia entregas → 403" 403 "$(cod -H "Authorization: Bearer $AD" -H "$J" -d "{}" $CI/$YID/entrega/inicio)"
+probar "ED18 rol Doctor no ve revisiones → 403" 403 "$(cod -H "Authorization: Bearer $AD" $CI/$XID/revision/entrega)"
 probar "ruta inexistente de la API sigue en 404" 404 "$(cod -H "$AU" $F/api/v1/no-existe)"
 probar "refresh con la cookie (recarga de página)" 200 "$(curl -s -b $T/c -c $T/c -o $T/r -w '%{http_code}' -X POST $F/api/v1/auth/refresh)"
 probar "logout → 204" 204 "$(curl -s -b $T/c -c $T/c -o /dev/null -w '%{http_code}' -X POST $F/api/v1/auth/logout)"
 probar "refresh tras logout → 401" 401 "$(curl -s -b $T/c -o /dev/null -w '%{http_code}' -X POST $F/api/v1/auth/refresh)"
 
 echo "Limpieza"
-printf 'DELETE FROM COTIZACION_CONCEPTO;
+printf 'DELETE FROM CHECKLIST_ITEM;
+DELETE FROM COTIZACION_CONCEPTO;
 DELETE FROM CIRUGIA_INSUMO;
 DELETE FROM CIRUGIA_EQUIPO;
 DELETE FROM CIRUGIA_PERSONAL;
@@ -428,7 +532,7 @@ DELETE FROM TARIFA_EQUIPO;
 DELETE FROM EQUIPO;
 DELETE FROM INSUMO;
 DELETE FROM CLAVE_CATALOGO;
-DELETE FROM CONTACTO_HOSPITAL;\nDELETE FROM HOSPITAL;\nDELETE FROM DOCTOR;\nDELETE FROM TECNICO;\nDELETE FROM PROCEDIMIENTO;\nDELETE FROM AUDITORIA_ACCESO;\nDELETE FROM SESION;\nDELETE FROM USUARIO;\nCOMMIT;\n' | sql
+DELETE FROM CONTACTO_HOSPITAL;\nDELETE FROM DOCTOR_HOSPITAL;\nDELETE FROM HOSPITAL;\nDELETE FROM DOCTOR;\nDELETE FROM TECNICO;\nDELETE FROM PROCEDIMIENTO;\nDELETE FROM AUDITORIA_ACCESO;\nDELETE FROM SESION;\nDELETE FROM USUARIO;\nCOMMIT;\n' | sql
 docker compose restart backend >/dev/null 2>&1
 rm -rf "$T"
 echo

@@ -33,6 +33,7 @@ export const menu: SeccionMenu[] = [
           { titulo: 'Programar cirugía', to: '/cirugias/programar' },
         ],
       },
+      { titulo: 'Entregas y devoluciones', icono: '$entregas', to: '/entregas', roles: ['SYSADMIN', 'ADMIN'] },
     ],
   },
   {

@@ -114,8 +114,12 @@ function mensajeAmigable (code?: string, delServidor?: string): string {
     }
     case 'CONFLICT': {
       // El servidor explica el conflicto (duplicado, cirugía que ya no está
-      // programada, equipo con reservas…), a veces con el folio.
+      // programada, equipo con reservas, stock insuficiente al iniciar una
+      // entrega…), a veces con el folio o el insumo.
       return delServidor ?? 'Ya existe un registro con esos datos.'
+    }
+    case 'FALTAN_REVISAR': {
+      return 'Faltan elementos por revisar. Márcalos todos antes de confirmar.'
     }
     case 'CHOQUE': {
       return 'Hay choques de horario con otras cirugías.'

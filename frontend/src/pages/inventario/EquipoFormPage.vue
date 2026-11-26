@@ -141,9 +141,11 @@
           <v-text-field
             v-model="u.usosPrevios"
             :error-messages="errores[`unidades[${i}].usosPrevios`]"
+            :hint="u.usos == null ? undefined : `${entero(u.usos)} ${u.usos === 1 ? 'uso' : 'usos'}`"
             inputmode="numeric"
             label="Usos previos *"
             maxlength="6"
+            :persistent-hint="u.usos != null"
             :rules="[requerido, enteroPositivo]"
             @update:model-value="limpiarError(`unidades[${i}].usosPrevios`)"
           />
@@ -203,7 +205,7 @@
   import { useBaja } from '@/composables/useBaja'
   import { useFormulario } from '@/composables/useFormulario'
   import { aEnvio, type DatosUnidad, equipos } from '@/services/equipos'
-  import { fecha, hoyISO, moneda, unidades } from '@/utils/formato'
+  import { entero, fecha, hoyISO, moneda, unidades } from '@/utils/formato'
   import { dinero, enteroMayorACero, enteroPositivo, fechaNoFutura, maximo, requerido, serie, textoGeneral } from '@/utils/rules'
 
   const route = useRoute()
