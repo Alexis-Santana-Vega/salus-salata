@@ -15,7 +15,10 @@ type Procedimientos struct{ db *sql.DB }
 func NewProcedimientos(db *sql.DB) *Procedimientos { return &Procedimientos{db: db} }
 
 // DatosProcedimiento es lo que se puede capturar en alta y edición.
-type DatosProcedimiento struct{ Nombre string }
+type DatosProcedimiento struct {
+	Nombre        string
+	DuracionHoras *int // nil = sin duración típica
+}
 
 func (s *Procedimientos) Listar(ctx context.Context, q repository.Consulta) ([]model.Procedimiento, int, error) {
 	return repository.NewProcedimientos(s.db).Listar(ctx, q)
@@ -27,7 +30,7 @@ func (s *Procedimientos) Obtener(ctx context.Context, id model.ID) (*model.Proce
 
 func (s *Procedimientos) Crear(ctx context.Context, d DatosProcedimiento) (*model.Procedimiento, error) {
 	ahora := time.Now().UTC()
-	p := model.Procedimiento{ID: model.NuevoID(), Nombre: limpiar(d.Nombre), CreadoEn: ahora, ActualizadoEn: ahora}
+	p := model.Procedimiento{ID: model.NuevoID(), Nombre: limpiar(d.Nombre), DuracionHoras: d.DuracionHoras, CreadoEn: ahora, ActualizadoEn: ahora}
 	if err := repository.NewProcedimientos(s.db).Crear(ctx, p); err != nil {
 		return nil, err
 	}
@@ -39,7 +42,7 @@ func (s *Procedimientos) Actualizar(ctx context.Context, id model.ID, d DatosPro
 	var p *model.Procedimiento
 	err := enTx(ctx, s.db, func(tx *sql.Tx) error {
 		repo := repository.NewProcedimientos(tx)
-		if err := repo.Actualizar(ctx, model.Procedimiento{ID: id, Nombre: limpiar(d.Nombre), ActualizadoEn: time.Now().UTC()}); err != nil {
+		if err := repo.Actualizar(ctx, model.Procedimiento{ID: id, Nombre: limpiar(d.Nombre), DuracionHoras: d.DuracionHoras, ActualizadoEn: time.Now().UTC()}); err != nil {
 			return err
 		}
 		var err error

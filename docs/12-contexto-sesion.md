@@ -1,4 +1,4 @@
-# 12 · Contexto para continuar (corte 2026-11-26: Fase 2, pasos 2.2–2.5 hechos)
+# 12 · Contexto para continuar (corte 2026-11-26: Fase 2 cerrada)
 
 Léelo completo al abrir una sesión nueva, junto con `CLAUDE.md`, `docs/06-plan-de-trabajo.md` y `docs/09-decisiones-tecnicas.md` (fuente de verdad técnica). La memoria de Claude de la otra máquina no viaja con el repo: todo lo importante está aquí.
 
@@ -16,8 +16,8 @@ Léelo completo al abrir una sesión nueva, junto con `CLAUDE.md`, `docs/06-plan
   - Claves generadas por el sistema (hospital, insumo, equipo)
   - 1.7 Unidades de equipo (EQ-001-01) en el alta y la edición del equipo
   - 1.8 Cierre: catálogo real del Excel capturado en pruebas, integración 142/142
-- **Fase 2 · Programar cirugías**: hechos 2.2 (back), 2.3 (pantalla Programar), 2.4 (listado y ficha) y 2.5 (reprogramar, cancelar y bloqueo de baja de equipo con reservas). Decisiones en `docs/09` §10; las marcadas **(provisional)** esperan el visto bueno del usuario: cobrar cada hora iniciada y, al confirmar un choque, guardar el modelo "Sin unidad".
-- **Siguiente**: confirmar con el usuario las provisionales, 2.0 (recorrido U4/U13), 2.1 (deuda de catálogos, pendiente de su visto bueno), 2.6 Disponibilidad y 2.7 Cierre. Migración siguiente: `0018`. Integración: 199 casos.
+- **Fase 2 · Programar cirugías + disponibilidad** cerrada (2.0–2.7): programar, listado, ficha, reprogramar, cancelar, disponibilidad previa en el formulario (equipo y técnicos ocupados no se pueden elegir), ventana de horas completas, duración del procedimiento, hospitales del doctor y tablero de disponibilidad. Decisiones en `docs/09` §10. Provisional: Reservado = sale en los próximos 7 días.
+- **Siguiente: Fase 3 · Entregas y devoluciones** (dividirla en pasos con el usuario). Pendientes en vista: C16 y C17 de `docs/11`. Migración siguiente: `0019`. Integración: 248 casos.
 - **Primero, en la sesión nueva** (pendiente de la 1.7): recorrer en el navegador con `qa-admin` los casos U4 y U13 de `docs/11` y la revisión móvil de los catálogos. En la sesión anterior no se pudo iniciar sesión en el navegador (la contraseña de `qa-admin` está en `.env` y no se lee desde el chat): **pide al usuario que inicie sesión en el panel del navegador** y sigue.
 
 ## 2. Arranque en una máquina nueva
@@ -109,7 +109,7 @@ Está en `docs/06-plan-de-trabajo.md` › Deuda técnica:
 
 Opcional: el usuario podría querer conservar los códigos del Excel de insumos (SON-3-18) como un campo aparte, no como clave.
 
-## 6. Cómo empezar la Fase 2 · Programar cirugías + disponibilidad
+## 6. Fase 2 (cerrada el 2026-11-26) · notas de cómo se empezó
 
 Alcance y criterio en `docs/06-plan-de-trabajo.md` › Fase 2. Antes de construir:
 

@@ -3,6 +3,8 @@
   Bloques 1 Procedimiento, 2 Lugar y equipo humano, 3 Fecha y horario; tarjetas
   de Equipo e Insumos y la cotización inicial en vivo (vista previa del back).
   Sin plantillas por procedimiento: aún no existen (el procedimiento no precarga material).
+  La devolución es de horas completas y antes de elegir se consulta la disponibilidad
+  de la ventana: no se programa con equipo o personal ocupado (docs/09 › Choque).
 -->
 <template>
   <error-pagina v-if="noEncontrado" codigo="404" />
@@ -46,7 +48,7 @@
         <alerta-formulario v-if="error" :text="error" />
       </v-expand-transition>
 
-      <v-form :id="idForm" ref="form" @submit.prevent="enviar()">
+      <v-form :id="idForm" ref="form" @submit.prevent="enviar">
         <v-row>
           <v-col cols="12" md="8">
             <v-row>
@@ -85,7 +87,7 @@
                       <v-autocomplete
                         v-model="datos.hospitalId"
                         :error-messages="errores.hospitalId"
-                        :items="hospitales.opciones.value"
+                        :items="opcionesHospital"
                         label="Hospital *"
                         :loading="hospitales.cargando.value"
                         no-data-text="No hay hospitales con ese nombre"
@@ -117,24 +119,32 @@
                     <v-col cols="12">
                       <p class="text-body-medium text-text-muted">Ayudantes</p>
 
-                      <v-chip-group v-model="datos.personal" aria-label="Ayudantes" multiple>
-                        <v-chip
-                          v-for="t in tecnicos.opciones.value"
-                          :key="t.value"
-                          :text="t.title"
-                          :value="t.value"
-                        />
-                      </v-chip-group>
+                      <!-- Solo se eligen los libres en la ventana; uno ya elegido que quede ocupado marca error -->
+                      <v-input
+                        :error-messages="motivoPersonal ? [motivoPersonal] : []"
+                        :model-value="datos.personal"
+                        :rules="[disponible(() => motivoPersonal)]"
+                      >
+                        <v-chip-group v-model="datos.personal" aria-label="Ayudantes" multiple>
+                          <v-chip
+                            v-for="t in chipsTecnicos"
+                            :key="t.value"
+                            :color="t.color"
+                            :disabled="t.deshabilitado"
+                            :prepend-icon="t.ocupado ? '$choque' : undefined"
+                            :text="t.texto"
+                            :value="t.value"
+                          />
+                        </v-chip-group>
+                      </v-input>
 
                       <p v-if="!tecnicos.cargando.value && tecnicos.opciones.value.length === 0" class="text-body-small text-text-muted">
                         Aún no hay técnicos dados de alta.
                       </p>
 
-                      <v-expand-transition>
-                        <v-alert v-if="choquesPersonal.length > 0" color="warning" density="compact" icon="$choque">
-                          <p v-for="c in choquesPersonal" :key="c">{{ c }}</p>
-                        </v-alert>
-                      </v-expand-transition>
+                      <p v-else-if="!ventanaRenta" class="text-body-small text-text-muted">
+                        Elige primero la fecha y el horario para ver quién está libre.
+                      </p>
                     </v-col>
                   </seccion-formulario>
 
@@ -183,13 +193,16 @@
                       />
                     </v-col>
 
+                    <!-- Horas completas desde la entrega (docs/09 › Horas completas) -->
                     <v-col cols="6" lg="3">
-                      <v-text-field
+                      <v-select
                         v-model="datos.devolucion"
+                        :disabled="minutos(datos.entrega) == null"
                         :error-messages="errores.devolucion"
+                        :items="opcionesDevolucion"
                         label="Devolución *"
-                        :rules="[requerido, horaDespuesDe(() => datos.fin, 'No puede ser antes del fin'), horaDespuesDe(() => datos.entrega, 'Debe ser después de la entrega', true)]"
-                        type="time"
+                        no-data-text="No hay horas completas que quepan en el día"
+                        :rules="[requerido, horasCompletasDesde(() => datos.entrega), horaDespuesDe(() => datos.fin, 'No puede ser antes del fin')]"
                         @update:model-value="limpiarError('devolucion')"
                       />
                     </v-col>
@@ -237,30 +250,38 @@
 
               <!-- Equipo -->
               <v-col cols="12">
-                <v-card>
+                <v-card :loading="consultando">
                   <v-card-item>
                     <div class="d-flex flex-wrap align-center justify-space-between ga-2">
                       <h2 class="text-title-large font-weight-semibold">Equipo</h2>
-                      <v-btn :disabled="datos.equipos.length >= 50" prepend-icon="$agregar" @click="agregarEquipo">Agregar equipo</v-btn>
+                      <v-btn :disabled="!ventanaRenta || datos.equipos.length >= 50" prepend-icon="$agregar" @click="agregarEquipo">Agregar equipo</v-btn>
                     </div>
                   </v-card-item>
 
                   <v-card-text>
-                    <p v-if="datos.equipos.length === 0" class="text-body-medium text-text-muted">
-                      Agrega los modelos de equipo que se llevan; el sistema asigna las unidades libres.
-                    </p>
+                    <v-fade-transition mode="out-in">
+                      <p v-if="!ventanaRenta" key="sin-horario" class="text-body-medium text-text-muted">
+                        Elige primero la fecha y el horario: solo se ofrece el equipo con unidades libres en esa ventana.
+                      </p>
+
+                      <p v-else-if="errorDisp" key="error" class="text-body-medium text-error">{{ errorDisp }}</p>
+
+                      <p v-else-if="datos.equipos.length === 0" key="vacio" class="text-body-medium text-text-muted">
+                        Agrega los modelos de equipo que se llevan; el sistema asigna las unidades libres.
+                      </p>
+                    </v-fade-transition>
 
                     <v-row v-for="(e, i) in datos.equipos" :key="e.fila">
                       <v-col cols="12" md="7">
                         <v-autocomplete
                           v-model="e.equipoId"
-                          :error-messages="errores[`equipos.${i}.equipoId`]"
+                          :error-messages="mensajes(`equipos.${i}.equipoId`, motivoEquipo(e))"
                           :hint="pistaEquipo(e.equipoId)"
                           :items="opcionesEquipo(i)"
                           label="Equipo *"
                           no-data-text="No hay equipos con ese nombre"
                           persistent-hint
-                          :rules="[requerido]"
+                          :rules="[requerido, disponible(() => motivoEquipo(e))]"
                           @update:model-value="limpiarError(`equipos.${i}.equipoId`)"
                         />
                       </v-col>
@@ -270,7 +291,7 @@
                           v-model="e.cantidad"
                           :error-messages="errores[`equipos.${i}.cantidad`]"
                           label="Cantidad *"
-                          :max="20"
+                          :max="maxCantidad(e.equipoId)"
                           :min="1"
                           :rules="[requerido, enteroEntre(1, 20)]"
                           @update:model-value="limpiarError(`equipos.${i}.cantidad`)"
@@ -282,15 +303,10 @@
                       </v-col>
 
                       <v-expand-transition>
-                        <v-col v-if="e.equipoId && asignacion(e.equipoId)" class="d-flex flex-wrap align-center ga-2" cols="12">
+                        <v-col v-if="e.equipoId && !motivoEquipo(e) && asignacion(e.equipoId)?.unidades.length" class="d-flex flex-wrap align-center ga-2" cols="12">
                           <template v-for="u in asignacion(e.equipoId)!.unidades" :key="u.unidadId">
                             <span class="text-body-medium font-weight-semibold">{{ u.clave }}</span>
                             <v-chip color="success" text="Libre" />
-                          </template>
-
-                          <template v-if="asignacion(e.equipoId)!.sinUnidad > 0">
-                            <v-chip color="error" :text="asignacion(e.equipoId)!.sinUnidad > 1 ? `${asignacion(e.equipoId)!.sinUnidad} sin unidad` : 'Sin unidad'" />
-                            <span class="text-body-small text-error">{{ motivoSinUnidad(asignacion(e.equipoId)!) }}</span>
                           </template>
                         </v-col>
                       </v-expand-transition>
@@ -424,44 +440,12 @@
         </div>
       </v-footer>
     </template>
-
-    <!-- Choques al guardar: se puede programar de todos modos -->
-    <v-dialog v-model="choqueAbierto" :persistent="guardando">
-      <v-card>
-        <v-card-item>
-          <template #prepend>
-            <v-avatar color="warning" icon="$choque" variant="tonal" />
-          </template>
-
-          <v-card-title>Hay choques de horario</v-card-title>
-        </v-card-item>
-
-        <v-card-text>
-          <div class="d-flex flex-column ga-2">
-            <p v-for="c in choques" :key="c" class="text-body-medium text-text-secondary">{{ c }}</p>
-
-            <p class="text-body-small text-text-muted">
-              Si la programas de todos modos, el equipo sin unidad libre queda "Sin unidad" y el personal se asigna igual.
-            </p>
-          </div>
-        </v-card-text>
-
-        <v-card-actions>
-          <v-spacer />
-          <v-btn :disabled="guardando" @click="choqueAbierto = false">Revisar</v-btn>
-
-          <btn-primario :disabled="guardando" :loading="guardando" @click="enviar(true)">
-            {{ guardando ? 'Cargando' : 'Programar de todos modos' }}
-          </btn-primario>
-        </v-card-actions>
-      </v-card>
-    </v-dialog>
   </template>
 </template>
 
 <script lang="ts" setup>
   import type { VForm } from 'vuetify/components'
-  import { computed, onMounted, reactive, ref, shallowRef, useId, watch } from 'vue'
+  import { computed, nextTick, onMounted, reactive, ref, shallowRef, useId, watch } from 'vue'
   import { useRoute, useRouter } from 'vue-router'
   import { useDisplay } from 'vuetify'
   import ErrorPagina from '@/components/ErrorPagina.vue'
@@ -471,6 +455,9 @@
   import { useOpciones } from '@/composables/useOpciones'
   import { ApiError } from '@/services/api'
   import { calculo, cirugias, type DatosCirugia, type Previsualizacion } from '@/services/cirugias'
+  import {
+    disponibilidad, type DisponibilidadEquipo, type DisponibilidadTecnico, foliosOcupadas, libresDe,
+  } from '@/services/disponibilidad'
   import { doctores as apiDoctores } from '@/services/doctores'
   import { equipos as apiEquipos } from '@/services/equipos'
   import { hospitales as apiHospitales } from '@/services/hospitales'
@@ -479,13 +466,14 @@
   import { tecnicos as apiTecnicos, nombrePuesto } from '@/services/tecnicos'
   import { useAvisosStore } from '@/stores/avisos'
   import { direccionCompleta } from '@/utils/direccion'
-  import { duracion, entero, hora, horario, minutos, moneda, piezas, unidades } from '@/utils/formato'
-  import { enteroEntre, horaDespuesDe, requerido } from '@/utils/rules'
+  import { aHora, duracion, entero, hora, horario, minutos, moneda, piezas, unidades } from '@/utils/formato'
+  import { disponible, enteroEntre, horaDespuesDe, horasCompletasDesde, requerido } from '@/utils/rules'
 
   interface FilaEquipo { fila: number, equipoId: string | null, cantidad: number | null }
   interface FilaInsumo { fila: number, insumoId: string | null, piezas: number | null }
 
   const ESPERA_PREVIA = 400 // ms
+  const FIN_DEL_DIA = 23 * 60 + 59
 
   const route = useRoute()
   const router = useRouter()
@@ -498,7 +486,7 @@
   const form = ref<VForm>()
 
   // Catálogos para los campos.
-  const procedimientos = useOpciones(apiProcedimientos.listar, 'nombre', p => ({ value: p.id, title: p.nombre }))
+  const procedimientos = useOpciones(apiProcedimientos.listar, 'nombre', p => ({ value: p.id, title: p.nombre, extra: p.duracionHoras ?? undefined }))
   const hospitales = useOpciones(apiHospitales.listar, 'nombre', h => ({ value: h.id, title: h.nombre, subtitle: h.clave }))
   const doctores = useOpciones(apiDoctores.listar, 'nombre', d => ({ value: d.id, title: d.nombre, subtitle: d.numero }))
   const tecnicos = useOpciones(apiTecnicos.listar, 'nombre', t => ({ value: t.id, title: t.nombre, subtitle: nombrePuesto(t.puesto) }))
@@ -527,6 +515,7 @@
   const editable = ref(true) // al reprogramar: solo si sigue PROGRAMADA
   const folio = ref('')
   const intentado = ref(false) // ya se intentó guardar: revalida al mover las horas
+  let llenando = false // se está llenando con la cirugía guardada: no se proponen valores
 
   const titulo = computed(() => (esEdicion.value ? 'Reprogramar cirugía' : 'Programar cirugía'))
   const subtitulo = computed(() => (folio.value ? `Folio: ${folio.value}` : 'Folio: se asigna al guardar'))
@@ -545,30 +534,61 @@
     datos.insumos.push({ fila: ++filas, insumoId: null, piezas: 1 })
   }
 
-  // Un modelo o insumo solo una vez: se quita de las opciones de los demás renglones.
-  function opcionesEquipo (i: number) {
-    const otros = new Set(datos.equipos.filter((_, j) => j !== i).map(e => e.equipoId))
-    return equipos.opciones.value.filter(o => !otros.has(o.value))
-  }
-  function opcionesInsumo (i: number) {
-    const otros = new Set(datos.insumos.filter((_, j) => j !== i).map(n => n.insumoId))
-    return insumos.opciones.value.filter(o => !otros.has(o.value))
+  // Error del servidor de un campo + el motivo de disponibilidad (si hay).
+  function mensajes (campo: string, motivo = '') {
+    return [...(errores[campo] ?? []), ...(motivo ? [motivo] : [])]
   }
 
-  function pistaEquipo (equipoId: string | null) {
-    const o = equipos.opciones.value.find(x => x.value === equipoId)
-    if (!o) {
-      return ''
+  // Procedimiento con duración típica: llena el fin desde el inicio (si cabe en el día).
+  watch(() => datos.procedimientoId, procedimientoId => {
+    const horas = procedimientos.opciones.value.find(o => o.value === procedimientoId)?.extra
+    const inicio = minutos(datos.inicio)
+    if (llenando || !horas || inicio == null) {
+      return
     }
-    return o.extra == null ? o.subtitle : `${o.subtitle} · ${unidades(o.extra)}`
-  }
-  function pistaInsumo (insumoId: string | null) {
-    const o = insumos.opciones.value.find(x => x.value === insumoId)
-    if (!o) {
-      return ''
+    const fin = aHora(inicio + horas * 60)
+    if (fin) {
+      datos.fin = fin
+      limpiarError('fin')
     }
-    return o.extra == null ? o.subtitle : `${o.subtitle} · stock ${entero(o.extra)}`
-  }
+  })
+
+  // Hospitales donde opera el doctor: van primero y, si es uno solo, se propone.
+  const hospitalesDoctor = ref<string[]>([])
+  watch(() => datos.doctorId, async doctorId => {
+    hospitalesDoctor.value = []
+    if (!doctorId) {
+      return
+    }
+    const proponer = !llenando
+    try {
+      const d = await apiDoctores.obtener(doctorId)
+      if (datos.doctorId !== doctorId) {
+        return
+      }
+      const suyos = d.hospitales ?? []
+      for (const h of suyos) {
+        hospitales.asegurar({ value: h.id, title: h.nombre, subtitle: h.clave })
+      }
+      hospitalesDoctor.value = suyos.map(h => h.id)
+      if (proponer && suyos.length === 1 && !datos.hospitalId) {
+        datos.hospitalId = suyos[0]!.id
+        limpiarError('hospitalId')
+      }
+    } catch {
+      // Solo es una sugerencia: si falla, la lista queda en su orden.
+    }
+  })
+
+  const opcionesHospital = computed(() => {
+    const suyos = new Set(hospitalesDoctor.value)
+    const lista = hospitales.opciones.value.map(o => ({
+      value: o.value,
+      title: o.title,
+      props: suyos.has(o.value) ? { subtitle: 'Opera aquí' } : {},
+    }))
+    return [...lista.filter(o => suyos.has(o.value)), ...lista.filter(o => !suyos.has(o.value))]
+  })
 
   // Dirección y contacto del hospital elegido.
   const infoHospital = ref('')
@@ -589,6 +609,43 @@
     }
   })
 
+  // Devolución: horas completas desde la entrega, sin pasar del día y no antes del fin.
+  const opcionesDevolucion = computed(() => {
+    const entrega = minutos(datos.entrega)
+    if (entrega == null) {
+      return []
+    }
+    const fin = minutos(datos.fin)
+    const lista: { value: string, title: string }[] = []
+    for (let h = 1; entrega + h * 60 <= FIN_DEL_DIA; h++) {
+      const m = entrega + h * 60
+      if (fin == null || m >= fin) {
+        const t = aHora(m)!
+        lista.push({ value: t, title: `${hora(t)} · ${h} h` })
+      }
+    }
+    return lista
+  })
+
+  // Si se mueve la entrega, la devolución conserva su duración si sigue cabiendo.
+  let entregaPrevia: number | null = null
+  watch(() => datos.entrega, nueva => {
+    const n = minutos(nueva)
+    if (n == null) {
+      return
+    }
+    const anterior = entregaPrevia
+    entregaPrevia = n
+    const d = minutos(datos.devolucion)
+    if (llenando || anterior == null || anterior === n || d == null) {
+      return
+    }
+    const horas = d - anterior
+    const propuesta = horas > 0 && horas % 60 === 0 ? aHora(n + horas) : null
+    const fin = minutos(datos.fin)
+    datos.devolucion = propuesta && (fin == null || minutos(propuesta)! >= fin) ? propuesta : ''
+  })
+
   // Ventana de renta (solo si la fecha y las horas están completas y en orden).
   const ventana = computed(() => {
     const [e, i, f, d] = [datos.entrega, datos.inicio, datos.fin, datos.devolucion].map(h => minutos(h))
@@ -599,6 +656,177 @@
       return null
     }
     return { antes: i - e, cirugia: f - i, despues: d - f, total: d - e }
+  })
+
+  // Ventana entrega → devolución para consultar la disponibilidad (horas completas).
+  const ventanaRenta = computed(() => {
+    const e = minutos(datos.entrega)
+    const d = minutos(datos.devolucion)
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(datos.fecha) || e == null || d == null || d <= e || (d - e) % 60 !== 0) {
+      return null
+    }
+    return { desde: `${datos.fecha}T${datos.entrega}`, hasta: `${datos.fecha}T${datos.devolucion}`, cirugiaId: id.value }
+  })
+  const claveVentana = computed(() => (ventanaRenta.value ? `${ventanaRenta.value.desde}|${ventanaRenta.value.hasta}` : ''))
+
+  // Disponibilidad de equipo y técnicos en la ventana (antes de elegir).
+  interface Disponibilidad {
+    clave: string
+    equipos: Map<string, DisponibilidadEquipo>
+    tecnicos: Map<string, DisponibilidadTecnico>
+  }
+  const disp = shallowRef<Disponibilidad | null>(null)
+  const consultando = ref(false)
+  const errorDisp = ref('')
+  // Solo vale la de la ventana actual (mientras llega la nueva no se juzga nada).
+  const dispVigente = computed(() => (disp.value && disp.value.clave === claveVentana.value ? disp.value : null))
+
+  let turnoDisp = 0
+  let esperaDisp: ReturnType<typeof setTimeout> | undefined
+  function consultarDisponibilidad (inmediata = false) {
+    clearTimeout(esperaDisp)
+    const v = ventanaRenta.value
+    if (!v) {
+      turnoDisp++
+      disp.value = null
+      consultando.value = false
+      errorDisp.value = ''
+      return
+    }
+    esperaDisp = setTimeout(async () => {
+      const mio = ++turnoDisp
+      consultando.value = true
+      errorDisp.value = ''
+      try {
+        const [eq, tec] = await Promise.all([disponibilidad.equipos(v), disponibilidad.tecnicos(v)])
+        if (mio === turnoDisp) {
+          disp.value = {
+            clave: `${v.desde}|${v.hasta}`,
+            equipos: new Map(eq.map(e => [e.equipoId, e])),
+            tecnicos: new Map(tec.map(t => [t.tecnicoId, t])),
+          }
+        }
+      } catch (error_) {
+        if (mio === turnoDisp) {
+          disp.value = null
+          errorDisp.value = error_ instanceof ApiError
+            ? `No pudimos revisar qué está libre. ${error_.mensaje}`
+            : 'No pudimos revisar qué está libre. Intenta de nuevo.'
+        }
+      } finally {
+        if (mio === turnoDisp) {
+          consultando.value = false
+        }
+      }
+    }, inmediata ? 0 : ESPERA_PREVIA)
+  }
+  watch(claveVentana, () => consultarDisponibilidad())
+
+  function sinLibres (e: DisponibilidadEquipo) {
+    const folios = foliosOcupadas(e)
+    return folios.length > 0 ? `Sin unidades libres · ocupadas en ${folios.join(', ')}` : 'Sin unidades libres'
+  }
+
+  // Motivo por el que un renglón de equipo no se puede llevar en la ventana ('' si sí).
+  function motivoEquipo (e: FilaEquipo) {
+    const d = e.equipoId ? dispVigente.value?.equipos.get(e.equipoId) : undefined
+    if (!d) {
+      return ''
+    }
+    if (d.libres === 0) {
+      return sinLibres(d)
+    }
+    const n = Number(e.cantidad)
+    if (Number.isInteger(n) && n > d.libres) {
+      return d.libres === 1 ? 'Solo queda 1 unidad libre en este horario' : `Solo quedan ${d.libres} unidades libres en este horario`
+    }
+    return ''
+  }
+
+  function maxCantidad (equipoId: string | null) {
+    const d = equipoId ? dispVigente.value?.equipos.get(equipoId) : undefined
+    return d ? Math.max(1, Math.min(20, d.libres)) : 20
+  }
+
+  // Un modelo solo una vez; con disponibilidad, los que no tienen unidades libres no se eligen.
+  function opcionesEquipo (i: number) {
+    const otros = new Set(datos.equipos.filter((_, j) => j !== i).map(e => e.equipoId))
+    const propio = datos.equipos[i]?.equipoId
+    const d = dispVigente.value
+    const base = new Map<string, { title: string, clave: string }>()
+    for (const e of d?.equipos.values() ?? []) {
+      base.set(e.equipoId, { title: e.nombre, clave: e.clave })
+    }
+    for (const o of equipos.opciones.value) {
+      if (!base.has(o.value) && (!d || o.value === propio)) {
+        base.set(o.value, { title: o.title, clave: o.subtitle ?? '' })
+      }
+    }
+    return [...base.entries()]
+      .filter(([value]) => !otros.has(value))
+      .map(([value, o]) => {
+        const e = d?.equipos.get(value)
+        if (!e) {
+          return { value, title: o.title, props: { subtitle: o.clave } }
+        }
+        return {
+          value,
+          title: o.title,
+          props: {
+            subtitle: e.libres === 0 ? sinLibres(e) : `${e.clave} · ${libresDe(e.libres, e.numUnidades)}`,
+            disabled: e.libres === 0 && value !== propio,
+          },
+        }
+      })
+  }
+  function opcionesInsumo (i: number) {
+    const otros = new Set(datos.insumos.filter((_, j) => j !== i).map(n => n.insumoId))
+    return insumos.opciones.value.filter(o => !otros.has(o.value))
+  }
+
+  function pistaEquipo (equipoId: string | null) {
+    const d = equipoId ? dispVigente.value?.equipos.get(equipoId) : undefined
+    if (d) {
+      return `${d.clave} · ${libresDe(d.libres, d.numUnidades)}`
+    }
+    const o = equipos.opciones.value.find(x => x.value === equipoId)
+    if (!o) {
+      return ''
+    }
+    return o.extra == null ? o.subtitle : `${o.subtitle} · ${unidades(o.extra)}`
+  }
+  function pistaInsumo (insumoId: string | null) {
+    const o = insumos.opciones.value.find(x => x.value === insumoId)
+    if (!o) {
+      return ''
+    }
+    return o.extra == null ? o.subtitle : `${o.subtitle} · stock ${entero(o.extra)}`
+  }
+
+  // Técnicos: sin ventana o ocupados no se eligen; uno elegido que quede ocupado se marca.
+  const chipsTecnicos = computed(() => tecnicos.opciones.value.map(o => {
+    const t = dispVigente.value?.tecnicos.get(o.value)
+    const ocupado = !!t && !t.libre
+    const elegido = datos.personal.includes(o.value)
+    return {
+      value: o.value,
+      texto: ocupado ? `${o.title} · Ocupado · ${t!.folios.join(', ')}` : o.title,
+      ocupado,
+      deshabilitado: !elegido && (!ventanaRenta.value || ocupado),
+      color: ocupado && elegido ? 'error' : undefined,
+    }
+  }))
+
+  const motivoPersonal = computed(() => {
+    const d = dispVigente.value
+    if (!d) {
+      return ''
+    }
+    const ocupados = datos.personal
+      .map(id => d.tecnicos.get(id))
+      .filter((t): t is DisponibilidadTecnico => !!t && !t.libre)
+      .map(t => `${t.nombre} está ocupado en ${t.folios.join(', ')}`)
+    return ocupados.length > 0 ? `${ocupados.join('; ')}. Quítalo o cambia el horario.` : ''
   })
 
   // Cuerpo para guardar y para la vista previa.
@@ -618,7 +846,7 @@
     }
   }
 
-  // Vista previa en vivo: horas, unidades asignadas, choques y cotización.
+  // Vista previa en vivo: horas, unidades asignadas y cotización.
   const previa = shallowRef<Previsualizacion | null>(null)
   const calculando = ref(false)
   const errorPrevia = ref('')
@@ -645,7 +873,7 @@
   watch(() => JSON.stringify(cuerpoPrevia.value), () => {
     clearTimeout(espera)
     const c = cuerpoPrevia.value
-    if (!c || cargando.value) {
+    if (!c) {
       turno++
       previa.value = null
       calculando.value = false
@@ -678,19 +906,6 @@
   function asignacion (equipoId: string) {
     return previa.value?.equipos.find(e => e.equipoId === equipoId)
   }
-
-  function motivoSinUnidad (a: Previsualizacion['equipos'][number]) {
-    if (a.choques.length > 0) {
-      return `Ocupada en ${a.choques.join(', ')}`
-    }
-    return `Solo tiene ${unidades(a.numUnidades)}`
-  }
-
-  const choquesPersonal = computed(() =>
-    (previa.value?.personal ?? [])
-      .filter(p => p.choques.length > 0)
-      .map(p => `${p.nombre} ya está en ${p.choques.join(', ')}`),
-  )
 
   const conceptosEquipo = computed(() => previa.value?.cotizacion.conceptos.filter(c => c.tipo === 'EQUIPO') ?? [])
   const insumosCotizados = computed(() => {
@@ -743,6 +958,8 @@
         insumos.asegurar({ value: n.insumoId, title: n.descripcion, subtitle: n.clave })
       }
 
+      // Lo guardado se respeta: los watchers no proponen fin, hospital ni devolución.
+      llenando = true
       Object.assign(datos, {
         procedimientoId: c.procedimiento.id,
         hospitalId: c.hospital.id,
@@ -756,6 +973,7 @@
         equipos: [...porModelo.values()],
         insumos: c.insumos.map(n => ({ fila: ++filas, insumoId: n.insumoId, piezas: n.piezas })),
       })
+      await nextTick()
     } catch (error_) {
       if (error_ instanceof ApiError && error_.status === 404) {
         noEncontrado.value = true
@@ -763,6 +981,7 @@
         error.value = error_ instanceof ApiError ? error_.mensaje : 'Algo salió mal. Intenta de nuevo.'
       }
     } finally {
+      llenando = false
       cargando.value = false
     }
   })
@@ -770,17 +989,11 @@
   // Campos que pintan su propio error; lo demás va a la alerta de arriba.
   const CAMPO = /^(?:procedimientoId|hospitalId|doctorId|fecha|entrega|inicio|fin|devolucion|equipos\.\d+\.(?:equipoId|cantidad)|insumos\.\d+\.(?:insumoId|piezas))$/
 
-  // Choques que devolvió el back al guardar.
-  const choqueAbierto = ref(false)
-  const choques = ref<string[]>([])
-
-  async function enviar (confirmarChoques = false) {
+  async function enviar () {
     intentado.value = true
-    if (!confirmarChoques) {
-      const { valid } = await form.value!.validate()
-      if (!valid) {
-        return
-      }
+    const { valid } = await form.value!.validate()
+    if (!valid) {
+      return
     }
 
     error.value = ''
@@ -789,16 +1002,15 @@
     }
     guardando.value = true
     try {
-      const d = { ...cuerpo(), confirmarChoques }
+      const d = cuerpo()
       const c = id.value ? await cirugias.actualizar(id.value, d) : await cirugias.crear(d)
       avisos.exito(`Cirugía ${c.folio} ${id.value ? 'reprogramada' : 'programada'}`)
-      choqueAbierto.value = false
       router.push(`/cirugias/${c.id}`)
     } catch (error_) {
-      choqueAbierto.value = false
       if (error_ instanceof ApiError && error_.code === 'CHOQUE') {
-        choques.value = error_.detalles.map(x => x.message)
-        choqueAbierto.value = true
+        // Alguien más ganó la unidad o el técnico: se dice qué y se vuelve a consultar.
+        error.value = error_.detalles.length > 0 ? error_.detalles.map(x => x.message).join(' ') : error_.mensaje
+        consultarDisponibilidad(true)
       } else if (error_ instanceof ApiError && error_.detalles.length > 0) {
         const otros: string[] = []
         for (const x of error_.detalles) {

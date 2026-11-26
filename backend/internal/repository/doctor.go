@@ -65,21 +65,46 @@ func (r *Doctores) Listar(ctx context.Context, q Consulta) ([]model.Doctor, int,
 	if err != nil {
 		return nil, 0, err
 	}
-	defer rows.Close()
-
 	out := make([]model.Doctor, 0, q.Limite)
 	for rows.Next() {
 		d, err := scanDoctor(rows)
 		if err != nil {
+			rows.Close()
 			return nil, 0, err
 		}
 		out = append(out, *d)
 	}
-	return out, total, rows.Err()
+	rows.Close()
+	if err := rows.Err(); err != nil {
+		return nil, 0, err
+	}
+	// Hospitales de toda la página en una sola consulta (sin N+1).
+	ids := make([]model.ID, len(out))
+	for i, d := range out {
+		ids[i] = d.ID
+	}
+	hosp, err := r.HospitalesDe(ctx, ids)
+	if err != nil {
+		return nil, 0, err
+	}
+	for i := range out {
+		out[i].Hospitales = hosp[out[i].ID]
+	}
+	return out, total, nil
 }
 
+// PorID devuelve el doctor activo con sus hospitales.
 func (r *Doctores) PorID(ctx context.Context, id model.ID) (*model.Doctor, error) {
-	return scanDoctor(r.db.QueryRowContext(ctx, selectDoctor+` WHERE D.ID = ? AND D.ACTIVO = TRUE`, id))
+	d, err := scanDoctor(r.db.QueryRowContext(ctx, selectDoctor+` WHERE D.ID = ? AND D.ACTIVO = TRUE`, id))
+	if err != nil {
+		return nil, err
+	}
+	hosp, err := r.HospitalesDe(ctx, []model.ID{id})
+	if err != nil {
+		return nil, err
+	}
+	d.Hospitales = hosp[id]
+	return d, nil
 }
 
 // campos editables en el orden de las columnas.
@@ -118,4 +143,71 @@ func (r *Doctores) Baja(ctx context.Context, id model.ID, ahora time.Time) error
 		return err
 	}
 	return unaFila(res)
+}
+
+// HospitalesDe devuelve los hospitales activos de cada doctor, por nombre, en
+// una sola consulta. Todo doctor pedido trae su lista (vacía si no tiene).
+func (r *Doctores) HospitalesDe(ctx context.Context, doctores []model.ID) (map[model.ID][]model.HospitalRef, error) {
+	out := make(map[model.ID][]model.HospitalRef, len(doctores))
+	for _, id := range doctores {
+		out[id] = []model.HospitalRef{}
+	}
+	if len(doctores) == 0 {
+		return out, nil
+	}
+	in, args := marcas(doctores)
+	rows, err := r.db.QueryContext(ctx, `
+		SELECT DH.DOCTOR_ID, H.ID, H.CLAVE, H.NOMBRE
+		FROM DOCTOR_HOSPITAL DH JOIN HOSPITAL H ON H.ID = DH.HOSPITAL_ID
+		WHERE H.ACTIVO = TRUE AND DH.DOCTOR_ID IN (`+in+`)
+		ORDER BY H.NOMBRE, H.ID`, args...)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var doc model.ID
+		var h model.HospitalRef
+		if err := rows.Scan(&doc, &h.ID, &h.Clave, &h.Nombre); err != nil {
+			return nil, err
+		}
+		out[doc] = append(out[doc], h)
+	}
+	return out, rows.Err()
+}
+
+// HospitalesActivos dice cuáles de los ids son hospitales activos.
+func (r *Doctores) HospitalesActivos(ctx context.Context, ids []model.ID) (map[model.ID]bool, error) {
+	out := map[model.ID]bool{}
+	if len(ids) == 0 {
+		return out, nil
+	}
+	in, args := marcas(ids)
+	rows, err := r.db.QueryContext(ctx, `SELECT ID FROM HOSPITAL WHERE ACTIVO = TRUE AND ID IN (`+in+`)`, args...)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var id model.ID
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		out[id] = true
+	}
+	return out, rows.Err()
+}
+
+// ReemplazarHospitales deja exactamente esos hospitales al doctor.
+func (r *Doctores) ReemplazarHospitales(ctx context.Context, doctor model.ID, hospitales []model.ID) error {
+	if _, err := r.db.ExecContext(ctx, `DELETE FROM DOCTOR_HOSPITAL WHERE DOCTOR_ID = ?`, doctor); err != nil {
+		return err
+	}
+	for _, h := range hospitales {
+		if _, err := r.db.ExecContext(ctx, `INSERT INTO DOCTOR_HOSPITAL (ID, DOCTOR_ID, HOSPITAL_ID) VALUES (?, ?, ?)`,
+			model.NuevoID(), doctor, h); err != nil {
+			return err
+		}
+	}
+	return nil
 }

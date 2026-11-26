@@ -79,14 +79,14 @@ Cada paso se entrega y se revisa antes de seguir.
 
 | Paso | Qué entrega | Listo cuando |
 |---|---|---|
-| **2.0 Pendiente 1.7** | Recorrido U4, U13 y móvil de catálogos con `qa-admin` | U4 y U13 ✔ en `docs/11` |
-| **2.1 Deuda de catálogos** | Duración típica del procedimiento (precarga el horario) y hospitales donde opera el doctor (sugiere hospital) | Pendiente de visto bueno del usuario |
+| **2.0 Pendiente 1.7** ✅ | Recorrido U4, U13 y móvil de catálogos con `qa-admin` | U4 y U13 ✔ en `docs/11` |
+| **2.1 Deuda de catálogos** ✅ | Duración típica del procedimiento (precarga el horario) y hospitales donde opera el doctor (sugiere hospital) | Matriz P5–P6, D19–D21 |
 | **2.2 Programar (back)** ✅ | Tablas de cirugía, folio `CIR-###-AA` automático, asignación de unidad libre, choque de unidad o técnico con confirmación, cotización inicial guardada, vista previa para el cálculo en vivo | Matriz C1–C14 en `docs/11` (API) |
 | **2.3 Programar (front)** ✅ | Pantalla del mock en 3 bloques, equipo con su unidad asignada, insumos con cantidad, cotización en vivo y diálogo de choque | Matriz C1–C14 en vista |
 | **2.4 Listado + ficha** ✅ | Cirugías con filtros (estado, fechas, hospital, doctor, folio) paginadas por cursor; ficha con información, hospital, personal, equipo, insumos, cotización inicial y estado | Matriz L1–L8 |
 | **2.5 Reprogramar y cancelar** ✅ | Reprogramar recalcula unidades y cotización; cancelar libera unidades; no se da de baja una unidad o equipo con reservas vigentes | Matriz R1–R8 |
-| **2.6 Disponibilidad** | Tablero por unidad (resumen por estado, filtros, dónde está, próxima reserva) y "¿qué está libre de A a B?" | Matriz pendiente |
-| **2.7 Cierre** | Criterio de la fase, integración y docs | Criterio de la fase |
+| **2.6 Disponibilidad** ✅ | Tablero por unidad (resumen por estado, filtros, dónde está, próxima reserva) y "¿qué está libre de A a B?" | Matriz T1–T8 |
+| **2.7 Cierre** ✅ | Criterio de la fase comprobado: dos cirugías traslapadas → el formulario no deja elegir el equipo ocupado y lo dice con su folio; el tablero muestra la unidad reservada y para cuál. Integración 248/248, docs al día | Criterio de la fase |
 
 ### Fase 3 · Entregas y devoluciones
 **Entrega:** el flujo completo de la cirugía con sus 5 estados.

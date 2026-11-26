@@ -14,13 +14,16 @@
     :listo="listo"
     :nuevo="{ texto: 'Nuevo procedimiento', to: '/catalogos/procedimientos/alta' }"
     placeholder="Buscar procedimiento"
+    :subtitulo="p => p.duracionHoras ? `Duración típica: ${p.duracionHoras} h` : 'Sin duración típica'"
     texto-vacio="Da de alta los tipos de cirugía (Holep, Artroscopia…) para usarlos al programar."
     titulo-vacio="Aún no hay procedimientos"
     :total="total"
     @editar="p => router.push(`/catalogos/procedimientos/${p.id}`)"
     @eliminar="p => pedir(p)"
     @reintentar="cargar"
-  />
+  >
+    <template #[`item.duracionHoras`]="{ item }">{{ item.duracionHoras ? `${item.duracionHoras} h` : '—' }}</template>
+  </listado-crud>
 
   <dialogo-eliminar
     v-model="abierto"
@@ -48,5 +51,6 @@
 
   const columnas: DataTableHeader<Procedimiento>[] = [
     { key: 'nombre', title: 'Nombre', sortable: true },
+    { key: 'duracionHoras', title: 'Duración típica', sortable: false, align: 'end' },
   ]
 </script>

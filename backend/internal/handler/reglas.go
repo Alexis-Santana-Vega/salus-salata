@@ -59,6 +59,11 @@ func nuevoValidador() *validator.Validate {
 		}
 		return nombre
 	})
+	// "entero": número sin decimales (llega como float para poder responder 422).
+	_ = v.RegisterValidation("entero", func(fl validator.FieldLevel) bool {
+		f := fl.Field().Float()
+		return f == math.Trunc(f)
+	})
 	// "dosdecimales": importes con a lo más 2 decimales (centavos).
 	_ = v.RegisterValidation("dosdecimales", func(fl validator.FieldLevel) bool {
 		c := fl.Field().Float() * 100

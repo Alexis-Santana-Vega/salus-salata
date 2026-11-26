@@ -95,7 +95,6 @@ export interface DatosCirugia {
   personal: string[]
   equipos: { equipoId: string, cantidad: number }[]
   insumos: { insumoId: string, piezas: number }[]
-  confirmarChoques?: boolean
   cirugiaId?: string // solo en la vista previa al reprogramar
 }
 

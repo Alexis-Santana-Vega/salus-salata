@@ -9,7 +9,7 @@ import (
 )
 
 func TestHorasCobro(t *testing.T) {
-	casos := map[int]int{0: 0, 1: 1, 59: 1, 60: 1, 61: 2, 320: 6, 300: 5, 301: 6}
+	casos := map[int]int{0: 0, 60: 1, 120: 2, 300: 5, 1440: 24, 320: 5}
 	for min, horas := range casos {
 		if got := HorasCobro(min); got != horas {
 			t.Errorf("HorasCobro(%d) = %d, esperado %d", min, got, horas)
@@ -47,6 +47,8 @@ func TestOrdenHorario(t *testing.T) {
 		{540, 660, 660, 840, []string{"fin"}},        // fin = inicio
 		{540, 660, 780, 700, []string{"devolucion"}}, // devolución antes del fin
 		{900, 800, 700, 600, []string{"inicio", "fin", "devolucion"}},
+		{560, 660, 780, 860, []string{}},             // 9:20 → 14:20 = 5 h
+		{540, 660, 780, 860, []string{"devolucion"}}, // 9:00 → 14:20 no es de horas completas
 	}
 	for _, c := range casos {
 		if got := campos(OrdenHorario(c.e, c.i, c.f, c.d)); !reflect.DeepEqual(got, c.errores) {
@@ -98,5 +100,13 @@ func TestAsignar(t *testing.T) {
 	a, f = asignar(unidades[:1], 3, map[model.ID][]string{}, nil)
 	if len(a) != 1 || len(f) != 0 {
 		t.Errorf("insuficientes: %v %v", claves(a), f)
+	}
+}
+
+func TestHorasCompletas(t *testing.T) {
+	for min, ok := range map[int]bool{0: false, 60: true, 300: true, 320: false, 59: false, -60: false} {
+		if HorasCompletas(min) != ok {
+			t.Errorf("HorasCompletas(%d) esperado %v", min, ok)
+		}
 	}
 }

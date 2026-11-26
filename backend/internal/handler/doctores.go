@@ -1,6 +1,9 @@
 package handler
 
 import (
+	"encoding/json"
+	"fmt"
+
 	"github.com/gofiber/fiber/v3"
 
 	"salus/backend/internal/model"
@@ -29,11 +32,39 @@ type doctorReq struct {
 	TelPersonal    string       `json:"telPersonal" validate:"omitempty,telefono"`
 	TelConsultorio string       `json:"telConsultorio" validate:"omitempty,telefono"`
 	Direccion      direccionReq `json:"direccion"`
+	// Lista completa de hospitales; si se omite en la edición no se toca.
+	Hospitales *[]model.ID `json:"hospitales" validate:"omitnil,max=50"`
 }
 
 func (r doctorReq) datos() service.DatosDoctor {
 	return service.DatosDoctor{Nombre: r.Nombre, Correo: r.Correo,
-		TelPersonal: r.TelPersonal, TelConsultorio: r.TelConsultorio, Direccion: r.Direccion.modelo()}
+		TelPersonal: r.TelPersonal, TelConsultorio: r.TelConsultorio, Direccion: r.Direccion.modelo(), Hospitales: r.Hospitales}
+}
+
+// leerDoctor decodifica y valida el cuerpo; un hospital repetido es error en
+// su posición (hospitales[N]).
+func leerDoctor(c fiber.Ctx) (doctorReq, error) {
+	var req doctorReq
+	if err := json.Unmarshal(c.Body(), &req); err != nil {
+		return req, response.BadRequest("El cuerpo de la petición no es un JSON válido")
+	}
+	detalles, err := validar(&req)
+	if err != nil {
+		return req, err
+	}
+	if req.Hospitales != nil {
+		vistos := map[model.ID]bool{}
+		for i, h := range *req.Hospitales {
+			if vistos[h] {
+				detalles = append(detalles, response.FieldError{Field: fmt.Sprintf("hospitales[%d]", i), Message: "Este hospital ya está en la lista"})
+			}
+			vistos[h] = true
+		}
+	}
+	if len(detalles) > 0 {
+		return req, response.Validation(detalles...)
+	}
+	return req, nil
 }
 
 // Listar: GET /api/v1/doctores?page=&pageSize=&q=&sort=
@@ -65,8 +96,8 @@ func (h DoctoresHandler) Obtener(c fiber.Ctx) error {
 
 // Crear: POST /api/v1/doctores
 func (h DoctoresHandler) Crear(c fiber.Ctx) error {
-	var req doctorReq
-	if err := bind(c, &req); err != nil {
+	req, err := leerDoctor(c)
+	if err != nil {
 		return err
 	}
 	p, err := h.Svc.Crear(c.Context(), req.datos())
@@ -82,8 +113,8 @@ func (h DoctoresHandler) Actualizar(c fiber.Ctx) error {
 	if err != nil {
 		return err
 	}
-	var req doctorReq
-	if err := bind(c, &req); err != nil {
+	req, err := leerDoctor(c)
+	if err != nil {
 		return err
 	}
 	p, err := h.Svc.Actualizar(c.Context(), id, req.datos())

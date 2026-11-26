@@ -3,6 +3,7 @@ package service
 import (
 	"context"
 	"database/sql"
+	"fmt"
 	"time"
 
 	"salus/backend/internal/model"
@@ -17,6 +18,7 @@ func NewDoctores(db *sql.DB) *Doctores { return &Doctores{db: db} }
 type DatosDoctor struct {
 	Nombre, Correo, TelPersonal, TelConsultorio string
 	Direccion                                   model.Direccion
+	Hospitales                                  *[]model.ID // lista completa; nil = no se toca
 }
 
 // normalizar limpia espacios y deja el correo en minúsculas (dos correos con
@@ -61,6 +63,9 @@ func (s *Doctores) Crear(ctx context.Context, d DatosDoctor) (*model.Doctor, err
 		if err := repo.Crear(ctx, doc); err != nil {
 			return err
 		}
+		if err := guardarHospitales(ctx, repo, doc.ID, d.Hospitales); err != nil {
+			return err
+		}
 		var err error
 		out, err = repo.PorID(ctx, doc.ID)
 		return err
@@ -78,6 +83,9 @@ func (s *Doctores) Actualizar(ctx context.Context, id model.ID, d DatosDoctor) (
 		if err := repo.Actualizar(ctx, doc); err != nil {
 			return err
 		}
+		if err := guardarHospitales(ctx, repo, id, d.Hospitales); err != nil {
+			return err
+		}
 		var err error
 		out, err = repo.PorID(ctx, id)
 		return err
@@ -87,4 +95,22 @@ func (s *Doctores) Actualizar(ctx context.Context, id model.ID, d DatosDoctor) (
 
 func (s *Doctores) Baja(ctx context.Context, id model.ID) error {
 	return repository.NewDoctores(s.db).Baja(ctx, id, time.Now().UTC())
+}
+
+// guardarHospitales valida que la lista sean hospitales activos y la deja
+// como la del doctor (dentro de la transacción del alta o la edición).
+func guardarHospitales(ctx context.Context, repo *repository.Doctores, doctor model.ID, hospitales *[]model.ID) error {
+	if hospitales == nil {
+		return nil
+	}
+	activos, err := repo.HospitalesActivos(ctx, *hospitales)
+	if err != nil {
+		return err
+	}
+	for i, h := range *hospitales {
+		if !activos[h] {
+			return ErrCampo{fmt.Sprintf("hospitales[%d]", i), "Elige un hospital del catálogo"}
+		}
+	}
+	return repo.ReemplazarHospitales(ctx, doctor, *hospitales)
 }

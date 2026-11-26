@@ -7,6 +7,7 @@ import "time"
 type Procedimiento struct {
 	ID            ID        `json:"id"`
 	Nombre        string    `json:"nombre"`
+	DuracionHoras *int      `json:"duracionHoras"` // duración típica (1 a 24 h) o null
 	CreadoEn      time.Time `json:"creadoEn"`
 	ActualizadoEn time.Time `json:"actualizadoEn"`
 }

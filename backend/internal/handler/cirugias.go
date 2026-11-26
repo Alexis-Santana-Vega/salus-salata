@@ -34,19 +34,18 @@ type insumoPedidoReq struct {
 // Mismo cuerpo en alta, reprogramación y vista previa. Procedimiento,
 // hospital y doctor son obligatorios salvo en la vista previa.
 type cirugiaReq struct {
-	ProcedimientoID  *model.ID         `json:"procedimientoId"`
-	HospitalID       *model.ID         `json:"hospitalId"`
-	DoctorID         *model.ID         `json:"doctorId"`
-	Fecha            string            `json:"fecha" validate:"required,datetime=2006-01-02"`
-	Entrega          string            `json:"entrega" validate:"required,hora"`
-	Inicio           string            `json:"inicio" validate:"required,hora"`
-	Fin              string            `json:"fin" validate:"required,hora"`
-	Devolucion       string            `json:"devolucion" validate:"required,hora"`
-	Personal         []model.ID        `json:"personal" validate:"max=30"`
-	Equipos          []equipoPedidoReq `json:"equipos" validate:"max=50,dive"`
-	Insumos          []insumoPedidoReq `json:"insumos" validate:"max=200,dive"`
-	ConfirmarChoques bool              `json:"confirmarChoques"`
-	CirugiaID        *model.ID         `json:"cirugiaId"` // solo vista previa: la que se reprograma
+	ProcedimientoID *model.ID         `json:"procedimientoId"`
+	HospitalID      *model.ID         `json:"hospitalId"`
+	DoctorID        *model.ID         `json:"doctorId"`
+	Fecha           string            `json:"fecha" validate:"required,datetime=2006-01-02"`
+	Entrega         string            `json:"entrega" validate:"required,hora"`
+	Inicio          string            `json:"inicio" validate:"required,hora"`
+	Fin             string            `json:"fin" validate:"required,hora"`
+	Devolucion      string            `json:"devolucion" validate:"required,hora"`
+	Personal        []model.ID        `json:"personal" validate:"max=30"`
+	Equipos         []equipoPedidoReq `json:"equipos" validate:"max=50,dive"`
+	Insumos         []insumoPedidoReq `json:"insumos" validate:"max=200,dive"`
+	CirugiaID       *model.ID         `json:"cirugiaId"` // solo vista previa: la que se reprograma
 }
 
 // minutosDelDia lee "HH:MM" (ya validada) como minutos desde las 00:00.
@@ -134,7 +133,7 @@ func leerCirugia(c fiber.Ctx, previa bool) (service.DatosCirugia, *model.ID, err
 	fecha, _ := time.Parse("2006-01-02", req.Fecha) // ya validada
 	d := service.DatosCirugia{ProcedimientoID: req.ProcedimientoID, HospitalID: req.HospitalID, DoctorID: req.DoctorID,
 		Fecha: fecha, Entrega: mins[0], Inicio: mins[1], Fin: mins[2], Devolucion: mins[3],
-		Personal: req.Personal, ConfirmarChoques: req.ConfirmarChoques}
+		Personal: req.Personal}
 	if d.Personal == nil {
 		d.Personal = []model.ID{}
 	}
@@ -154,7 +153,7 @@ func errorCirugia(err error) error {
 	switch {
 	case errors.As(err, &choque):
 		e := response.New(fiber.StatusConflict, response.CodeChoque,
-			"Hay equipo o personal ocupado en ese horario. Revisa los avisos y confirma para programar de todos modos.")
+			"Hay equipo o personal ocupado en ese horario. Cambia el horario o quita lo que no está disponible.")
 		for _, ch := range choque.Choques {
 			e.Details = append(e.Details, response.FieldError{Field: ch.Field, Message: ch.Message})
 		}

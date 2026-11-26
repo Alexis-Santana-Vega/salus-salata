@@ -28,6 +28,8 @@ tags:
     description: Administración de usuarios (Sysadmin)
   - name: Cirugías
     description: Programar, listar, reprogramar y cancelar cirugías (Sysadmin y Admin)
+  - name: Disponibilidad
+    description: Unidades y técnicos libres en una ventana y tablero de unidades (Sysadmin y Admin)
 paths:
   /health:
     get:
@@ -592,9 +594,10 @@ paths:
       description: |
         Genera el folio `CIR-###-AA` (AA = año en México al programar), asigna las unidades libres de cada modelo
         (la de menor clave primero) y guarda la cotización inicial, todo en una transacción.
-        Si hay choques (modelo sin unidad libre o técnico ya ocupado en una ventana traslapada) y no se manda
-        `confirmarChoques: true`, responde **409 `CHOQUE`** con un `details` por elemento (`field` = `equipos.N` o `personal.N`).
-        Al confirmar, el modelo sin unidad libre se guarda "Sin unidad" (`unidadId` nulo) y el técnico se asigna igual.
+        La ventana entrega → devolución debe ser de horas completas (si no, 422 en `devolucion`).
+        Si hay choques (modelo sin unidades libres suficientes o técnico ya ocupado en una ventana traslapada),
+        responde **409 `CHOQUE`** con un `details` por elemento (`field` = `equipos.N` o `personal.N`, mensaje con el folio) y no guarda.
+        No hay confirmación: `confirmarChoques` ya no existe (si llega, se ignora).
         Si otra persona programa el mismo equipo al mismo tiempo, responde 409 `CONFLICT`: reintentar.
       operationId: crearCirugia
       security: [{ bearer: [] }]
@@ -641,7 +644,8 @@ paths:
       summary: Reprogramar (solo PROGRAMADA)
       description: |
         Reemplaza datos, horario, personal, insumos y equipo y recalcula unidades y cotización inicial.
-        Conserva sus unidades si siguen libres. El folio no cambia. Otro estado → 409. Choques como en el alta.
+        Conserva sus unidades si siguen libres (cuentan como libres). El folio no cambia. Otro estado → 409.
+        Choques como en el alta (409 `CHOQUE`, no guarda); ya no se guardan renglones "Sin unidad".
       operationId: reprogramarCirugia
       security: [{ bearer: [] }]
       requestBody: { $ref: '#/components/requestBodies/Cirugia' }
@@ -663,6 +667,72 @@ paths:
         '200': { $ref: '#/components/responses/Cirugia' }
         '404': { $ref: '#/components/responses/Error' }
         '409': { $ref: '#/components/responses/Error' }
+
+  /disponibilidad/equipos:
+    get:
+      tags: [Disponibilidad]
+      summary: Unidades libres y ocupadas de cada modelo en una ventana
+      description: |
+        Todos los modelos activos por nombre. Una unidad está ocupada si tiene una cirugía no cancelada cuya ventana
+        entrega → devolución se traslapa con `desde` → `hasta` (tocarse no cuenta). `cirugiaId` excluye a esa cirugía
+        (al reprogramar). Las horas son de México y pueden ser de días distintos.
+      operationId: disponibilidadEquipos
+      security: [{ bearer: [] }]
+      parameters:
+        - $ref: '#/components/parameters/Desde'
+        - $ref: '#/components/parameters/Hasta'
+        - $ref: '#/components/parameters/CirugiaExcluida'
+      responses:
+        '200':
+          description: Modelos con su disponibilidad
+          content:
+            application/json:
+              schema: { type: object, properties: { data: { type: array, items: { $ref: '#/components/schemas/DispEquipo' } } } }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+  /disponibilidad/tecnicos:
+    get:
+      tags: [Disponibilidad]
+      summary: Técnicos libres u ocupados en una ventana
+      description: Todos los técnicos activos por nombre, con los folios que los ocupan en la ventana (sin contar `cirugiaId`).
+      operationId: disponibilidadTecnicos
+      security: [{ bearer: [] }]
+      parameters:
+        - $ref: '#/components/parameters/Desde'
+        - $ref: '#/components/parameters/Hasta'
+        - $ref: '#/components/parameters/CirugiaExcluida'
+      responses:
+        '200':
+          description: Técnicos con su disponibilidad
+          content:
+            application/json:
+              schema: { type: object, properties: { data: { type: array, items: { $ref: '#/components/schemas/DispTecnico' } } } }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+  /disponibilidad/unidades:
+    get:
+      tags: [Disponibilidad]
+      summary: Tablero de unidades (estado derivado de sus cirugías)
+      description: |
+        Cada unidad activa (de modelos activos) ordenada por clave. Estado: `EN_TRANSITO` (cirugía `EN_ENTREGA`),
+        `EN_HOSPITAL` (cirugía `EN_HOSPITAL`), `RESERVADO` (cirugía `PROGRAMADA` con entrega en los próximos 7 días,
+        provisional) o `DISPONIBLE`. Una cirugía cancelada no reserva.
+      operationId: tableroUnidades
+      security: [{ bearer: [] }]
+      parameters:
+        - { name: estado, in: query, description: Solo ese estado (otro valor → 422), schema: { $ref: '#/components/schemas/EstadoUnidad' } }
+        - { name: q, in: query, description: Clave de la unidad o nombre del modelo, sin importar acentos ni mayúsculas, schema: { type: string, maxLength: 100 } }
+      responses:
+        '200':
+          description: Unidades
+          content:
+            application/json:
+              schema: { type: object, properties: { data: { type: array, items: { $ref: '#/components/schemas/TableroUnidad' } } } }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
 
   /codigos-postales/{cp}:
     get:
@@ -694,6 +764,9 @@ components:
     Page: { name: page, in: query, schema: { type: integer, minimum: 1, default: 1 } }
     PageSize: { name: pageSize, in: query, schema: { type: integer, minimum: 1, maximum: 100, default: 20 } }
     Q: { name: q, in: query, description: Contiene el texto, sin importar acentos ni mayúsculas, schema: { type: string, maxLength: 100 } }
+    Desde: { name: desde, in: query, required: true, description: "Inicio de la ventana, hora de México (AAAA-MM-DDTHH:MM)", schema: { type: string, example: "2026-12-10T09:20" } }
+    Hasta: { name: hasta, in: query, required: true, description: "Fin de la ventana, hora de México; debe ser después de desde (si no, 422 en hasta)", schema: { type: string, example: "2026-12-10T14:20" } }
+    CirugiaExcluida: { name: cirugiaId, in: query, description: "Cirugía que no cuenta (la que se reprograma)", schema: { type: string, format: uuid } }
   requestBodies:
     Cirugia:
       required: true
@@ -702,7 +775,7 @@ components:
           schema:
             type: object
             required: [fecha, entrega, inicio, fin, devolucion]
-            description: "Horas del mismo día, en México: entrega ≤ inicio < fin ≤ devolución. Errores de listas: `personal[N]`, `equipos[N].cantidad`, `insumos[N].piezas`…"
+            description: "Horas del mismo día, en México: entrega ≤ inicio < fin ≤ devolución, y la ventana entrega → devolución de horas completas (9:20 → 14:20 sí; 9:00 → 14:20 da 422 en `devolucion`). Errores de listas: `personal[N]`, `equipos[N].cantidad`, `insumos[N].piezas`…"
             properties:
               procedimientoId: { type: string, format: uuid, description: Obligatorio salvo en la vista previa }
               hospitalId: { type: string, format: uuid, description: Obligatorio salvo en la vista previa }
@@ -733,7 +806,6 @@ components:
                   properties:
                     insumoId: { type: string, format: uuid }
                     piezas: { type: integer, minimum: 1, maximum: 9999 }
-              confirmarChoques: { type: boolean, default: false, description: Guardar aunque haya choques }
               cirugiaId: { type: string, format: uuid, description: Solo vista previa al reprogramar (se excluye a sí misma) }
     Equipo:
       required: true
@@ -803,6 +875,7 @@ components:
               telPersonal: { type: string, maxLength: 20 }
               telConsultorio: { type: string, maxLength: 20 }
               direccion: { $ref: "#/components/schemas/Direccion" }
+              hospitales: { type: array, maxItems: 50, items: { type: string, format: uuid }, description: "Lista completa de hospitales activos, sin repetir (422 en hospitales[N]); en la edición, si se omite no se toca" }
     Tecnico:
       required: true
       content:
@@ -823,6 +896,7 @@ components:
             required: [nombre]
             properties:
               nombre: { type: string, maxLength: 120, example: Holep }
+              duracionHoras: { type: [integer, "null"], minimum: 1, maximum: 24, example: 2, description: "Duración típica en horas enteras (opcional)" }
   securitySchemes:
     bearer:
       type: http
@@ -862,8 +936,8 @@ components:
     Previsualizacion:
       type: object
       properties:
-        minutosRenta: { type: integer, example: 320, description: Entrega → devolución }
-        horasCobro: { type: integer, example: 6, description: Cada hora iniciada se cobra (ceil) }
+        minutosRenta: { type: integer, example: 300, description: Entrega → devolución (múltiplo de 60) }
+        horasCobro: { type: integer, example: 5, description: minutosRenta / 60 }
         equipos:
           type: array
           items:
@@ -915,7 +989,7 @@ components:
         personal: { type: array, items: { type: object, properties: { tecnicoId: { type: string, format: uuid }, nombre: { type: string }, puesto: { type: string } } } }
         equipos:
           type: array
-          description: Un renglón por unidad; unidadId nulo = "Sin unidad"
+          description: Un renglón por unidad; unidadId nulo = "Sin unidad" (solo en cirugías guardadas antes de quitar la confirmación de choques)
           items:
             type: object
             properties:
@@ -1052,8 +1126,71 @@ components:
         telPersonal: { type: string }
         telConsultorio: { type: string }
         direccion: { $ref: "#/components/schemas/Direccion" }
+        hospitales: { type: array, items: { $ref: "#/components/schemas/HospitalRef" }, description: Hospitales activos del doctor, por nombre (también en el listado) }
         creadoEn: { type: string, format: date-time }
         actualizadoEn: { type: string, format: date-time }
+    HospitalRef:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        clave: { type: string, example: HGO-001 }
+        nombre: { type: string }
+    EstadoUnidad:
+      type: string
+      enum: [DISPONIBLE, RESERVADO, EN_TRANSITO, EN_HOSPITAL]
+    DispEquipo:
+      type: object
+      properties:
+        equipoId: { type: string, format: uuid }
+        clave: { type: string, example: EQ-001 }
+        nombre: { type: string }
+        marcaModelo: { type: string }
+        numUnidades: { type: integer, description: Unidades activas del modelo }
+        libres: { type: integer }
+        unidadesLibres: { type: array, items: { type: object, properties: { unidadId: { type: string, format: uuid }, clave: { type: string } } } }
+        ocupadas:
+          type: array
+          description: Una entrada por unidad y cirugía que la ocupa en la ventana
+          items:
+            type: object
+            properties:
+              unidadId: { type: string, format: uuid }
+              clave: { type: string, example: EQ-001-01 }
+              folio: { type: string, example: CIR-001-26 }
+              cirugiaId: { type: string, format: uuid }
+    DispTecnico:
+      type: object
+      properties:
+        tecnicoId: { type: string, format: uuid }
+        nombre: { type: string }
+        puesto: { $ref: "#/components/schemas/Puesto" }
+        libre: { type: boolean }
+        folios: { type: array, items: { type: string }, description: Cirugías que lo ocupan en la ventana }
+    TableroUnidad:
+      type: object
+      properties:
+        unidadId: { type: string, format: uuid }
+        clave: { type: string, example: EQ-001-01 }
+        equipoId: { type: string, format: uuid }
+        equipoClave: { type: string, example: EQ-001 }
+        equipoNombre: { type: string }
+        posicion: { type: integer, description: N.º de la unidad dentro de su modelo (por clave) }
+        numUnidades: { type: integer, description: Unidades activas del modelo }
+        estado: { $ref: '#/components/schemas/EstadoUnidad' }
+        hospital: { oneOf: [{ $ref: '#/components/schemas/HospitalRef' }, { type: 'null' }], description: Hospital de la cirugía actual (en tránsito o en hospital) }
+        cirugiaActual:
+          type: [object, 'null']
+          description: Cirugía en entrega o en hospital
+          properties: { cirugiaId: { type: string, format: uuid }, folio: { type: string } }
+        libreDesde: { type: [string, 'null'], format: date-time, description: Devolución de la cirugía actual o de la reservada; null = ahora }
+        proximaReserva:
+          type: [object, 'null']
+          description: Siguiente cirugía PROGRAMADA con entrega futura
+          properties:
+            cirugiaId: { type: string, format: uuid }
+            folio: { type: string }
+            entrega: { type: string, format: date-time }
+            hospital: { type: string, description: Nombre del hospital }
     Puesto:
       type: string
       enum: [AYUDANTE, ENFERMERIA, ANESTESIOLOGIA, LOGISTICA, OTRO]
@@ -1071,6 +1208,7 @@ components:
       properties:
         id: { type: string, format: uuid }
         nombre: { type: string, example: Holep }
+        duracionHoras: { type: [integer, "null"], minimum: 1, maximum: 24, description: Duración típica en horas }
         creadoEn: { type: string, format: date-time }
         actualizadoEn: { type: string, format: date-time }
     Health:
@@ -1119,7 +1257,7 @@ components:
                 [BAD_REQUEST, VALIDATION_ERROR, UNAUTHORIZED, INVALID_CREDENTIALS, PASSWORD_CHANGE_REQUIRED,
                  FORBIDDEN, NOT_FOUND, METHOD_NOT_ALLOWED, CONFLICT, PAYLOAD_TOO_LARGE,
                  UNSUPPORTED_MEDIA_TYPE, TOO_MANY_REQUESTS, INTERNAL_ERROR, SERVICE_UNAVAILABLE, CHOQUE]
-              description: "`CHOQUE` (409): al programar o reprogramar hay unidades o técnicos ocupados; `details` trae un aviso por elemento y se reenvía con `confirmarChoques: true`."
+              description: "`CHOQUE` (409): al programar o reprogramar hay unidades o técnicos ocupados; `details` trae un aviso por elemento (`equipos.N` / `personal.N`) y no se guarda nada."
             message: { type: string }
             details:
               type: array

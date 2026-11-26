@@ -30,6 +30,19 @@
           @update:model-value="limpiarError('nombre')"
         />
       </v-col>
+
+      <!-- Al programar llena el fin de la cirugía desde el inicio (docs/09 › Duración típica). -->
+      <v-col cols="12" md="6">
+        <v-text-field
+          v-model="datos.duracionHoras"
+          :error-messages="errores.duracionHoras"
+          inputmode="numeric"
+          label="Duración típica (horas)"
+          maxlength="2"
+          :rules="[enteroEntre(1, 24)]"
+          @update:model-value="limpiarError('duracionHoras')"
+        />
+      </v-col>
     </seccion-formulario>
   </formulario-crud>
 
@@ -52,8 +65,8 @@
   import SeccionFormulario from '@/components/SeccionFormulario.vue'
   import { useBaja } from '@/composables/useBaja'
   import { useFormulario } from '@/composables/useFormulario'
-  import { procedimientos } from '@/services/procedimientos'
-  import { maximo, requerido, textoGeneral } from '@/utils/rules'
+  import { aEnvio, procedimientos } from '@/services/procedimientos'
+  import { enteroEntre, maximo, requerido, textoGeneral } from '@/utils/rules'
 
   const route = useRoute()
   const router = useRouter()
@@ -63,8 +76,9 @@
   const { datos, errores, error, cargando, guardando, noEncontrado, esEdicion, guardar, limpiarError }
     = useFormulario(procedimientos, {
       id,
-      vacio: () => ({ nombre: '' }),
-      desde: p => ({ nombre: p.nombre }),
+      vacio: () => ({ nombre: '', duracionHoras: '' }),
+      desde: p => ({ nombre: p.nombre, duracionHoras: p.duracionHoras == null ? '' : String(p.duracionHoras) }),
+      enviar: aEnvio,
       mensajes: { creado: 'Procedimiento dado de alta', actualizado: 'Procedimiento actualizado' },
       alGuardar: volver,
     })

@@ -11,10 +11,17 @@ type ProcedimientosHandler struct{ Svc *service.Procedimientos }
 
 type procedimientoReq struct {
 	Nombre string `json:"nombre" validate:"required,max=120,textogeneral"`
+	// float para responder 422 (no 400) si llega con decimales.
+	DuracionHoras *float64 `json:"duracionHoras" validate:"omitnil,entero,gte=1,lte=24"`
 }
 
 func (r procedimientoReq) datos() service.DatosProcedimiento {
-	return service.DatosProcedimiento{Nombre: r.Nombre}
+	d := service.DatosProcedimiento{Nombre: r.Nombre}
+	if r.DuracionHoras != nil {
+		h := int(*r.DuracionHoras)
+		d.DuracionHoras = &h
+	}
+	return d
 }
 
 // Listar: GET /api/v1/procedimientos?page=&pageSize=&q=&sort=

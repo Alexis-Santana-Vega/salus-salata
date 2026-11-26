@@ -36,10 +36,9 @@ type DatosCirugia struct {
 	Personal                              []model.ID
 	Equipos                               []PedidoEquipo
 	Insumos                               []PedidoInsumo
-	ConfirmarChoques                      bool
 }
 
-// ErrChoque: hay unidades o técnicos ocupados y no se confirmó.
+// ErrChoque: falta alguna unidad libre o un técnico está ocupado (no se guarda).
 type ErrChoque struct{ Choques []model.Choque }
 
 func (e ErrChoque) Error() string { return "choque de horario" }
@@ -49,19 +48,24 @@ type ErrEstado struct{ Mensaje string }
 
 func (e ErrEstado) Error() string { return e.Mensaje }
 
-// HorasCobro: se cobra cada hora iniciada (provisional, docs/09 §10).
+// HorasCobro: la ventana es de horas completas (docs/09 §10), así que se
+// cobran minutos / 60. Las fichas viejas con minutos sueltos truncan.
 func HorasCobro(minutos int) int {
 	if minutos <= 0 {
 		return 0
 	}
-	return (minutos + 59) / 60
+	return minutos / 60
 }
+
+// HorasCompletas dice si la ventana entrega → devolución dura horas exactas.
+func HorasCompletas(minutos int) bool { return minutos > 0 && minutos%60 == 0 }
 
 // Folio arma CIR-###-AA (3 dígitos mínimo; crece solo si pasa de 999).
 func Folio(n, anio int) string { return fmt.Sprintf("CIR-%03d-%02d", n, anio%100) }
 
 // OrdenHorario revisa entrega ≤ inicio < fin ≤ devolución (minutos del día)
-// y devuelve un error por cada hora fuera de orden.
+// y que la ventana de renta sea de horas completas; devuelve un error por
+// cada hora que no cumple.
 func OrdenHorario(entrega, inicio, fin, devolucion int) []ErrCampo {
 	var out []ErrCampo
 	if inicio < entrega {
@@ -72,6 +76,8 @@ func OrdenHorario(entrega, inicio, fin, devolucion int) []ErrCampo {
 	}
 	if devolucion < fin {
 		out = append(out, ErrCampo{"devolucion", "La devolución no puede ser antes del fin"})
+	} else if !HorasCompletas(devolucion - entrega) {
+		out = append(out, ErrCampo{"devolucion", "La ventana de renta debe ser de horas completas"})
 	}
 	return out
 }
@@ -238,9 +244,6 @@ func calcular(ctx context.Context, db repository.DBTX, d DatosCirugia, excluir m
 		for _, u := range asignadas {
 			p.detalle.Equipos = append(p.detalle.Equipos, repository.RenglonEquipo{EquipoID: pe.EquipoID, UnidadID: u.UnidadID})
 		}
-		for range sin {
-			p.detalle.Equipos = append(p.detalle.Equipos, repository.RenglonEquipo{EquipoID: pe.EquipoID})
-		}
 		cant := int64(horas * pe.Cantidad)
 		k := repository.ConceptoFila{Tipo: "EQUIPO", EquipoID: pe.EquipoID, Descripcion: ref.Nombre, Unidad: "HORA",
 			Cantidad: cant, PrecioUnitario: ref.CostoHora, Importe: cant * ref.CostoHora}
@@ -329,7 +332,7 @@ func (d DatosCirugia) equiposPedidos() []model.ID {
 }
 
 // Crear programa la cirugía en UNA transacción: bloquea los modelos pedidos,
-// asigna unidades, revisa choques, genera el folio y guarda todo con su
+// asigna unidades, rechaza choques (409), genera el folio y guarda todo con su
 // cotización inicial. Si algo falla no se consume el folio.
 func (s *Cirugias) Crear(ctx context.Context, d DatosCirugia, usuario model.ID) (*model.Cirugia, error) {
 	id, ahora := model.NuevoID(), time.Now().UTC()
@@ -342,7 +345,7 @@ func (s *Cirugias) Crear(ctx context.Context, d DatosCirugia, usuario model.ID) 
 		if err != nil {
 			return err
 		}
-		if len(p.prev.Choques) > 0 && !d.ConfirmarChoques {
+		if len(p.prev.Choques) > 0 {
 			return ErrChoque{p.prev.Choques}
 		}
 		anio := ahora.In(model.ZonaNegocio).Year()
@@ -384,7 +387,7 @@ func (s *Cirugias) Reprogramar(ctx context.Context, id model.ID, d DatosCirugia)
 		if err != nil {
 			return err
 		}
-		if len(p.prev.Choques) > 0 && !d.ConfirmarChoques {
+		if len(p.prev.Choques) > 0 {
 			return ErrChoque{p.prev.Choques}
 		}
 		if err := repo.Reprogramar(ctx, d.fila(id, ahora)); err != nil {

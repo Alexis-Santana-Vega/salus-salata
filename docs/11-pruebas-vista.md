@@ -147,7 +147,7 @@ Recorrido 2026-11-14 (web, qa-admin): E1–E12 ✔ (E3, E8, E10 con varias tarif
 | U1 | Alta de equipo con 3 unidades | Claves EQ-00N-01, -02, -03 generadas; el chip dice "3 unidades" | ✔ API |
 | U2 | Alta sin unidades | Se guarda (las unidades se agregan después) | ✔ API |
 | U3 | Agregar unidades a un equipo existente | Siguen el consecutivo del equipo (-04, -05…), nunca se repite una clave | ✔ API |
-| U4 | Quitar una fila nueva antes de guardar | No se guarda ni consume clave | |
+| U4 | Quitar una fila nueva antes de guardar | No se guarda ni consume clave | ✔ |
 | U5 | Número de serie vacío | Se guarda sin serie | ✔ API |
 | U6 | Serie repetida (en la misma captura o con otra unidad activa) | Error en la Serie de esa fila; no se guarda nada | ✔ API |
 | U7 | Fecha de alta: hoy por defecto; una fecha futura | Error en la fecha | ✔ API |
@@ -156,9 +156,10 @@ Recorrido 2026-11-14 (web, qa-admin): E1–E12 ✔ (E3, E8, E10 con varias tarif
 | U10 | Quitar una unidad guardada y guardar | Baja lógica: deja de verse y su clave no se reutiliza | ✔ API |
 | U11 | Listado de equipos | Columna Unidades con el número de unidades activas | ✔ API |
 | U12 | Error en una unidad al guardar | Ni el modelo ni las demás unidades se guardan (atomicidad) | ✔ API |
-| U13 | Móvil | Las filas de unidad se apilan sin scroll horizontal | |
+| U13 | Móvil | Las filas de unidad se apilan sin scroll horizontal | ✔ |
 
 Recorrido 2026-11-17 (API, `prueba-integracion.sh`, 142/142): U1–U3, U5–U12 ✔. U4 y U13 (vista y móvil) quedan para recorrer en el navegador con `qa-admin` al iniciar la siguiente sesión: en esta no se pudo iniciar sesión en el navegador.
+Recorrido 2026-11-26 (vista, qa-admin): U4 ✔ (quitar una fila nueva antes de guardar no consumió clave: la siguiente fue EQ-001-03) y U13 ✔ (móvil 375 px, filas apiladas sin scroll horizontal).
 
 ## 2.2–2.3 Programar cirugía
 
@@ -169,12 +170,12 @@ Recorrido 2026-11-17 (API, `prueba-integracion.sh`, 142/142): U1–U3, U5–U12 
 | C3 | Alta válida | Folio `CIR-001-26` generado; toast y abre la ficha | ✔ |
 | C4 | Segunda alta | Folio `CIR-002-26` | ✔ |
 | C5 | Alta rechazada (p. ej. doctor dado de baja) | No consume folio | ✔ |
-| C6 | Ventana 9:00 → 14:20 | 5 h 20 min, se cobran 6 h | ✔ |
+| C6 | Ventana 9:20 → 14:20 | 5 h; la devolución solo ofrece horas completas desde la entrega; por API 9:00 → 14:20 da 422 | ✔ |
 | C7 | Cotización en vivo | Cambia al mover horas, equipo o piezas; total = equipo + insumos | ✔ |
 | C8 | Modelo con unidad libre | Se asigna la primera libre por clave (chip "Libre") | ✔ |
-| C9 | Dos cirugías traslapadas con el mismo modelo de 1 unidad | Aviso de choque con el folio; "Programar de todos modos" la guarda "Sin unidad" | ✔ |
+| C9 | Modelo de 1 unidad ya reservado en una ventana traslapada | No se puede elegir: "Sin unidades libres · CIR-…"; por API 409 CHOQUE y no guarda | ✔ |
 | C10 | Ventanas que solo se tocan (devolución 14:00 / entrega 14:00) | No hay choque | ✔ |
-| C11 | Técnico ya asignado en una ventana traslapada | Aviso de choque; al confirmar se asigna | ✔ |
+| C11 | Técnico ya asignado en una ventana traslapada | Su chip sale deshabilitado con el folio; por API 409 CHOQUE | ✔ |
 | C12 | Cantidad 2 de un modelo con 2 unidades libres | Asigna las dos | ✔ |
 | C13 | Insumo con 0 piezas o repetido | Error | ✔ |
 | C14 | Doctor (rol) | 403 | ✔ |
@@ -206,3 +207,37 @@ Recorrido 2026-11-17 (API, `prueba-integracion.sh`, 142/142): U1–U3, U5–U12 
 | R8 | Quitar una unidad reservada en la edición del equipo | 409 con el folio; no se guarda nada | ✔ |
 
 Recorrido 2026-11-26: por API (`prueba-integracion.sh`, 199/199) C3–C14, L1–L6 y R1–R8; en vista con `qa-admin` (web 1440 px y móvil 375 px) C1, C3, C6–C9, L1, L5–L8, R1, R3 y R4. Ajuste al probar: en web la fecha va en su propia fila y las 4 horas debajo (en una sola fila se cortaban las etiquetas).
+
+Cambio del usuario (2026-11-26): ventana de horas completas y sin "programar de todos modos". C6, C9 y C11 se rehacen.
+
+| # | Caso | Esperado | Resultado |
+|---|---|---|---|
+| C15 | Agregar equipo sin fecha y horario | El botón pide primero la fecha y el horario | ✔ |
+| C16 | Modelo con 2 unidades y 1 libre | La lista dice "1 libre de 2"; la cantidad no pasa de 1 | Pendiente en vista |
+| C17 | Cambiar el horario y que un equipo ya elegido deje de estar libre | Error en su renglón; no deja guardar | Pendiente en vista |
+| C18 | Reprogramar sin cambiar el horario | Sus propias unidades cuentan como libres | ✔ |
+
+## 2.1 Duración del procedimiento y hospitales del doctor
+
+| # | Caso | Esperado | Resultado |
+|---|---|---|---|
+| P5 | Duración 0, 25 o con decimales | Error en el campo; vacía se permite | ✔ |
+| P6 | Programar: elegir un procedimiento de 2 h con inicio 11:00 | Fin queda en 13:00 | ✔ |
+| D19 | Doctor con 2 hospitales | Se guardan y al reabrir aparecen | ✔ |
+| D20 | Quitar un hospital al editar | Quedan exactamente los de la pantalla | ✔ |
+| D21 | Programar: doctor con un solo hospital | Se propone su hospital | ✔ |
+
+## 2.6 Disponibilidad
+
+| # | Caso | Esperado | Resultado |
+|---|---|---|---|
+| T1 | Entrar al tablero | Resumen por estado y una fila por unidad activa | ✔ |
+| T2 | Unidad con cirugía programada que sale en los próximos 7 días | Reservado, con su próxima reserva | ✔ |
+| T3 | Unidad sin reservas cercanas | Disponible, "Ahora", en almacén | ✔ |
+| T4 | Filtrar por estado | Solo esas unidades; los contadores cuadran | ✔ |
+| T5 | "¿Qué está libre?" de A a B | Modelos con sus unidades libres y las ocupadas con folio | ✔ |
+| T6 | Cirugía cancelada | No reserva la unidad | ✔ |
+| T7 | Móvil | Tarjetas sin scroll horizontal | ✔ |
+| T8 | Doctor (rol) | 403 | ✔ |
+
+Recorrido 2026-11-26 (cambio de horas completas, 2.1 y 2.6): por API (`prueba-integracion.sh`, 248/248) C6, C9, C11, C18, P5, D19, D20, T1–T6 y T8; en vista con `qa-admin` C6 (la devolución ofrece 13:20 · 4 h, 14:20 · 5 h…), C9 (Morcelador deshabilitado "Sin unidades libres · ocupadas en CIR-001-26"), C11 (técnico deshabilitado con el folio), C15, P6 (fin 13:00), D21, T1–T3, T5 y T7 (móvil). Pendientes en vista: el tope de cantidad (C16) y el aviso cuando un equipo ya elegido deja de estar libre (C17).

@@ -23,6 +23,7 @@ export const menu: SeccionMenu[] = [
     titulo: 'Menú',
     opciones: [
       { titulo: 'Dashboard', icono: '$inicio', to: '/' },
+      { titulo: 'Disponibilidad', icono: '$disponibilidad', to: '/disponibilidad', roles: ['SYSADMIN', 'ADMIN'] },
       {
         titulo: 'Cirugías',
         icono: '$cirugias',

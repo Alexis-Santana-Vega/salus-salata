@@ -1,4 +1,4 @@
-<!-- Alta y edición de doctor (mock: AltaDoctor). Hospitales donde opera y acceso al portal: Fases 2 y 6. -->
+<!-- Alta y edición de doctor (mock: AltaDoctor). Acceso al portal: Fase 6. -->
 <template>
   <error-pagina v-if="noEncontrado" codigo="404" />
 
@@ -77,6 +77,24 @@
       </v-col>
     </seccion-formulario>
 
+    <seccion-formulario ayuda="Sirve para sugerir el hospital al programar." titulo="Hospitales donde opera">
+      <v-col cols="12">
+        <v-autocomplete
+          v-model="datos.hospitales"
+          chips
+          closable-chips
+          :error-messages="errores.hospitales"
+          :items="hospitales.opciones.value"
+          label="Hospitales"
+          :loading="hospitales.cargando.value"
+          multiple
+          no-data-text="No hay hospitales con ese nombre"
+          :rules="[todosEnLista(() => hospitales.opciones.value)]"
+          @update:model-value="limpiarError('hospitales')"
+        />
+      </v-col>
+    </seccion-formulario>
+
     <seccion-formulario ayuda="Opcional. Escribe el C.P. y elige la colonia: el municipio y el estado se llenan solos." titulo="Dirección">
       <campos-direccion v-model="datos.direccion" :errores="errores" @limpiar="limpiarError" />
     </seccion-formulario>
@@ -103,24 +121,36 @@
   import SeccionFormulario from '@/components/SeccionFormulario.vue'
   import { useBaja } from '@/composables/useBaja'
   import { useFormulario } from '@/composables/useFormulario'
+  import { useOpciones } from '@/composables/useOpciones'
   import { doctores } from '@/services/doctores'
+  import { hospitales as apiHospitales } from '@/services/hospitales'
   import { direccionVacia } from '@/utils/direccion'
-  import { correo, maximo, nombrePersona, requerido, telefono } from '@/utils/rules'
+  import { correo, maximo, nombrePersona, requerido, telefono, todosEnLista } from '@/utils/rules'
 
   const route = useRoute()
   const router = useRouter()
   const { mobile } = useDisplay()
   const id = computed(() => (route.params.id as string | undefined) || undefined)
 
+  const hospitales = useOpciones(apiHospitales.listar, 'nombre', h => ({ value: h.id, title: `${h.nombre} · ${h.clave}` }))
+
   const { datos, errores, error, cargando, guardando, noEncontrado, esEdicion, guardar, limpiarError }
     = useFormulario(doctores, {
       id,
-      vacio: () => ({ numero: '', nombre: '', correo: '', telPersonal: '', telConsultorio: '', direccion: direccionVacia() }),
-      desde: d => ({
-        numero: d.numero, nombre: d.nombre, correo: d.correo,
-        telPersonal: d.telPersonal, telConsultorio: d.telConsultorio,
-        direccion: { ...d.direccion },
-      }),
+      vacio: () => ({ numero: '', nombre: '', correo: '', telPersonal: '', telConsultorio: '', direccion: direccionVacia(), hospitales: [] }),
+      desde: d => {
+        // Sus hospitales aparecen aunque no vengan en la primera página de opciones.
+        const suyos = d.hospitales ?? []
+        for (const h of suyos) {
+          hospitales.asegurar({ value: h.id, title: `${h.nombre} · ${h.clave}` })
+        }
+        return {
+          numero: d.numero, nombre: d.nombre, correo: d.correo,
+          telPersonal: d.telPersonal, telConsultorio: d.telConsultorio,
+          direccion: { ...d.direccion },
+          hospitales: suyos.map(h => h.id),
+        }
+      },
       mensajes: { creado: 'Doctor dado de alta', actualizado: 'Doctor actualizado' },
       alGuardar: volver,
     })

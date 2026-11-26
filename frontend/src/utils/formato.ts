@@ -45,3 +45,11 @@ export function duracion (min: number) {
 
 // 1 → "1 pieza", 3 → "3 piezas"
 export const piezas = (n: number) => `${entero(n)} ${n === 1 ? 'pieza' : 'piezas'}`
+
+// Minutos desde la medianoche → "HH:MM" (null si se pasa del día).
+export function aHora (min: number): string | null {
+  if (!Number.isInteger(min) || min < 0 || min > 23 * 60 + 59) {
+    return null
+  }
+  return `${String(Math.floor(min / 60)).padStart(2, '0')}:${String(min % 60).padStart(2, '0')}`
+}

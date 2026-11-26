@@ -116,6 +116,7 @@ func run() error {
 		Insumos:        service.NewInsumos(db),
 		Equipos:        service.NewEquipos(db),
 		Cirugias:       service.NewCirugias(db),
+		Disponibilidad: service.NewDisponibilidad(db),
 	})
 
 	// Única gorutina: Listen bloquea, así que corre aparte y avisa por errCh

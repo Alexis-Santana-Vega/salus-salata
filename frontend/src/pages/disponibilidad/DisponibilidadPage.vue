@@ -1,0 +1,320 @@
+<!--
+  Tablero de disponibilidad (mock: Disponibilidad / DisponibilidadMovil; docs/09 ›
+  Tablero de unidades). Resumen por estado, filtros con contador, una fila por
+  unidad activa (tarjetas en móvil) y la consulta "¿Qué está libre?" de A a B.
+  La línea de tiempo es de la Fase 9; Mantenimiento y Fuera de servicio, de la Fase 4.
+-->
+<template>
+  <page-header subtitulo="Dónde está cada equipo ahora y cuándo vuelve a estar libre." titulo="Disponibilidad de equipo" />
+
+  <!-- Primera carga: un solo skeleton para el tablero -->
+  <v-skeleton-loader v-if="!listo" type="heading, table-tbody" />
+
+  <v-fade-transition v-else mode="out-in">
+    <v-empty-state
+      v-if="error"
+      key="error"
+      icon="$sinConexion"
+      :text="error"
+      title="No pudimos cargar la disponibilidad"
+    >
+      <template #actions>
+        <btn-primario :disabled="cargando" :loading="cargando" @click="cargar">
+          {{ cargando ? 'Cargando' : 'Reintentar' }}
+        </btn-primario>
+      </template>
+    </v-empty-state>
+
+    <v-row v-else key="tablero">
+      <!-- Resumen por estado -->
+      <v-col v-for="e in resumen" :key="e.value" cols="6" md="3">
+        <tarjeta-metrica :color="e.color" :contexto="e.contexto" :etiqueta="e.plural" :valor="e.total" />
+      </v-col>
+
+      <!-- Unidades -->
+      <v-col cols="12">
+        <v-card>
+          <v-card-text class="d-flex flex-column ga-4">
+            <campo-busqueda
+              v-model="busqueda"
+              aria-label="Buscar por clave o modelo"
+              clearable
+              maxlength="60"
+              placeholder="Buscar por clave o modelo"
+            />
+
+            <v-chip-group v-model="filtro" aria-label="Filtrar por estado" mandatory>
+              <v-chip v-for="f in filtros" :key="f.value" :text="`${f.title} · ${f.total}`" :value="f.value" />
+            </v-chip-group>
+          </v-card-text>
+
+          <v-fade-transition mode="out-in">
+            <v-empty-state
+              v-if="visibles.length === 0"
+              key="vacio"
+              :icon="unidades.length > 0 ? '$sinResultados' : '$vacio'"
+              :text="unidades.length > 0 ? 'Prueba con otro estado o con otra palabra.' : 'Da de alta las unidades de cada equipo para verlas aquí.'"
+              :title="unidades.length > 0 ? 'Sin unidades con ese filtro' : 'Aún no hay unidades de equipo'"
+            >
+              <template #actions>
+                <v-btn v-if="unidades.length > 0" prepend-icon="$limpiar" @click="limpiarFiltros">Limpiar filtros</v-btn>
+                <btn-primario v-else prepend-icon="$agregar" to="/equipos">Ir a equipos</btn-primario>
+              </template>
+            </v-empty-state>
+
+            <!-- Móvil: tarjetas -->
+            <v-card-text v-else-if="mobile" key="movil" class="d-flex flex-column ga-2">
+              <v-card v-for="u in visibles" :key="u.unidadId">
+                <v-card-item :subtitle="`${u.clave} · ${u.posicion} de ${u.numUnidades}`" :title="u.equipoNombre">
+                  <template #append>
+                    <v-chip :color="estadoUnidad(u.estado).color" :text="estadoUnidad(u.estado).title" />
+                  </template>
+                </v-card-item>
+
+                <v-card-text class="d-flex flex-column ga-2">
+                  <span class="text-body-medium text-text-secondary">{{ donde(u) }}</span>
+
+                  <div class="d-flex flex-wrap align-center justify-space-between ga-2 text-body-small text-text-muted">
+                    <span>Libre: <strong>{{ libre(u) }}</strong></span>
+
+                    <v-btn v-if="u.proximaReserva" size="small" :to="`/cirugias/${u.proximaReserva.cirugiaId}`">
+                      {{ reserva(u) }}
+                    </v-btn>
+
+                    <span v-else>Sin reservas</span>
+                  </div>
+                </v-card-text>
+              </v-card>
+            </v-card-text>
+
+            <!-- Web: tabla -->
+            <v-data-table
+              v-else
+              key="tabla"
+              :headers="columnas"
+              hide-default-footer
+              hover
+              :items="visibles"
+              :items-per-page="-1"
+            >
+              <template #[`item.clave`]="{ item }"><span class="font-weight-medium">{{ item.clave }}</span></template>
+              <template #[`item.modelo`]="{ item }">{{ item.equipoNombre }} · unidad {{ item.posicion }} de {{ item.numUnidades }}</template>
+              <template #[`item.estado`]="{ item }"><v-chip :color="estadoUnidad(item.estado).color" :text="estadoUnidad(item.estado).title" /></template>
+              <template #[`item.donde`]="{ item }">{{ donde(item) }}</template>
+              <template #[`item.libre`]="{ item }">{{ libre(item) }}</template>
+
+              <template #[`item.reserva`]="{ item }">
+                <v-btn v-if="item.proximaReserva" size="small" :to="`/cirugias/${item.proximaReserva.cirugiaId}`">{{ reserva(item) }}</v-btn>
+                <template v-else>—</template>
+              </template>
+            </v-data-table>
+          </v-fade-transition>
+        </v-card>
+      </v-col>
+
+      <!-- ¿Qué está libre? -->
+      <v-col cols="12">
+        <v-card>
+          <v-card-item>
+            <h2 class="text-title-large font-weight-semibold">¿Qué está libre?</h2>
+            <p class="text-body-medium text-text-muted">Elige desde y hasta cuándo para ver qué unidades de cada modelo están libres.</p>
+          </v-card-item>
+
+          <v-card-text>
+            <v-form :id="idConsulta" ref="formConsulta" @submit.prevent="consultar">
+              <v-row>
+                <v-col cols="12" md="5">
+                  <v-text-field
+                    v-model="ventana.desde"
+                    label="Desde *"
+                    :rules="[requerido]"
+                    type="datetime-local"
+                  />
+                </v-col>
+
+                <v-col cols="12" md="5">
+                  <v-text-field
+                    v-model="ventana.hasta"
+                    label="Hasta *"
+                    :rules="[requerido, fechaHoraDespuesDe(() => ventana.desde, 'Debe ser después de “Desde”')]"
+                    type="datetime-local"
+                  />
+                </v-col>
+
+                <v-col cols="12" md="2">
+                  <btn-primario
+                    block
+                    :disabled="consultando"
+                    :form="idConsulta"
+                    :loading="consultando"
+                    size="large"
+                    type="submit"
+                  >
+                    {{ consultando ? 'Cargando' : 'Consultar' }}
+                  </btn-primario>
+                </v-col>
+              </v-row>
+            </v-form>
+
+            <v-fade-transition mode="out-in">
+              <v-skeleton-loader v-if="consultando" key="cargando" type="list-item-two-line@3" />
+
+              <p v-else-if="errorConsulta" key="error" class="text-body-medium text-error">{{ errorConsulta }}</p>
+
+              <p v-else-if="modelos && modelos.length === 0" key="vacio" class="text-body-medium text-text-muted">
+                Aún no hay equipos dados de alta.
+              </p>
+
+              <div v-else-if="modelos" key="modelos" class="d-flex flex-column ga-4">
+                <template v-for="(m, i) in modelos" :key="m.equipoId">
+                  <v-divider v-if="i > 0" />
+
+                  <div class="d-flex flex-column ga-2">
+                    <div class="d-flex flex-wrap align-center justify-space-between ga-2">
+                      <div>
+                        <p class="text-title-medium font-weight-semibold">{{ m.nombre }}</p>
+                        <p class="text-body-small text-text-muted">{{ [m.clave, m.marcaModelo].filter(Boolean).join(' · ') }}</p>
+                      </div>
+
+                      <v-chip :color="m.libres > 0 ? 'success' : 'error'" :text="libresDe(m.libres, m.numUnidades)" />
+                    </div>
+
+                    <div v-if="m.unidadesLibres.length > 0 || m.ocupadas.length > 0" class="d-flex flex-wrap align-center ga-2">
+                      <v-chip v-for="u in m.unidadesLibres" :key="u.unidadId" color="success" :text="`${u.clave} · Libre`" />
+
+                      <v-chip
+                        v-for="u in m.ocupadas"
+                        :key="u.unidadId"
+                        append-icon="$abrir"
+                        color="text-secondary"
+                        :text="`${u.clave} · ${u.folio}`"
+                        :to="`/cirugias/${u.cirugiaId}`"
+                      />
+                    </div>
+                  </div>
+                </template>
+              </div>
+            </v-fade-transition>
+          </v-card-text>
+        </v-card>
+      </v-col>
+    </v-row>
+  </v-fade-transition>
+</template>
+
+<script lang="ts" setup>
+  import type { DataTableHeader } from 'vuetify'
+  import type { VForm } from 'vuetify/components'
+  import { computed, onMounted, reactive, ref, shallowRef, useId } from 'vue'
+  import { useDisplay } from 'vuetify'
+  import PageHeader from '@/components/PageHeader.vue'
+  import TarjetaMetrica from '@/components/TarjetaMetrica.vue'
+  import { ApiError } from '@/services/api'
+  import {
+    disponibilidad, type DisponibilidadEquipo, ESTADOS_UNIDAD, estadoUnidad, libresDe, type UnidadTablero,
+  } from '@/services/disponibilidad'
+  import { fechaHora } from '@/utils/formato'
+  import { fechaHoraDespuesDe, requerido } from '@/utils/rules'
+
+  const TODOS = 'TODOS'
+
+  const { mobile } = useDisplay()
+
+  const columnas: DataTableHeader<UnidadTablero>[] = [
+    { key: 'clave', title: 'Unidad', sortable: true },
+    { key: 'modelo', title: 'Modelo', sortable: false },
+    { key: 'estado', title: 'Estado', sortable: false },
+    { key: 'donde', title: 'Dónde está', sortable: false },
+    { key: 'libre', title: 'Libre a partir de', sortable: false },
+    { key: 'reserva', title: 'Próxima reserva', sortable: false },
+  ]
+
+  // Unidades: se traen todas y se filtran aquí para que los contadores cuadren.
+  const unidades = shallowRef<UnidadTablero[]>([])
+  const cargando = ref(false)
+  const listo = ref(false)
+  const error = ref('')
+
+  async function cargar () {
+    cargando.value = true
+    error.value = ''
+    try {
+      unidades.value = await disponibilidad.unidades()
+    } catch (error_) {
+      error.value = error_ instanceof ApiError ? error_.mensaje : 'Algo salió mal. Intenta de nuevo.'
+    } finally {
+      cargando.value = false
+      listo.value = true
+    }
+  }
+  onMounted(cargar)
+
+  const resumen = computed(() => ESTADOS_UNIDAD.map(e => ({
+    ...e,
+    total: unidades.value.filter(u => u.estado === e.value).length,
+  })))
+
+  const filtro = ref<string>(TODOS)
+  const busqueda = ref('')
+
+  // Búsqueda por clave de la unidad o del modelo, o por nombre del modelo.
+  const buscadas = computed(() => {
+    const q = busqueda.value.trim().toLocaleLowerCase('es-MX')
+    if (q === '') {
+      return unidades.value
+    }
+    return unidades.value.filter(u =>
+      [u.clave, u.equipoClave, u.equipoNombre].some(t => t.toLocaleLowerCase('es-MX').includes(q)))
+  })
+
+  const filtros = computed(() => [
+    { value: TODOS, title: 'Todos', total: buscadas.value.length },
+    ...ESTADOS_UNIDAD.map(e => ({ value: e.value as string, title: e.title as string, total: buscadas.value.filter(u => u.estado === e.value).length })),
+  ])
+
+  const visibles = computed(() => (filtro.value === TODOS ? buscadas.value : buscadas.value.filter(u => u.estado === filtro.value)))
+
+  function limpiarFiltros () {
+    filtro.value = TODOS
+    busqueda.value = ''
+  }
+
+  function donde (u: UnidadTablero) {
+    const hospital = u.hospital ? `${u.hospital.nombre} (${u.hospital.clave})` : ''
+    if (u.estado === 'EN_HOSPITAL' && hospital) {
+      return hospital
+    }
+    if (u.estado === 'EN_TRANSITO' && hospital) {
+      return `Camino a ${hospital}`
+    }
+    return 'Almacén'
+  }
+
+  const libre = (u: UnidadTablero) => (u.libreDesde ? fechaHora(u.libreDesde) : 'Ahora')
+  const reserva = (u: UnidadTablero) => (u.proximaReserva ? `${u.proximaReserva.folio} · ${fechaHora(u.proximaReserva.entrega)}` : '')
+
+  // ¿Qué está libre de A a B?
+  const idConsulta = `consulta-${useId()}`
+  const formConsulta = ref<VForm>()
+  const ventana = reactive({ desde: '', hasta: '' })
+  const modelos = shallowRef<DisponibilidadEquipo[] | null>(null)
+  const consultando = ref(false)
+  const errorConsulta = ref('')
+
+  async function consultar () {
+    const { valid } = await formConsulta.value!.validate()
+    if (!valid) {
+      return
+    }
+    consultando.value = true
+    errorConsulta.value = ''
+    try {
+      modelos.value = await disponibilidad.equipos({ desde: ventana.desde, hasta: ventana.hasta })
+    } catch (error_) {
+      modelos.value = null
+      errorConsulta.value = error_ instanceof ApiError ? error_.mensaje : 'Algo salió mal. Intenta de nuevo.'
+    } finally {
+      consultando.value = false
+    }
+  }
+</script>

@@ -156,3 +156,42 @@ export function enteroEntre (min: number, max: number): Regla {
     return t === '' || (/^\d{1,7}$/.test(t) && Number(t) >= min && Number(t) <= max) || `Escribe un número entero de ${min.toLocaleString('es-MX')} a ${max.toLocaleString('es-MX')}`
   }
 }
+
+// Devolución de horas completas desde la entrega (docs/09 › Horas completas):
+// "HH:MM" posterior a la entrega por un múltiplo exacto de 60 minutos.
+export function horasCompletasDesde (entrega: () => string): Regla {
+  return v => {
+    const t = texto(v).trim()
+    const e = /^(\d{2}):(\d{2})$/.exec(entrega())
+    const d = /^(\d{2}):(\d{2})$/.exec(t)
+    if (t === '' || !e) {
+      return true
+    }
+    const diferencia = d ? (Number(d[1]) * 60 + Number(d[2])) - (Number(e[1]) * 60 + Number(e[2])) : -1
+    return (diferencia > 0 && diferencia % 60 === 0) || 'Elige una devolución en horas completas desde la entrega'
+  }
+}
+
+// Fecha y hora "AAAA-MM-DDTHH:MM" posterior a otra (rango desde/hasta).
+export function fechaHoraDespuesDe (otra: () => string, mensaje: string): Regla {
+  return v => {
+    const t = texto(v).trim()
+    const o = otra()
+    return t === '' || o === '' || t > o || mensaje
+  }
+}
+
+// Disponibilidad calculada fuera del campo (equipo o personal ocupado en el
+// horario): `motivo` devuelve '' si está libre o el porqué para el usuario.
+export function disponible (motivo: () => string): Regla {
+  return () => motivo() || true
+}
+
+// Varias opciones de una lista cerrada (autocompletes múltiples).
+export function todosEnLista (opciones: () => readonly { value: string }[]): Regla {
+  return v => {
+    const valores = Array.isArray(v) ? v : []
+    const validas = new Set(opciones().map(o => o.value))
+    return valores.every(x => validas.has(String(x))) || 'Elige solo opciones de la lista'
+  }
+}
