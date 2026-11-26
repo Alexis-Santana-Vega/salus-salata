@@ -58,11 +58,16 @@ func errorCatalogo(err error) error {
 	var dup repository.ErrDuplicado
 	var ref repository.ErrReferencia
 	var regla service.ErrCampo
+	var reservada service.ErrReservada
 	switch {
 	case errors.Is(err, repository.ErrNoEncontrado):
 		return response.NotFound("El registro no existe o ya fue dado de baja")
 	case errors.Is(err, repository.ErrOrdenInvalido):
 		return response.Validation(response.FieldError{Field: "sort", Message: "No se puede ordenar por ese campo"})
+	case errors.Is(err, repository.ErrConcurrencia):
+		return response.Conflict("Otra persona está programando con este equipo, intenta de nuevo")
+	case errors.As(err, &reservada):
+		return response.Conflict(reservada.Mensaje)
 	case errors.As(err, &regla):
 		return response.Validation(response.FieldError{Field: regla.Campo, Message: regla.Mensaje})
 	case errors.As(err, &ref):

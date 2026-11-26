@@ -20,6 +20,7 @@ const (
 	CodeNotFound           = "NOT_FOUND"
 	CodeMethodNotAllowed   = "METHOD_NOT_ALLOWED"
 	CodeConflict           = "CONFLICT"
+	CodeChoque             = "CHOQUE" // cirugía con unidades o técnicos ocupados: se confirma y se reenvía
 	CodePayloadTooLarge    = "PAYLOAD_TOO_LARGE"
 	CodeUnsupportedMedia   = "UNSUPPORTED_MEDIA_TYPE"
 	CodeTooManyRequests    = "TOO_MANY_REQUESTS"

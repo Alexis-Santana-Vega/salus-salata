@@ -107,6 +107,8 @@ export default createVuetify({
     VSelect: { variant: 'outlined', color: 'primary', rounded: 'lg' },
     VAutocomplete: { variant: 'outlined', color: 'primary', rounded: 'lg' },
     VCombobox: { variant: 'outlined', color: 'primary', rounded: 'lg' },
+    // Cantidades con botones − / + a los lados (piezas, unidades).
+    VNumberInput: { variant: 'outlined', color: 'primary', rounded: 'lg', controlVariant: 'split', inset: true },
     // Contador de caracteres en todo campo de texto: el tope lo da `maxlength` de
     // cada campo (que además impide escribir de más). Se ve al enfocar.
     VTextarea: { variant: 'outlined', color: 'primary', rounded: 'lg', counter: true },
@@ -124,6 +126,8 @@ export default createVuetify({
     // la alerta no quede pegada al primer campo (regla de formularios, docs/09).
     AlertaFormulario: { variant: 'tonal', color: 'error', icon: '$error', rounded: 'lg', class: 'mb-5' },
     VChip: { variant: 'tonal', rounded: 'lg', size: 'small' },
+    // Elección con chips (procedimiento, ayudantes): el elegido en primario.
+    VChipGroup: { color: 'primary', column: true, VChip: { size: 'default', filter: true } },
     VSnackbar: { color: 'surface', elevation: 3, rounded: 'lg', location: 'top right', timeout: 4000 },
     VDialog: { maxWidth: 560 },
 

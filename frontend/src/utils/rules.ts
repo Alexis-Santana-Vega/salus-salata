@@ -126,3 +126,33 @@ export function fechaNoFutura (hoy: string): Regla {
     return t === '' || (/^\d{4}-\d{2}-\d{2}$/.test(t) && t <= hoy) || 'La fecha no puede ser futura'
   }
 }
+
+// Hora "HH:MM" que no sea anterior (o, si `estricta`, igual o anterior) a otra
+// hora del mismo formulario. Las horas "HH:MM" se comparan como texto.
+export function horaDespuesDe (otra: () => string, mensaje: string, estricta = false): Regla {
+  return v => {
+    const t = texto(v).trim()
+    const o = otra()
+    if (t === '' || o === '') {
+      return true
+    }
+    return (estricta ? t > o : t >= o) || mensaje
+  }
+}
+
+// Fecha "AAAA-MM-DD" que no sea anterior a otra (rango desde/hasta).
+export function fechaDesde (otra: () => string | undefined, mensaje: string): Regla {
+  return v => {
+    const t = texto(v).trim()
+    const o = otra() ?? ''
+    return t === '' || o === '' || t >= o || mensaje
+  }
+}
+
+// Entero dentro de un rango (cantidades de una cirugía; mismos topes del back).
+export function enteroEntre (min: number, max: number): Regla {
+  return v => {
+    const t = texto(v).trim()
+    return t === '' || (/^\d{1,7}$/.test(t) && Number(t) >= min && Number(t) <= max) || `Escribe un número entero de ${min.toLocaleString('es-MX')} a ${max.toLocaleString('es-MX')}`
+  }
+}

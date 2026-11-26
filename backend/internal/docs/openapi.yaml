@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: SALUS API
-  version: 0.4.0
+  version: 0.5.0
   description: |
     API de SALUS para la renta de equipo médico e insumos.
 
@@ -9,7 +9,7 @@ info:
     - Rutas versionadas: `/api/v1/...`, recursos en plural y en español.
     - JSON en `camelCase`. Peticiones y respuestas siempre como objeto.
     - Éxito: `{ "data": ... }`; listados: `{ "data": [...], "meta": { page, pageSize, total } }`.
-    - Paginación: `?page=1&pageSize=20` (máximo 100).
+    - Paginación: `?page=1&pageSize=20` (máximo 100). Las cirugías (tabla que crece) usan cursor: `?pageSize=20&cursor=…` con `meta: { pageSize, nextCursor }`.
     - Error: `{ "error": { code, message, details?, requestId } }` con el código HTTP correcto.
     - Cada respuesta trae la cabecera `X-Request-ID` para rastrearla en el log.
 
@@ -26,6 +26,8 @@ tags:
     description: Inicio y cierre de sesión
   - name: Usuarios
     description: Administración de usuarios (Sysadmin)
+  - name: Cirugías
+    description: Programar, listar, reprogramar y cancelar cirugías (Sysadmin y Admin)
 paths:
   /health:
     get:
@@ -539,6 +541,7 @@ paths:
       responses:
         '200': { $ref: '#/components/responses/Equipo' }
         '404': { $ref: '#/components/responses/Error' }
+        '409': { description: 'Se quitó una unidad reservada en una cirugía vigente (programada, en entrega o en hospital); el mensaje trae el folio y no se guarda nada', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
         '422': { $ref: '#/components/responses/Error' }
     delete:
       tags: [Equipos]
@@ -548,7 +551,118 @@ paths:
       responses:
         '204': { description: Dado de baja }
         '404': { $ref: '#/components/responses/Error' }
+        '409': { description: 'El equipo está reservado en una cirugía vigente (programada, en entrega o en hospital); el mensaje trae el folio', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
 
+
+  /cirugias:
+    get:
+      tags: [Cirugías]
+      summary: Listar cirugías (paginación por cursor, la entrega más reciente primero)
+      description: |
+        Tabla que crece: se pagina por **cursor** (keyset), no por página.
+        Para la siguiente página se manda el `meta.nextCursor` recibido; es nulo en la última.
+        Orden fijo: entrega descendente, luego id descendente.
+      operationId: listarCirugias
+      security: [{ bearer: [] }]
+      parameters:
+        - $ref: '#/components/parameters/PageSize'
+        - { name: cursor, in: query, description: 'Cursor opaco de la página anterior (meta.nextCursor). Inválido → 422', schema: { type: string } }
+        - { name: estado, in: query, schema: { $ref: '#/components/schemas/EstadoCirugia' } }
+        - { name: desde, in: query, description: Fecha de la cirugía desde (inclusive), schema: { type: string, format: date } }
+        - { name: hasta, in: query, description: Fecha de la cirugía hasta (inclusive), schema: { type: string, format: date } }
+        - { name: hospitalId, in: query, schema: { type: string, format: uuid } }
+        - { name: doctorId, in: query, schema: { type: string, format: uuid } }
+        - { name: q, in: query, description: Contiene el texto en el folio, schema: { type: string, maxLength: 100, example: CIR-002 } }
+      responses:
+        '200':
+          description: Página de cirugías
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { type: array, items: { $ref: '#/components/schemas/CirugiaResumen' } }
+                  meta: { $ref: '#/components/schemas/CursorMeta' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+    post:
+      tags: [Cirugías]
+      summary: Programar una cirugía
+      description: |
+        Genera el folio `CIR-###-AA` (AA = año en México al programar), asigna las unidades libres de cada modelo
+        (la de menor clave primero) y guarda la cotización inicial, todo en una transacción.
+        Si hay choques (modelo sin unidad libre o técnico ya ocupado en una ventana traslapada) y no se manda
+        `confirmarChoques: true`, responde **409 `CHOQUE`** con un `details` por elemento (`field` = `equipos.N` o `personal.N`).
+        Al confirmar, el modelo sin unidad libre se guarda "Sin unidad" (`unidadId` nulo) y el técnico se asigna igual.
+        Si otra persona programa el mismo equipo al mismo tiempo, responde 409 `CONFLICT`: reintentar.
+      operationId: crearCirugia
+      security: [{ bearer: [] }]
+      requestBody: { $ref: '#/components/requestBodies/Cirugia' }
+      responses:
+        '201': { $ref: '#/components/responses/Cirugia' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+  /cirugias/previsualizacion:
+    post:
+      tags: [Cirugías]
+      summary: Vista previa (horas, unidades, choques y cotización) sin guardar
+      description: |
+        Mismo cuerpo que el alta; aquí `procedimientoId`, `hospitalId` y `doctorId` son opcionales.
+        Al reprogramar se manda `cirugiaId` para que la cirugía no choque consigo misma y conserve sus unidades.
+        Los choques no son error: vienen en `data.choques`.
+      operationId: previsualizarCirugia
+      security: [{ bearer: [] }]
+      requestBody: { $ref: '#/components/requestBodies/Cirugia' }
+      responses:
+        '200':
+          description: Cálculo
+          content:
+            application/json:
+              schema: { type: object, properties: { data: { $ref: '#/components/schemas/Previsualizacion' } } }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+  /cirugias/{id}:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    get:
+      tags: [Cirugías]
+      summary: Ficha de la cirugía
+      operationId: obtenerCirugia
+      security: [{ bearer: [] }]
+      responses:
+        '200': { $ref: '#/components/responses/Cirugia' }
+        '404': { $ref: '#/components/responses/Error' }
+    put:
+      tags: [Cirugías]
+      summary: Reprogramar (solo PROGRAMADA)
+      description: |
+        Reemplaza datos, horario, personal, insumos y equipo y recalcula unidades y cotización inicial.
+        Conserva sus unidades si siguen libres. El folio no cambia. Otro estado → 409. Choques como en el alta.
+      operationId: reprogramarCirugia
+      security: [{ bearer: [] }]
+      requestBody: { $ref: '#/components/requestBodies/Cirugia' }
+      responses:
+        '200': { $ref: '#/components/responses/Cirugia' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+  /cirugias/{id}/cancelacion:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    post:
+      tags: [Cirugías]
+      summary: Cancelar (solo PROGRAMADA)
+      description: Pasa a CANCELADA; deja de ocupar unidades y técnicos. No hay DELETE de cirugías. Otro estado → 409.
+      operationId: cancelarCirugia
+      security: [{ bearer: [] }]
+      responses:
+        '200': { $ref: '#/components/responses/Cirugia' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
 
   /codigos-postales/{cp}:
     get:
@@ -581,6 +695,46 @@ components:
     PageSize: { name: pageSize, in: query, schema: { type: integer, minimum: 1, maximum: 100, default: 20 } }
     Q: { name: q, in: query, description: Contiene el texto, sin importar acentos ni mayúsculas, schema: { type: string, maxLength: 100 } }
   requestBodies:
+    Cirugia:
+      required: true
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [fecha, entrega, inicio, fin, devolucion]
+            description: "Horas del mismo día, en México: entrega ≤ inicio < fin ≤ devolución. Errores de listas: `personal[N]`, `equipos[N].cantidad`, `insumos[N].piezas`…"
+            properties:
+              procedimientoId: { type: string, format: uuid, description: Obligatorio salvo en la vista previa }
+              hospitalId: { type: string, format: uuid, description: Obligatorio salvo en la vista previa }
+              doctorId: { type: string, format: uuid, description: Obligatorio salvo en la vista previa }
+              fecha: { type: string, format: date, example: '2026-08-07' }
+              entrega: { type: string, pattern: '^([01][0-9]|2[0-3]):[0-5][0-9]$', example: '09:00' }
+              inicio: { type: string, pattern: '^([01][0-9]|2[0-3]):[0-5][0-9]$', example: '11:00' }
+              fin: { type: string, pattern: '^([01][0-9]|2[0-3]):[0-5][0-9]$', example: '13:00' }
+              devolucion: { type: string, pattern: '^([01][0-9]|2[0-3]):[0-5][0-9]$', example: '14:00' }
+              personal: { type: array, maxItems: 30, items: { type: string, format: uuid }, description: Técnicos activos, sin repetir }
+              equipos:
+                type: array
+                maxItems: 50
+                description: Por modelo, sin repetir
+                items:
+                  type: object
+                  required: [equipoId, cantidad]
+                  properties:
+                    equipoId: { type: string, format: uuid }
+                    cantidad: { type: integer, minimum: 1, maximum: 20 }
+              insumos:
+                type: array
+                maxItems: 200
+                description: Sin repetir
+                items:
+                  type: object
+                  required: [insumoId, piezas]
+                  properties:
+                    insumoId: { type: string, format: uuid }
+                    piezas: { type: integer, minimum: 1, maximum: 9999 }
+              confirmarChoques: { type: boolean, default: false, description: Guardar aunque haya choques }
+              cirugiaId: { type: string, format: uuid, description: Solo vista previa al reprogramar (se excluye a sí misma) }
     Equipo:
       required: true
       content:
@@ -675,6 +829,130 @@ components:
       scheme: bearer
       bearerFormat: JWT
   schemas:
+    EstadoCirugia:
+      type: string
+      enum: [PROGRAMADA, EN_ENTREGA, EN_HOSPITAL, DEVUELTA, CERRADA, CANCELADA]
+    CursorMeta:
+      type: object
+      properties:
+        pageSize: { type: integer }
+        nextCursor: { type: [string, 'null'], description: Nulo en la última página }
+    Concepto:
+      type: object
+      description: "Equipo: un renglón por modelo, unidad HORA, cantidad = horasCobro × unidades pedidas, importe = cantidad × precioUnitario (tarifa vigente en la fecha de la cirugía). Insumo: unidad PIEZA, cantidad = piezas."
+      properties:
+        tipo: { type: string, enum: [EQUIPO, INSUMO] }
+        equipoId: { type: [string, 'null'], format: uuid }
+        insumoId: { type: [string, 'null'], format: uuid }
+        descripcion: { type: string }
+        unidad: { type: string, enum: [HORA, PIEZA] }
+        cantidad: { type: number }
+        precioUnitario: { type: number }
+        importe: { type: number }
+    Cotizacion:
+      type: object
+      properties:
+        conceptos: { type: array, items: { $ref: '#/components/schemas/Concepto' } }
+        total: { type: number }
+    Choque:
+      type: object
+      properties:
+        field: { type: string, example: equipos.0, description: '`equipos.N` o `personal.N` (índice en la petición)' }
+        message: { type: string, example: 'Torre de Laparoscopia: sin unidad libre (ocupada en CIR-002-26)' }
+    Previsualizacion:
+      type: object
+      properties:
+        minutosRenta: { type: integer, example: 320, description: Entrega → devolución }
+        horasCobro: { type: integer, example: 6, description: Cada hora iniciada se cobra (ceil) }
+        equipos:
+          type: array
+          items:
+            type: object
+            properties:
+              equipoId: { type: string, format: uuid }
+              clave: { type: string }
+              nombre: { type: string }
+              cantidad: { type: integer }
+              costoHora: { type: number }
+              numUnidades: { type: integer, description: Unidades activas del modelo }
+              unidades: { type: array, items: { type: object, properties: { unidadId: { type: string, format: uuid }, clave: { type: string } } } }
+              sinUnidad: { type: integer, description: Unidades pedidas que no tienen unidad libre }
+              choques: { type: array, items: { type: string }, description: Folios que ocupan las unidades que faltaron }
+        personal:
+          type: array
+          items:
+            type: object
+            properties:
+              tecnicoId: { type: string, format: uuid }
+              nombre: { type: string }
+              puesto: { type: string }
+              choques: { type: array, items: { type: string }, description: Folios donde ya está }
+        choques: { type: array, items: { $ref: '#/components/schemas/Choque' } }
+        cotizacion: { $ref: '#/components/schemas/Cotizacion' }
+    Cirugia:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        folio: { type: string, example: CIR-001-26 }
+        estado: { $ref: '#/components/schemas/EstadoCirugia' }
+        fecha: { type: string, format: date }
+        entrega: { type: string, example: '09:00' }
+        inicio: { type: string, example: '11:00' }
+        fin: { type: string, example: '13:00' }
+        devolucion: { type: string, example: '14:00' }
+        minutosRenta: { type: integer }
+        horasCobro: { type: integer }
+        procedimiento: { type: object, properties: { id: { type: string, format: uuid }, nombre: { type: string } } }
+        hospital:
+          type: object
+          properties:
+            id: { type: string, format: uuid }
+            clave: { type: string }
+            nombre: { type: string }
+            direccion: { type: string, description: 'calle núm, colonia, municipio, estado' }
+            contacto: { type: [string, 'null'], description: Primer contacto del hospital }
+        doctor: { type: object, properties: { id: { type: string, format: uuid }, numero: { type: string }, nombre: { type: string } } }
+        personal: { type: array, items: { type: object, properties: { tecnicoId: { type: string, format: uuid }, nombre: { type: string }, puesto: { type: string } } } }
+        equipos:
+          type: array
+          description: Un renglón por unidad; unidadId nulo = "Sin unidad"
+          items:
+            type: object
+            properties:
+              id: { type: string, format: uuid }
+              equipoId: { type: string, format: uuid }
+              clave: { type: string }
+              nombre: { type: string }
+              unidadId: { type: [string, 'null'], format: uuid }
+              unidadClave: { type: [string, 'null'] }
+        insumos:
+          type: array
+          items:
+            type: object
+            properties:
+              insumoId: { type: string, format: uuid }
+              clave: { type: string }
+              descripcion: { type: string }
+              unidad: { type: string }
+              piezas: { type: integer }
+              precio: { type: number }
+        cotizacionInicial: { $ref: '#/components/schemas/Cotizacion' }
+        creadoPor: { type: string, description: Nombre del usuario que la programó }
+        creadoEn: { type: string, format: date-time }
+        actualizadoEn: { type: string, format: date-time }
+    CirugiaResumen:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        folio: { type: string }
+        estado: { $ref: '#/components/schemas/EstadoCirugia' }
+        fecha: { type: string, format: date }
+        entrega: { type: string, example: '09:00' }
+        devolucion: { type: string, example: '14:00' }
+        procedimiento: { type: string }
+        hospital: { type: string }
+        doctor: { type: string }
+        total: { type: number, description: Total de la cotización inicial }
     Unidad:
       type: object
       properties:
@@ -840,13 +1118,19 @@ components:
               enum:
                 [BAD_REQUEST, VALIDATION_ERROR, UNAUTHORIZED, INVALID_CREDENTIALS, PASSWORD_CHANGE_REQUIRED,
                  FORBIDDEN, NOT_FOUND, METHOD_NOT_ALLOWED, CONFLICT, PAYLOAD_TOO_LARGE,
-                 UNSUPPORTED_MEDIA_TYPE, TOO_MANY_REQUESTS, INTERNAL_ERROR, SERVICE_UNAVAILABLE]
+                 UNSUPPORTED_MEDIA_TYPE, TOO_MANY_REQUESTS, INTERNAL_ERROR, SERVICE_UNAVAILABLE, CHOQUE]
+              description: "`CHOQUE` (409): al programar o reprogramar hay unidades o técnicos ocupados; `details` trae un aviso por elemento y se reenvía con `confirmarChoques: true`."
             message: { type: string }
             details:
               type: array
               items: { $ref: '#/components/schemas/FieldError' }
             requestId: { type: string }
   responses:
+    Cirugia:
+      description: Cirugía
+      content:
+        application/json:
+          schema: { type: object, properties: { data: { $ref: "#/components/schemas/Cirugia" } } }
     Equipo:
       description: Equipo
       content:

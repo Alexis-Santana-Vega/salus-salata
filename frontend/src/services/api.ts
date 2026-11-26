@@ -113,7 +113,12 @@ function mensajeAmigable (code?: string, delServidor?: string): string {
       return 'No encontramos lo que buscas.'
     }
     case 'CONFLICT': {
-      return 'Ya existe un registro con esos datos.'
+      // El servidor explica el conflicto (duplicado, cirugía que ya no está
+      // programada, equipo con reservas…), a veces con el folio.
+      return delServidor ?? 'Ya existe un registro con esos datos.'
+    }
+    case 'CHOQUE': {
+      return 'Hay choques de horario con otras cirugías.'
     }
     case 'SERVICE_UNAVAILABLE': {
       return 'El servicio no está disponible en este momento. Intenta en unos minutos.'

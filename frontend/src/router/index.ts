@@ -37,6 +37,11 @@ const router = createRouter({
             { path: 'procedimientos', component: () => import('@/pages/catalogos/ProcedimientosPage.vue') },
           ],
         },
+        // Cirugías: "programar" antes de ":id" para que no se lea como id.
+        { path: 'cirugias', component: () => import('@/pages/cirugias/CirugiasPage.vue'), meta: { roles: ADMINISTRACION } },
+        { path: 'cirugias/programar', component: () => import('@/pages/cirugias/CirugiaFormPage.vue'), meta: { roles: ADMINISTRACION } },
+        { path: 'cirugias/:id/editar', component: () => import('@/pages/cirugias/CirugiaFormPage.vue'), meta: { roles: ADMINISTRACION } },
+        { path: 'cirugias/:id', component: () => import('@/pages/cirugias/CirugiaPage.vue'), meta: { roles: ADMINISTRACION } },
         { path: 'equipos', component: () => import('@/pages/inventario/EquiposPage.vue'), meta: { roles: ADMINISTRACION } },
         { path: 'equipos/alta', component: () => import('@/pages/inventario/EquipoFormPage.vue'), meta: { roles: ADMINISTRACION } },
         { path: 'equipos/:id', component: () => import('@/pages/inventario/EquipoFormPage.vue'), meta: { roles: ADMINISTRACION } },

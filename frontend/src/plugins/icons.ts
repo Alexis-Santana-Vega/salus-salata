@@ -8,10 +8,10 @@
 import type { IconAliases, IconSet } from 'vuetify'
 import {
   AlertCircle, AlertTriangle, ArrowDown, ArrowLeft, ArrowRight, ArrowUp, ArrowUpDown,
-  BookOpen, Calendar, Check, CheckCircle2, ChevronDown, ChevronLeft, ChevronRight,
+  BookOpen, Calendar, CalendarClock, CalendarDays, CalendarX, Check, CheckCircle2, ChevronDown, ChevronLeft, ChevronRight,
   ChevronsLeft, ChevronsRight, ChevronUp, Circle, CircleDot, ClipboardList, Clock, Command,
-  CornerDownLeft, Delete, Eye, EyeOff, File, Info, LayoutDashboard, Loader2, LogOut, Menu, Minus,
-  Moon, Package, Pencil, Pipette, Plus, Search, SearchX, Square, SquareCheck, SquareMinus, Star,
+  CornerDownLeft, Delete, Eye, EyeOff, File, Hospital, Info, LayoutDashboard, Loader2, LogOut, MapPin, Menu, Minus,
+  Moon, Package, Pencil, Pipette, Plus, Search, SearchX, SlidersHorizontal, Square, SquareCheck, SquareMinus, Star,
   StarHalf, Sun, Tag, Trash2, Upload, User, UserPlus, Users,
   WifiOff, Wrench, X, XCircle,
 } from 'lucide-vue-next'
@@ -41,6 +41,13 @@ const registro: Record<string, Component> = {
   vacio: ClipboardList,
   sinResultados: SearchX,
   sinConexion: WifiOff,
+  cirugias: CalendarDays,
+  reprogramar: CalendarClock,
+  cancelarCirugia: CalendarX,
+  hospital: Hospital,
+  ubicacion: MapPin,
+  filtros: SlidersHorizontal,
+  choque: AlertTriangle,
   // Internos de Vuetify (botones de cerrar, checkboxes, paginación, etc.)
   collapse: ChevronUp, complete: Check, cancel: XCircle, close: X, delete: Trash2,
   clear: XCircle, success: CheckCircle2, info: Info, warning: AlertTriangle, error: AlertCircle,

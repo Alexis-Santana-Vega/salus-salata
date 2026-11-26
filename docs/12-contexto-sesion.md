@@ -1,4 +1,4 @@
-# 12 · Contexto para continuar (corte 2026-11-17: Fase 1 cerrada)
+# 12 · Contexto para continuar (corte 2026-11-26: Fase 2, pasos 2.2–2.5 hechos)
 
 Léelo completo al abrir una sesión nueva, junto con `CLAUDE.md`, `docs/06-plan-de-trabajo.md` y `docs/09-decisiones-tecnicas.md` (fuente de verdad técnica). La memoria de Claude de la otra máquina no viaja con el repo: todo lo importante está aquí.
 
@@ -16,7 +16,8 @@ Léelo completo al abrir una sesión nueva, junto con `CLAUDE.md`, `docs/06-plan
   - Claves generadas por el sistema (hospital, insumo, equipo)
   - 1.7 Unidades de equipo (EQ-001-01) en el alta y la edición del equipo
   - 1.8 Cierre: catálogo real del Excel capturado en pruebas, integración 142/142
-- **Siguiente: Fase 2 · Programar cirugías + disponibilidad** (ver §6). Empezar con una sesión nueva.
+- **Fase 2 · Programar cirugías**: hechos 2.2 (back), 2.3 (pantalla Programar), 2.4 (listado y ficha) y 2.5 (reprogramar, cancelar y bloqueo de baja de equipo con reservas). Decisiones en `docs/09` §10; las marcadas **(provisional)** esperan el visto bueno del usuario: cobrar cada hora iniciada y, al confirmar un choque, guardar el modelo "Sin unidad".
+- **Siguiente**: confirmar con el usuario las provisionales, 2.0 (recorrido U4/U13), 2.1 (deuda de catálogos, pendiente de su visto bueno), 2.6 Disponibilidad y 2.7 Cierre. Migración siguiente: `0018`. Integración: 199 casos.
 - **Primero, en la sesión nueva** (pendiente de la 1.7): recorrer en el navegador con `qa-admin` los casos U4 y U13 de `docs/11` y la revisión móvil de los catálogos. En la sesión anterior no se pudo iniciar sesión en el navegador (la contraseña de `qa-admin` está en `.env` y no se lee desde el chat): **pide al usuario que inicie sesión en el panel del navegador** y sigue.
 
 ## 2. Arranque en una máquina nueva

@@ -24,3 +24,9 @@ export function direccionVacia (): Direccion {
 export function ciudad (d: Direccion) {
   return [d.municipio, d.estado].filter(Boolean).join(', ')
 }
+
+// "Av. Juárez #120 Int. 3, Centro, Pachuca de Soto, HGO" (vacío si no hay datos).
+export function direccionCompleta (d: Direccion) {
+  const calle = [d.calle, d.numExterior && `#${d.numExterior}`, d.numInterior && `Int. ${d.numInterior}`].filter(Boolean).join(' ')
+  return [calle, d.colonia, d.municipio, d.estado].filter(Boolean).join(', ')
+}

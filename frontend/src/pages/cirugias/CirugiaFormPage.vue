@@ -1,0 +1,828 @@
+<!--
+  Programar y reprogramar cirugía (mock: Programar / ProgramarMovil).
+  Bloques 1 Procedimiento, 2 Lugar y equipo humano, 3 Fecha y horario; tarjetas
+  de Equipo e Insumos y la cotización inicial en vivo (vista previa del back).
+  Sin plantillas por procedimiento: aún no existen (el procedimiento no precarga material).
+-->
+<template>
+  <error-pagina v-if="noEncontrado" codigo="404" />
+
+  <template v-else>
+    <v-breadcrumbs :items="[{ title: 'Cirugías', to: '/cirugias' }, { title: titulo }]" />
+
+    <page-header :subtitulo="subtitulo" :titulo="titulo">
+      <template v-if="!mobile && editable" #acciones>
+        <div class="d-flex ga-2">
+          <v-btn :disabled="guardando" size="large" @click="volver">Cancelar</v-btn>
+
+          <btn-primario
+            :disabled="guardando || cargando"
+            :form="idForm"
+            :loading="guardando"
+            size="large"
+            type="submit"
+          >
+            {{ guardando ? 'Cargando' : etiquetaGuardar }}
+          </btn-primario>
+        </div>
+      </template>
+    </page-header>
+
+    <v-skeleton-loader v-if="cargando" type="heading, text, text, text, actions" />
+
+    <v-empty-state
+      v-else-if="!editable"
+      icon="$reprogramar"
+      text="Solo se puede reprogramar una cirugía que sigue programada."
+      title="Esta cirugía ya no se puede reprogramar"
+    >
+      <template #actions>
+        <btn-primario :to="`/cirugias/${id}`">Ver ficha</btn-primario>
+      </template>
+    </v-empty-state>
+
+    <template v-else>
+      <v-expand-transition>
+        <alerta-formulario v-if="error" :text="error" />
+      </v-expand-transition>
+
+      <v-form :id="idForm" ref="form" @submit.prevent="enviar()">
+        <v-row>
+          <v-col cols="12" md="8">
+            <v-row>
+              <!-- Datos de la cirugía -->
+              <v-col cols="12">
+                <v-card>
+                  <v-card-item>
+                    <h2 class="text-title-large font-weight-semibold">Datos de la cirugía</h2>
+                  </v-card-item>
+
+                  <seccion-formulario ayuda="Elige el procedimiento que se va a realizar." titulo="1 · Procedimiento">
+                    <v-col cols="12">
+                      <v-input
+                        :error-messages="errores.procedimientoId"
+                        :model-value="datos.procedimientoId"
+                        :rules="[requerido]"
+                      >
+                        <v-chip-group
+                          v-model="datos.procedimientoId"
+                          aria-label="Procedimiento"
+                          @update:model-value="limpiarError('procedimientoId')"
+                        >
+                          <v-chip
+                            v-for="p in procedimientos.opciones.value"
+                            :key="p.value"
+                            :text="p.title"
+                            :value="p.value"
+                          />
+                        </v-chip-group>
+                      </v-input>
+                    </v-col>
+                  </seccion-formulario>
+
+                  <seccion-formulario ayuda="Dónde se entrega el material y quién participa." titulo="2 · Lugar y equipo humano">
+                    <v-col cols="12" md="6">
+                      <v-autocomplete
+                        v-model="datos.hospitalId"
+                        :error-messages="errores.hospitalId"
+                        :items="hospitales.opciones.value"
+                        label="Hospital *"
+                        :loading="hospitales.cargando.value"
+                        no-data-text="No hay hospitales con ese nombre"
+                        :rules="[requerido]"
+                        @update:model-value="limpiarError('hospitalId')"
+                      />
+
+                      <v-expand-transition>
+                        <v-sheet v-if="infoHospital" class="d-flex ga-2 pa-4 text-body-small text-text-secondary" color="surface-bright" rounded="lg">
+                          <v-icon color="primary" icon="$ubicacion" />
+                          <span>{{ infoHospital }}</span>
+                        </v-sheet>
+                      </v-expand-transition>
+                    </v-col>
+
+                    <v-col cols="12" md="6">
+                      <v-autocomplete
+                        v-model="datos.doctorId"
+                        :error-messages="errores.doctorId"
+                        :items="doctores.opciones.value"
+                        label="Doctor encargado *"
+                        :loading="doctores.cargando.value"
+                        no-data-text="No hay doctores con ese nombre"
+                        :rules="[requerido]"
+                        @update:model-value="limpiarError('doctorId')"
+                      />
+                    </v-col>
+
+                    <v-col cols="12">
+                      <p class="text-body-medium text-text-muted">Ayudantes</p>
+
+                      <v-chip-group v-model="datos.personal" aria-label="Ayudantes" multiple>
+                        <v-chip
+                          v-for="t in tecnicos.opciones.value"
+                          :key="t.value"
+                          :text="t.title"
+                          :value="t.value"
+                        />
+                      </v-chip-group>
+
+                      <p v-if="!tecnicos.cargando.value && tecnicos.opciones.value.length === 0" class="text-body-small text-text-muted">
+                        Aún no hay técnicos dados de alta.
+                      </p>
+
+                      <v-expand-transition>
+                        <v-alert v-if="choquesPersonal.length > 0" color="warning" density="compact" icon="$choque">
+                          <p v-for="c in choquesPersonal" :key="c">{{ c }}</p>
+                        </v-alert>
+                      </v-expand-transition>
+                    </v-col>
+                  </seccion-formulario>
+
+                  <seccion-formulario ayuda="La ventana entrega → devolución define la renta por hora." titulo="3 · Fecha y horario">
+                    <v-col cols="12">
+                      <v-text-field
+                        v-model="datos.fecha"
+                        :error-messages="errores.fecha"
+                        label="Fecha *"
+                        :rules="[requerido]"
+                        type="date"
+                        @update:model-value="limpiarError('fecha')"
+                      />
+                    </v-col>
+
+                    <v-col cols="6" lg="3">
+                      <v-text-field
+                        v-model="datos.entrega"
+                        :error-messages="errores.entrega"
+                        label="Entrega *"
+                        :rules="[requerido]"
+                        type="time"
+                        @update:model-value="limpiarError('entrega')"
+                      />
+                    </v-col>
+
+                    <v-col cols="6" lg="3">
+                      <v-text-field
+                        v-model="datos.inicio"
+                        :error-messages="errores.inicio"
+                        label="Inicio cirugía *"
+                        :rules="[requerido, horaDespuesDe(() => datos.entrega, 'No puede ser antes de la entrega')]"
+                        type="time"
+                        @update:model-value="limpiarError('inicio')"
+                      />
+                    </v-col>
+
+                    <v-col cols="6" lg="3">
+                      <v-text-field
+                        v-model="datos.fin"
+                        :error-messages="errores.fin"
+                        label="Fin cirugía *"
+                        :rules="[requerido, horaDespuesDe(() => datos.inicio, 'Debe ser después del inicio', true), horaDespuesDe(() => datos.entrega, 'Debe ser después de la entrega', true)]"
+                        type="time"
+                        @update:model-value="limpiarError('fin')"
+                      />
+                    </v-col>
+
+                    <v-col cols="6" lg="3">
+                      <v-text-field
+                        v-model="datos.devolucion"
+                        :error-messages="errores.devolucion"
+                        label="Devolución *"
+                        :rules="[requerido, horaDespuesDe(() => datos.fin, 'No puede ser antes del fin'), horaDespuesDe(() => datos.entrega, 'Debe ser después de la entrega', true)]"
+                        type="time"
+                        @update:model-value="limpiarError('devolucion')"
+                      />
+                    </v-col>
+
+                    <v-expand-transition>
+                      <v-col v-if="ventana" cols="12">
+                        <div aria-hidden="true" class="d-flex ga-1">
+                          <v-chip
+                            v-if="ventana.antes > 0"
+                            color="primary"
+                            label
+                            :style="{ flex: ventana.antes }"
+                            :text="`Entrega ${hora(datos.entrega)}`"
+                          />
+
+                          <v-chip
+                            color="brand"
+                            label
+                            :style="{ flex: ventana.cirugia }"
+                            :text="`Cirugía ${horario(datos.inicio, datos.fin)}`"
+                            variant="flat"
+                          />
+
+                          <v-chip
+                            v-if="ventana.despues > 0"
+                            color="primary"
+                            label
+                            :style="{ flex: ventana.despues }"
+                            :text="hora(datos.devolucion)"
+                          />
+                        </div>
+
+                        <div class="d-flex justify-space-between ga-2 text-body-medium">
+                          <span class="text-text-muted">Ventana de renta</span>
+
+                          <strong class="text-primary">
+                            {{ duracion(ventana.total) }}<template v-if="previa"> · se cobran {{ previa.horasCobro }} h</template>
+                          </strong>
+                        </div>
+                      </v-col>
+                    </v-expand-transition>
+                  </seccion-formulario>
+                </v-card>
+              </v-col>
+
+              <!-- Equipo -->
+              <v-col cols="12">
+                <v-card>
+                  <v-card-item>
+                    <div class="d-flex flex-wrap align-center justify-space-between ga-2">
+                      <h2 class="text-title-large font-weight-semibold">Equipo</h2>
+                      <v-btn :disabled="datos.equipos.length >= 50" prepend-icon="$agregar" @click="agregarEquipo">Agregar equipo</v-btn>
+                    </div>
+                  </v-card-item>
+
+                  <v-card-text>
+                    <p v-if="datos.equipos.length === 0" class="text-body-medium text-text-muted">
+                      Agrega los modelos de equipo que se llevan; el sistema asigna las unidades libres.
+                    </p>
+
+                    <v-row v-for="(e, i) in datos.equipos" :key="e.fila">
+                      <v-col cols="12" md="7">
+                        <v-autocomplete
+                          v-model="e.equipoId"
+                          :error-messages="errores[`equipos.${i}.equipoId`]"
+                          :hint="pistaEquipo(e.equipoId)"
+                          :items="opcionesEquipo(i)"
+                          label="Equipo *"
+                          no-data-text="No hay equipos con ese nombre"
+                          persistent-hint
+                          :rules="[requerido]"
+                          @update:model-value="limpiarError(`equipos.${i}.equipoId`)"
+                        />
+                      </v-col>
+
+                      <v-col cols="9" md="4">
+                        <v-number-input
+                          v-model="e.cantidad"
+                          :error-messages="errores[`equipos.${i}.cantidad`]"
+                          label="Cantidad *"
+                          :max="20"
+                          :min="1"
+                          :rules="[requerido, enteroEntre(1, 20)]"
+                          @update:model-value="limpiarError(`equipos.${i}.cantidad`)"
+                        />
+                      </v-col>
+
+                      <v-col cols="3" md="1">
+                        <btn-icono :aria-label="`Quitar equipo ${i + 1}`" icon="$eliminar" @click="datos.equipos.splice(i, 1)" />
+                      </v-col>
+
+                      <v-expand-transition>
+                        <v-col v-if="e.equipoId && asignacion(e.equipoId)" class="d-flex flex-wrap align-center ga-2" cols="12">
+                          <template v-for="u in asignacion(e.equipoId)!.unidades" :key="u.unidadId">
+                            <span class="text-body-medium font-weight-semibold">{{ u.clave }}</span>
+                            <v-chip color="success" text="Libre" />
+                          </template>
+
+                          <template v-if="asignacion(e.equipoId)!.sinUnidad > 0">
+                            <v-chip color="error" :text="asignacion(e.equipoId)!.sinUnidad > 1 ? `${asignacion(e.equipoId)!.sinUnidad} sin unidad` : 'Sin unidad'" />
+                            <span class="text-body-small text-error">{{ motivoSinUnidad(asignacion(e.equipoId)!) }}</span>
+                          </template>
+                        </v-col>
+                      </v-expand-transition>
+                    </v-row>
+                  </v-card-text>
+                </v-card>
+              </v-col>
+
+              <!-- Insumos -->
+              <v-col cols="12">
+                <v-card>
+                  <v-card-item>
+                    <div class="d-flex flex-wrap align-center justify-space-between ga-2">
+                      <h2 class="text-title-large font-weight-semibold">Insumos</h2>
+                      <v-btn :disabled="datos.insumos.length >= 200" prepend-icon="$agregar" @click="agregarInsumo">Agregar insumo</v-btn>
+                    </div>
+                  </v-card-item>
+
+                  <v-card-text>
+                    <p v-if="datos.insumos.length === 0" class="text-body-medium text-text-muted">
+                      Agrega los insumos que se llevan y sus piezas. El stock se descuenta en la entrega.
+                    </p>
+
+                    <v-row v-for="(n, i) in datos.insumos" :key="n.fila">
+                      <v-col cols="12" md="7">
+                        <v-autocomplete
+                          v-model="n.insumoId"
+                          :error-messages="errores[`insumos.${i}.insumoId`]"
+                          :hint="pistaInsumo(n.insumoId)"
+                          :items="opcionesInsumo(i)"
+                          label="Insumo *"
+                          no-data-text="No hay insumos con ese nombre"
+                          persistent-hint
+                          :rules="[requerido]"
+                          @update:model-value="limpiarError(`insumos.${i}.insumoId`)"
+                        />
+                      </v-col>
+
+                      <v-col cols="9" md="4">
+                        <v-number-input
+                          v-model="n.piezas"
+                          :error-messages="errores[`insumos.${i}.piezas`]"
+                          label="Piezas *"
+                          :max="9999"
+                          :min="1"
+                          :rules="[requerido, enteroEntre(1, 9999)]"
+                          @update:model-value="limpiarError(`insumos.${i}.piezas`)"
+                        />
+                      </v-col>
+
+                      <v-col cols="3" md="1">
+                        <btn-icono :aria-label="`Quitar insumo ${i + 1}`" icon="$eliminar" @click="datos.insumos.splice(i, 1)" />
+                      </v-col>
+                    </v-row>
+                  </v-card-text>
+                </v-card>
+              </v-col>
+            </v-row>
+          </v-col>
+
+          <!-- Cotización inicial (en móvil va abajo) -->
+          <v-col cols="12" md="4">
+            <v-card :loading="calculando">
+              <v-card-item>
+                <h2 class="text-title-large font-weight-semibold">Cotización inicial</h2>
+              </v-card-item>
+
+              <v-card-text>
+                <v-fade-transition mode="out-in">
+                  <p v-if="!ventana" key="incompleto" class="text-body-medium text-text-muted">
+                    Completa la fecha y el horario para cotizar.
+                  </p>
+
+                  <p v-else-if="errorPrevia" key="error" class="text-body-medium text-error">{{ errorPrevia }}</p>
+
+                  <v-skeleton-loader v-else-if="!previa" key="cargando" type="list-item-two-line@2" />
+
+                  <div v-else key="cotizacion" class="d-flex flex-column ga-4">
+                    <v-alert density="compact" :text="`Equipo por hora de renta · ventana de ${previa.horasCobro} h`" />
+
+                    <v-list v-if="conceptosEquipo.length > 0 || insumosCotizados" lines="two">
+                      <v-list-item
+                        v-for="c in conceptosEquipo"
+                        :key="c.equipoId ?? c.descripcion"
+                        :subtitle="calculo(c, moneda, previa.horasCobro)"
+                        :title="c.descripcion"
+                      >
+                        <template #append>
+                          <span class="text-body-medium">{{ moneda(c.importe) }}</span>
+                        </template>
+                      </v-list-item>
+
+                      <v-list-item
+                        v-if="insumosCotizados"
+                        :subtitle="`${piezas(insumosCotizados.piezas)} × precio unitario`"
+                        title="Insumos"
+                      >
+                        <template #append>
+                          <span class="text-body-medium">{{ moneda(insumosCotizados.importe) }}</span>
+                        </template>
+                      </v-list-item>
+                    </v-list>
+
+                    <p v-else class="text-body-medium text-text-muted">Agrega equipo o insumos para ver los importes.</p>
+
+                    <div class="d-flex justify-space-between align-baseline ga-2">
+                      <span class="text-title-medium font-weight-semibold">Total inicial</span>
+                      <span class="text-headline-small font-weight-semibold text-primary">{{ moneda(previa.cotizacion.total) }} MXN</span>
+                    </div>
+
+                    <p class="text-body-small text-text-muted">
+                      Se calcula en vivo. La final se ajusta al devolver con lo que no se consumió.
+                    </p>
+                  </div>
+                </v-fade-transition>
+              </v-card-text>
+            </v-card>
+          </v-col>
+        </v-row>
+      </v-form>
+
+      <!-- Móvil: total y acciones fijas abajo -->
+      <v-footer v-if="mobile" app border="t">
+        <div class="d-flex flex-column w-100">
+          <div class="d-flex justify-space-between ga-2 text-body-medium">
+            <span class="text-text-muted">Cotización inicial</span>
+            <strong class="text-primary">{{ previa && ventana ? `${moneda(previa.cotizacion.total)} MXN` : '—' }}</strong>
+          </div>
+
+          <form-actions :etiqueta="etiquetaGuardar" :form="idForm" :guardando="guardando" @cancelar="volver" />
+        </div>
+      </v-footer>
+    </template>
+
+    <!-- Choques al guardar: se puede programar de todos modos -->
+    <v-dialog v-model="choqueAbierto" :persistent="guardando">
+      <v-card>
+        <v-card-item>
+          <template #prepend>
+            <v-avatar color="warning" icon="$choque" variant="tonal" />
+          </template>
+
+          <v-card-title>Hay choques de horario</v-card-title>
+        </v-card-item>
+
+        <v-card-text>
+          <div class="d-flex flex-column ga-2">
+            <p v-for="c in choques" :key="c" class="text-body-medium text-text-secondary">{{ c }}</p>
+
+            <p class="text-body-small text-text-muted">
+              Si la programas de todos modos, el equipo sin unidad libre queda "Sin unidad" y el personal se asigna igual.
+            </p>
+          </div>
+        </v-card-text>
+
+        <v-card-actions>
+          <v-spacer />
+          <v-btn :disabled="guardando" @click="choqueAbierto = false">Revisar</v-btn>
+
+          <btn-primario :disabled="guardando" :loading="guardando" @click="enviar(true)">
+            {{ guardando ? 'Cargando' : 'Programar de todos modos' }}
+          </btn-primario>
+        </v-card-actions>
+      </v-card>
+    </v-dialog>
+  </template>
+</template>
+
+<script lang="ts" setup>
+  import type { VForm } from 'vuetify/components'
+  import { computed, onMounted, reactive, ref, shallowRef, useId, watch } from 'vue'
+  import { useRoute, useRouter } from 'vue-router'
+  import { useDisplay } from 'vuetify'
+  import ErrorPagina from '@/components/ErrorPagina.vue'
+  import FormActions from '@/components/FormActions.vue'
+  import PageHeader from '@/components/PageHeader.vue'
+  import SeccionFormulario from '@/components/SeccionFormulario.vue'
+  import { useOpciones } from '@/composables/useOpciones'
+  import { ApiError } from '@/services/api'
+  import { calculo, cirugias, type DatosCirugia, type Previsualizacion } from '@/services/cirugias'
+  import { doctores as apiDoctores } from '@/services/doctores'
+  import { equipos as apiEquipos } from '@/services/equipos'
+  import { hospitales as apiHospitales } from '@/services/hospitales'
+  import { insumos as apiInsumos } from '@/services/insumos'
+  import { procedimientos as apiProcedimientos } from '@/services/procedimientos'
+  import { tecnicos as apiTecnicos, nombrePuesto } from '@/services/tecnicos'
+  import { useAvisosStore } from '@/stores/avisos'
+  import { direccionCompleta } from '@/utils/direccion'
+  import { duracion, entero, hora, horario, minutos, moneda, piezas, unidades } from '@/utils/formato'
+  import { enteroEntre, horaDespuesDe, requerido } from '@/utils/rules'
+
+  interface FilaEquipo { fila: number, equipoId: string | null, cantidad: number | null }
+  interface FilaInsumo { fila: number, insumoId: string | null, piezas: number | null }
+
+  const ESPERA_PREVIA = 400 // ms
+
+  const route = useRoute()
+  const router = useRouter()
+  const avisos = useAvisosStore()
+  const { mobile } = useDisplay()
+
+  const id = computed(() => (route.params.id as string | undefined) || undefined)
+  const esEdicion = computed(() => !!id.value)
+  const idForm = `form-${useId()}`
+  const form = ref<VForm>()
+
+  // Catálogos para los campos.
+  const procedimientos = useOpciones(apiProcedimientos.listar, 'nombre', p => ({ value: p.id, title: p.nombre }))
+  const hospitales = useOpciones(apiHospitales.listar, 'nombre', h => ({ value: h.id, title: h.nombre, subtitle: h.clave }))
+  const doctores = useOpciones(apiDoctores.listar, 'nombre', d => ({ value: d.id, title: d.nombre, subtitle: d.numero }))
+  const tecnicos = useOpciones(apiTecnicos.listar, 'nombre', t => ({ value: t.id, title: t.nombre, subtitle: nombrePuesto(t.puesto) }))
+  const equipos = useOpciones(apiEquipos.listar, 'nombre', e => ({ value: e.id, title: e.nombre, subtitle: e.clave, extra: e.numUnidades }))
+  const insumos = useOpciones(apiInsumos.listar, 'descripcion', n => ({ value: n.id, title: n.descripcion, subtitle: n.clave, extra: n.stockActual }))
+
+  const datos = reactive({
+    procedimientoId: null as string | null,
+    hospitalId: null as string | null,
+    doctorId: null as string | null,
+    fecha: '',
+    entrega: '',
+    inicio: '',
+    fin: '',
+    devolucion: '',
+    personal: [] as string[],
+    equipos: [] as FilaEquipo[],
+    insumos: [] as FilaInsumo[],
+  })
+
+  const errores = reactive<Record<string, string[]>>({})
+  const error = ref('')
+  const cargando = ref(false)
+  const guardando = ref(false)
+  const noEncontrado = ref(false)
+  const editable = ref(true) // al reprogramar: solo si sigue PROGRAMADA
+  const folio = ref('')
+  const intentado = ref(false) // ya se intentó guardar: revalida al mover las horas
+
+  const titulo = computed(() => (esEdicion.value ? 'Reprogramar cirugía' : 'Programar cirugía'))
+  const subtitulo = computed(() => (folio.value ? `Folio: ${folio.value}` : 'Folio: se asigna al guardar'))
+  const etiquetaGuardar = computed(() => {
+    if (esEdicion.value) {
+      return 'Guardar cambios'
+    }
+    return mobile.value ? 'Programar' : 'Guardar y programar'
+  })
+
+  let filas = 0
+  function agregarEquipo () {
+    datos.equipos.push({ fila: ++filas, equipoId: null, cantidad: 1 })
+  }
+  function agregarInsumo () {
+    datos.insumos.push({ fila: ++filas, insumoId: null, piezas: 1 })
+  }
+
+  // Un modelo o insumo solo una vez: se quita de las opciones de los demás renglones.
+  function opcionesEquipo (i: number) {
+    const otros = new Set(datos.equipos.filter((_, j) => j !== i).map(e => e.equipoId))
+    return equipos.opciones.value.filter(o => !otros.has(o.value))
+  }
+  function opcionesInsumo (i: number) {
+    const otros = new Set(datos.insumos.filter((_, j) => j !== i).map(n => n.insumoId))
+    return insumos.opciones.value.filter(o => !otros.has(o.value))
+  }
+
+  function pistaEquipo (equipoId: string | null) {
+    const o = equipos.opciones.value.find(x => x.value === equipoId)
+    if (!o) {
+      return ''
+    }
+    return o.extra == null ? o.subtitle : `${o.subtitle} · ${unidades(o.extra)}`
+  }
+  function pistaInsumo (insumoId: string | null) {
+    const o = insumos.opciones.value.find(x => x.value === insumoId)
+    if (!o) {
+      return ''
+    }
+    return o.extra == null ? o.subtitle : `${o.subtitle} · stock ${entero(o.extra)}`
+  }
+
+  // Dirección y contacto del hospital elegido.
+  const infoHospital = ref('')
+  watch(() => datos.hospitalId, async hospitalId => {
+    infoHospital.value = ''
+    if (!hospitalId) {
+      return
+    }
+    try {
+      const h = await apiHospitales.obtener(hospitalId)
+      if (datos.hospitalId !== hospitalId) {
+        return
+      }
+      const contacto = h.contactos[0]?.nombre
+      infoHospital.value = [direccionCompleta(h.direccion), contacto && `Contacto: ${contacto}`].filter(Boolean).join(' · ')
+    } catch {
+      // Solo informativo: si falla, no se muestra.
+    }
+  })
+
+  // Ventana de renta (solo si la fecha y las horas están completas y en orden).
+  const ventana = computed(() => {
+    const [e, i, f, d] = [datos.entrega, datos.inicio, datos.fin, datos.devolucion].map(h => minutos(h))
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(datos.fecha) || e == null || i == null || f == null || d == null) {
+      return null
+    }
+    if (!(e <= i && i < f && f <= d)) {
+      return null
+    }
+    return { antes: i - e, cirugia: f - i, despues: d - f, total: d - e }
+  })
+
+  // Cuerpo para guardar y para la vista previa.
+  function cuerpo (): DatosCirugia {
+    return {
+      procedimientoId: datos.procedimientoId,
+      hospitalId: datos.hospitalId,
+      doctorId: datos.doctorId,
+      fecha: datos.fecha,
+      entrega: datos.entrega,
+      inicio: datos.inicio,
+      fin: datos.fin,
+      devolucion: datos.devolucion,
+      personal: [...datos.personal],
+      equipos: datos.equipos.map(e => ({ equipoId: e.equipoId ?? '', cantidad: Number(e.cantidad) })),
+      insumos: datos.insumos.map(n => ({ insumoId: n.insumoId ?? '', piezas: Number(n.piezas) })),
+    }
+  }
+
+  // Vista previa en vivo: horas, unidades asignadas, choques y cotización.
+  const previa = shallowRef<Previsualizacion | null>(null)
+  const calculando = ref(false)
+  const errorPrevia = ref('')
+
+  const cuerpoPrevia = computed(() => {
+    if (!ventana.value) {
+      return null
+    }
+    const c = cuerpo()
+    // Solo renglones completos y válidos; lo opcional vacío no se manda.
+    return {
+      ...c,
+      procedimientoId: c.procedimientoId || undefined,
+      hospitalId: c.hospitalId || undefined,
+      doctorId: c.doctorId || undefined,
+      equipos: c.equipos.filter(e => e.equipoId && Number.isInteger(e.cantidad) && e.cantidad >= 1),
+      insumos: c.insumos.filter(n => n.insumoId && Number.isInteger(n.piezas) && n.piezas >= 1),
+      cirugiaId: id.value,
+    }
+  })
+
+  let turno = 0
+  let espera: ReturnType<typeof setTimeout> | undefined
+  watch(() => JSON.stringify(cuerpoPrevia.value), () => {
+    clearTimeout(espera)
+    const c = cuerpoPrevia.value
+    if (!c || cargando.value) {
+      turno++
+      previa.value = null
+      calculando.value = false
+      return
+    }
+    espera = setTimeout(async () => {
+      const mio = ++turno
+      calculando.value = true
+      errorPrevia.value = ''
+      try {
+        const r = await cirugias.previsualizar(c)
+        if (mio === turno) {
+          previa.value = r
+        }
+      } catch (error_) {
+        if (mio === turno) {
+          previa.value = null
+          errorPrevia.value = error_ instanceof ApiError && error_.status !== 422
+            ? error_.mensaje
+            : 'Revisa el horario y el material para cotizar.'
+        }
+      } finally {
+        if (mio === turno) {
+          calculando.value = false
+        }
+      }
+    }, ESPERA_PREVIA)
+  })
+
+  function asignacion (equipoId: string) {
+    return previa.value?.equipos.find(e => e.equipoId === equipoId)
+  }
+
+  function motivoSinUnidad (a: Previsualizacion['equipos'][number]) {
+    if (a.choques.length > 0) {
+      return `Ocupada en ${a.choques.join(', ')}`
+    }
+    return `Solo tiene ${unidades(a.numUnidades)}`
+  }
+
+  const choquesPersonal = computed(() =>
+    (previa.value?.personal ?? [])
+      .filter(p => p.choques.length > 0)
+      .map(p => `${p.nombre} ya está en ${p.choques.join(', ')}`),
+  )
+
+  const conceptosEquipo = computed(() => previa.value?.cotizacion.conceptos.filter(c => c.tipo === 'EQUIPO') ?? [])
+  const insumosCotizados = computed(() => {
+    const lista = previa.value?.cotizacion.conceptos.filter(c => c.tipo === 'INSUMO') ?? []
+    if (lista.length === 0) {
+      return null
+    }
+    return {
+      piezas: lista.reduce((s, c) => s + c.cantidad, 0),
+      importe: lista.reduce((s, c) => s + c.importe, 0),
+    }
+  })
+
+  // Las reglas de orden dependen de otras horas: se revalida al moverlas.
+  watch(() => [datos.entrega, datos.inicio, datos.fin, datos.devolucion], () => {
+    if (intentado.value) {
+      form.value?.validate()
+    }
+  })
+
+  // Reprogramar: carga la cirugía.
+  onMounted(async () => {
+    if (!id.value) {
+      return
+    }
+    cargando.value = true
+    try {
+      const c = await cirugias.obtener(id.value)
+      folio.value = c.folio
+      editable.value = c.estado === 'PROGRAMADA'
+      procedimientos.asegurar({ value: c.procedimiento.id, title: c.procedimiento.nombre })
+      hospitales.asegurar({ value: c.hospital.id, title: c.hospital.nombre, subtitle: c.hospital.clave })
+      doctores.asegurar({ value: c.doctor.id, title: c.doctor.nombre, subtitle: c.doctor.numero })
+      for (const p of c.personal) {
+        tecnicos.asegurar({ value: p.tecnicoId, title: p.nombre, subtitle: nombrePuesto(p.puesto) })
+      }
+
+      // Una fila por unidad → un renglón por modelo con su cantidad.
+      const porModelo = new Map<string, FilaEquipo>()
+      for (const e of c.equipos) {
+        equipos.asegurar({ value: e.equipoId, title: e.nombre, subtitle: e.clave })
+        const fila = porModelo.get(e.equipoId)
+        if (fila) {
+          fila.cantidad = (fila.cantidad ?? 0) + 1
+        } else {
+          porModelo.set(e.equipoId, { fila: ++filas, equipoId: e.equipoId, cantidad: 1 })
+        }
+      }
+      for (const n of c.insumos) {
+        insumos.asegurar({ value: n.insumoId, title: n.descripcion, subtitle: n.clave })
+      }
+
+      Object.assign(datos, {
+        procedimientoId: c.procedimiento.id,
+        hospitalId: c.hospital.id,
+        doctorId: c.doctor.id,
+        fecha: c.fecha,
+        entrega: c.entrega,
+        inicio: c.inicio,
+        fin: c.fin,
+        devolucion: c.devolucion,
+        personal: c.personal.map(p => p.tecnicoId),
+        equipos: [...porModelo.values()],
+        insumos: c.insumos.map(n => ({ fila: ++filas, insumoId: n.insumoId, piezas: n.piezas })),
+      })
+    } catch (error_) {
+      if (error_ instanceof ApiError && error_.status === 404) {
+        noEncontrado.value = true
+      } else {
+        error.value = error_ instanceof ApiError ? error_.mensaje : 'Algo salió mal. Intenta de nuevo.'
+      }
+    } finally {
+      cargando.value = false
+    }
+  })
+
+  // Campos que pintan su propio error; lo demás va a la alerta de arriba.
+  const CAMPO = /^(?:procedimientoId|hospitalId|doctorId|fecha|entrega|inicio|fin|devolucion|equipos\.\d+\.(?:equipoId|cantidad)|insumos\.\d+\.(?:insumoId|piezas))$/
+
+  // Choques que devolvió el back al guardar.
+  const choqueAbierto = ref(false)
+  const choques = ref<string[]>([])
+
+  async function enviar (confirmarChoques = false) {
+    intentado.value = true
+    if (!confirmarChoques) {
+      const { valid } = await form.value!.validate()
+      if (!valid) {
+        return
+      }
+    }
+
+    error.value = ''
+    for (const k of Object.keys(errores)) {
+      delete errores[k]
+    }
+    guardando.value = true
+    try {
+      const d = { ...cuerpo(), confirmarChoques }
+      const c = id.value ? await cirugias.actualizar(id.value, d) : await cirugias.crear(d)
+      avisos.exito(`Cirugía ${c.folio} ${id.value ? 'reprogramada' : 'programada'}`)
+      choqueAbierto.value = false
+      router.push(`/cirugias/${c.id}`)
+    } catch (error_) {
+      choqueAbierto.value = false
+      if (error_ instanceof ApiError && error_.code === 'CHOQUE') {
+        choques.value = error_.detalles.map(x => x.message)
+        choqueAbierto.value = true
+      } else if (error_ instanceof ApiError && error_.detalles.length > 0) {
+        const otros: string[] = []
+        for (const x of error_.detalles) {
+          const campo = x.field.replaceAll(/\[(\d+)\]/g, '.$1') // equipos[0].cantidad → equipos.0.cantidad
+          if (CAMPO.test(campo)) {
+            errores[campo] = [x.message]
+          } else {
+            otros.push(x.message)
+          }
+        }
+        error.value = otros.length > 0 ? otros.join(' ') : 'Revisa los campos marcados.'
+      } else {
+        error.value = error_ instanceof ApiError ? error_.mensaje : 'Algo salió mal. Intenta de nuevo.'
+      }
+    } finally {
+      guardando.value = false
+    }
+  }
+
+  function limpiarError (campo: string) {
+    delete errores[campo]
+  }
+
+  function volver () {
+    router.push(id.value ? `/cirugias/${id.value}` : '/cirugias')
+  }
+</script>

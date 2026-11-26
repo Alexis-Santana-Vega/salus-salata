@@ -140,3 +140,26 @@ Registro de lo que **ya está decidido y validado**. Antes de proponer algo, rev
 | Cambio de contraseña | Comparte el bloqueo del login: cada contraseña actual incorrecta cuenta como intento fallido de la cuenta y de la IP; además, límite de 10/min. |
 | Entornos | Pruebas y producción como proyectos compose separados (`salus-pruebas` / `salus-prod`) con su propio volumen, red, puertos y secretos; `scripts/entorno.sh`; respaldos con `gbak` y copia de producción a pruebas. Ver `10-entornos.md`. |
 | Sesión | Token de acceso 15 min; sesión renovable 7 días desde el último uso (`REFRESH_TOKEN_TTL`). |
+
+## 10. Cirugías (Fase 2)
+Decisiones tomadas el 2026-11-26 mientras el usuario no estaba; las marcadas **(provisional)** se confirman con él al revisar.
+
+| Decisión | Detalle |
+|---|---|
+| Folio | `CIR-###-AA` lo genera el sistema (el usuario nunca lo teclea): consecutivo `CIRUGIA:<AA>` en `CONSECUTIVO`, con `AA` = año (México) en que se programa; 3 dígitos mínimo (`CIR-001-26`), crece solo si pasa de 999. No cambia al reprogramar. |
+| Horario | Una fecha y cuatro horas del mismo día: entrega ≤ inicio < fin ≤ devolución. Se guardan como `TIMESTAMP WITH TIME ZONE` en UTC, convertidas desde la zona de México. La API recibe y devuelve `fecha` (AAAA-MM-DD) y horas `HH:MM`. |
+| Redondeo de horas **(provisional)** | Se cobra cada hora iniciada: `horasCobro = ceil(minutos de la ventana / 60)`. Una sola función en `service` para cambiarlo. |
+| Tarifa | La vigente en la fecha de la cirugía (`VIGENTE_DESDE <= fecha`, la más reciente); si la cirugía es anterior a la primera tarifa, se usa la primera. |
+| Importes | Se calculan en centavos (enteros) y se guardan `NUMERIC(14,2)`. Equipo = horasCobro × costo por hora; insumo = piezas llevadas × precio. Gastos cobrables: Fase 7 (hoy $0). |
+| Equipo en la cirugía | Se pide por **modelo** con cantidad; el back asigna unidades libres (una fila de `CIRUGIA_EQUIPO` por unidad, orden por clave). Una unidad está ocupada si tiene otra cirugía no cancelada cuya ventana entrega → devolución se traslapa (`a.entrega < b.devolucion AND a.devolucion > b.entrega`). |
+| Choque | Sin unidad libre o con un técnico ya asignado en una ventana traslapada → `409` con `code: "CHOQUE"` y un `details` por elemento (`field` = `equipos.N` o `personal.N`, `message` con el folio que choca). Se guarda reenviando con `confirmarChoques: true`. **(provisional)** Si se confirma, el modelo sin unidad libre se guarda **sin unidad** (`UNIDAD_ID` nulo, "Sin unidad"): nunca se reserva dos veces una unidad. El técnico sí se asigna aunque esté en otra. |
+| Concurrencia | La asignación bloquea las filas de `EQUIPO` de los modelos pedidos (`SELECT … WITH LOCK`) dentro de la transacción: dos altas simultáneas no toman la misma unidad; si chocan, la segunda responde 409 (`CONFLICT`) y se reintenta. |
+| Insumos | Al programar no se descuenta stock (se mueve en la entrega, Fase 3); solo se muestra. Un insumo por renglón, piezas ≥ 1. |
+| Cotización inicial | Se guarda al programar en `COTIZACION_CONCEPTO` (etapa `INICIAL`, un renglón por modelo de equipo y uno por insumo, con FK a `EQUIPO` o `INSUMO`). Reprogramar la recalcula (se reemplazan los renglones `INICIAL`). |
+| Vista previa | `POST /api/v1/cirugias/previsualizacion` recibe el mismo cuerpo que el alta (más `cirugiaId` opcional al reprogramar, para no chocar consigo misma) y devuelve horas, unidades asignadas, choques y cotización sin guardar nada. El front la llama en vivo. |
+| Estados | Solo los 5 + Cancelada (`CHECK`). En la Fase 2: se crea `PROGRAMADA`; reprogramar y cancelar solo desde `PROGRAMADA`. |
+| Cancelar | `POST /api/v1/cirugias/{id}/cancelacion` → `CANCELADA`. La unidad queda registrada, pero una cirugía cancelada no ocupa unidades. No hay `DELETE`. |
+| Listado | `GET /api/v1/cirugias` con paginación por **cursor** (tabla que crece): `?pageSize=20&cursor=…`, filtros `estado`, `desde`, `hasta` (fecha), `hospitalId`, `doctorId`, `q` (folio). Orden: entrega más reciente primero. Respuesta `{data, meta:{pageSize, nextCursor}}` (`nextCursor` nulo al final). |
+| Baja de equipo con reservas | No se da de baja un equipo ni se quita una unidad con reservas vigentes (cirugía `PROGRAMADA`, `EN_ENTREGA` o `EN_HOSPITAL`): `409` con el folio. |
+| Roles | Sysadmin y Admin. Doctor recibe 403 (su portal es Fase 6). |
+| Historial de cambios | Fase 9, como dice el plan. Se guarda quién programó (`CREADO_POR`). |

@@ -20,9 +20,16 @@ type Meta struct {
 	Total    int `json:"total"`
 }
 
+// CursorMeta acompaña a los listados paginados por cursor (tablas que
+// crecen): nextCursor es nulo en la última página.
+type CursorMeta struct {
+	PageSize   int     `json:"pageSize"`
+	NextCursor *string `json:"nextCursor"`
+}
+
 type dataBody struct {
-	Data any   `json:"data"`
-	Meta *Meta `json:"meta,omitempty"`
+	Data any `json:"data"`
+	Meta any `json:"meta,omitempty"`
 }
 
 // OK responde 200 con {"data": ...}.
@@ -37,6 +44,11 @@ func Created(c fiber.Ctx, data any) error {
 
 // List responde 200 con {"data": [...], "meta": {...}}.
 func List(c fiber.Ctx, data any, meta Meta) error {
+	return c.Status(http.StatusOK).JSON(dataBody{Data: data, Meta: &meta})
+}
+
+// ListCursor responde 200 con {"data": [...], "meta": {"pageSize", "nextCursor"}}.
+func ListCursor(c fiber.Ctx, data any, meta CursorMeta) error {
 	return c.Status(http.StatusOK).JSON(dataBody{Data: data, Meta: &meta})
 }
 

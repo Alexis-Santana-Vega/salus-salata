@@ -100,6 +100,9 @@ func (s *Equipos) Actualizar(ctx context.Context, id model.ID, d DatosEquipo) (*
 	var out *model.Equipo
 	err := enTx(ctx, s.db, func(tx *sql.Tx) error {
 		repo := repository.NewEquipos(tx)
+		if err := repository.NewCirugias(tx).BloquearEquipos(ctx, []model.ID{id}); err != nil {
+			return err
+		}
 		actual, err := repo.PorID(ctx, id, hoy)
 		if err != nil {
 			return err
@@ -125,11 +128,29 @@ func (s *Equipos) Actualizar(ctx context.Context, id model.ID, d DatosEquipo) (*
 	return out, err
 }
 
+// ErrReservada: el equipo o la unidad está en una cirugía vigente.
+type ErrReservada struct{ Mensaje string }
+
+func (e ErrReservada) Error() string { return e.Mensaje }
+
 // Baja lógica del equipo y de sus unidades: las claves siguen reservadas.
+// No procede si el equipo está en una cirugía vigente (programada, en entrega
+// o en hospital). El candado del modelo evita cruzarse con una programación.
 func (s *Equipos) Baja(ctx context.Context, id model.ID) error {
 	ahora := time.Now().UTC()
 	return enTx(ctx, s.db, func(tx *sql.Tx) error {
 		repo := repository.NewEquipos(tx)
+		cir := repository.NewCirugias(tx)
+		if err := cir.BloquearEquipos(ctx, []model.ID{id}); err != nil {
+			return err
+		}
+		folio, err := cir.ReservaVigente(ctx, id, nil)
+		if err != nil {
+			return err
+		}
+		if folio != "" {
+			return ErrReservada{"No se puede dar de baja: el equipo está reservado en la cirugía " + folio}
+		}
 		if err := repo.Baja(ctx, id, ahora); err != nil {
 			return err
 		}
@@ -183,6 +204,14 @@ func guardarUnidades(ctx context.Context, tx *sql.Tx, e model.Equipo, us []Datos
 		}
 	}
 	if len(bajas) > 0 {
+		// Una unidad con reserva vigente no se quita.
+		folio, err := repository.NewCirugias(tx).ReservaVigente(ctx, e.ID, bajas)
+		if err != nil {
+			return err
+		}
+		if folio != "" {
+			return ErrReservada{"No se puede quitar la unidad: está reservada en la cirugía " + folio}
+		}
 		if err := repo.BajaUnidades(ctx, e.ID, bajas, ahora); err != nil {
 			return err
 		}

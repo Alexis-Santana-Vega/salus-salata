@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Pruebas de integración del paso 0.6: todo a través de nginx (puerta única).
+# Pruebas de integración: todo a través de nginx (puerta única). Cubre el
+# paso 0.6, los catálogos de la Fase 1 y las cirugías de la Fase 2.
 # Uso: bash scripts/prueba-integracion.sh   (con docker compose arriba)
 # Lee la contraseña inicial de .env sin imprimirla. Al final deja la base
 # como estaba: borra usuarios, sesiones y auditoría de prueba para que el
@@ -62,7 +63,12 @@ A=$(grep -oE '"accessToken":"[^"]+"' $T/r | cut -d'"' -f4)
 probar "Sysadmin entra a /usuarios" 200 "$(cod -H "Authorization: Bearer $A" $F/api/v1/usuarios)"
 
 # Parte de catálogos vacíos: lo que se probó a mano en la vista no interfiere.
-printf 'DELETE FROM CONSECUTIVO;
+printf 'DELETE FROM COTIZACION_CONCEPTO;
+DELETE FROM CIRUGIA_INSUMO;
+DELETE FROM CIRUGIA_EQUIPO;
+DELETE FROM CIRUGIA_PERSONAL;
+DELETE FROM CIRUGIA;
+DELETE FROM CONSECUTIVO;
 DELETE FROM EQUIPO_UNIDAD;
 DELETE FROM TARIFA_EQUIPO;
 DELETE FROM EQUIPO;
@@ -224,6 +230,100 @@ probar "el listado trae numUnidades" 1 "$(cod -H "$AU" "$EC?q=LX-300" >/dev/null
 probar "baja del equipo → 204" 204 "$(cod -X DELETE -H "$AU" $EC/$UEID)"
 probar "sus unidades quedan de baja" 0 "$(echo "SELECT COUNT(*) FROM EQUIPO_UNIDAD WHERE ACTIVO = TRUE;" | sql | tail -2 | head -1 | tr -d ' ')"
 
+reiniciar_limites
+echo "Cirugías: programar (C3–C13)"
+CI=$F/api/v1/cirugias
+AA=$(date +%y)
+id1() { grep -oE '"id":"[^"]+"' $T/r | head -1 | cut -d'"' -f4; }
+cod -H "$AU" -H "$J" -d '{"nombre":"Colecistectomia"}' $P >/dev/null; CPID=$(id1)
+cod -H "$AU" -H "$J" -d '{"nombre":"Tecnico Uno","puesto":"AYUDANTE"}' $TC >/dev/null; T1=$(id1)
+cod -H "$AU" -H "$J" -d '{"nombre":"Tecnico Dos","puesto":"AYUDANTE"}' $TC >/dev/null; T2=$(id1)
+cod -H "$AU" -H "$J" -d '{"nombre":"Dr. Cirujano","correo":"cirujano@mail.com"}' $DC >/dev/null; CDID=$(id1)
+cod -H "$AU" -H "$J" -d '{"nombre":"Dr. Baja","correo":"baja@mail.com"}' $DC >/dev/null; CDB=$(id1)
+cod -X DELETE -H "$AU" $DC/$CDB >/dev/null
+cod -H "$AU" -H "$J" -d "${CUERPO_H/Angeles/Cirugias}" $HC >/dev/null; CHID=$(id1)
+cod -H "$AU" -H "$J" -d '{"nombre":"Torre de Laparoscopia","marcaModelo":"Karl Storz","cicloMax":50,"costoHora":800,"unidades":[{"fechaAlta":"2026-01-15","usosPrevios":0}]}' $EC >/dev/null; EQT=$(id1)
+cod -H "$AU" -H "$J" -d '{"nombre":"Lampara Quirurgica","marcaModelo":"Gimmi","cicloMax":50,"costoHora":300,"unidades":[{"fechaAlta":"2026-01-15","usosPrevios":0},{"fechaAlta":"2026-01-15","usosPrevios":0}]}' $EC >/dev/null; EQL=$(id1)
+L1=$(grep -oE '"unidades":\[\{"id":"[^"]+"' $T/r | cut -d'"' -f6)
+cod -H "$AU" -H "$J" -d '{"descripcion":"Gasa esteril","unidad":"PIEZA","precio":125.5,"stockActual":10,"stockMinimo":0}' $IC >/dev/null; INS=$(id1)
+# cir fecha entrega inicio fin devolucion equipos insumos personal [extra]
+cir() { echo "{\"procedimientoId\":\"$CPID\",\"hospitalId\":\"$CHID\",\"doctorId\":\"${DOCTOR:-$CDID}\",\"fecha\":\"$1\",\"entrega\":\"$2\",\"inicio\":\"$3\",\"fin\":\"$4\",\"devolucion\":\"$5\",\"equipos\":[$6],\"insumos\":[$7],\"personal\":[$8]${9:-}}"; }
+TORRE="{\"equipoId\":\"$EQT\",\"cantidad\":1}"
+LAMPARAS="{\"equipoId\":\"$EQL\",\"cantidad\":2}"
+GASAS="{\"insumoId\":\"$INS\",\"piezas\":2}"
+
+probar "C6 vista previa 9:00 → 14:20 = 320 min, 6 h de cobro" 1 "$(cod -H "$AU" -H "$J" -d "$(cir 2026-12-10 09:00 11:00 13:00 14:20 "$TORRE" "$GASAS" "")" $CI/previsualizacion >/dev/null; grep -c '"minutosRenta":320,"horasCobro":6' $T/r)"
+probar "C7 cotización: 6 h × 800 + 2 × 125.50 = 5051" 1 "$(grep -c '"total":5051' $T/r)"
+probar "la vista previa no guarda nada" 0 "$(echo "SELECT COUNT(*) FROM CIRUGIA;" | sql | tail -2 | head -1 | tr -d ' ')"
+probar "C3 alta válida → 201" 201 "$(cod -H "$AU" -H "$J" -d "$(cir 2026-12-10 09:00 11:00 13:00 14:20 "$TORRE" "$GASAS" "\"$T1\"")" $CI)"
+C1ID=$(id1)
+probar "C3 folio CIR-001-$AA, estado PROGRAMADA" 1 "$(grep -c "\"folio\":\"CIR-001-$AA\",\"estado\":\"PROGRAMADA\"" $T/r)"
+probar "C8 asigna la primera unidad libre (-01)" 1 "$(grep -cE '"unidadClave":"EQ-[0-9]+-01"' $T/r)"
+probar "horas en México y fecha" 1 "$(grep -c '"fecha":"2026-12-10","entrega":"09:00","inicio":"11:00","fin":"13:00","devolucion":"14:20"' $T/r)"
+probar "cotización inicial guardada (total 5051)" 1 "$(grep -c '"cotizacionInicial":.*"total":5051' $T/r)"
+probar "las horas se guardan en UTC (09:00 México = 15:00 UTC)" 1 "$(echo "SELECT COUNT(*) FROM CIRUGIA WHERE EXTRACT(HOUR FROM (ENTREGA AT TIME ZONE 'UTC')) = 15;" | sql | tail -2 | head -1 | tr -d ' ')"
+probar "C5 doctor dado de baja → 422 en doctorId" 1 "$(cod -H "$AU" -H "$J" -d "$(DOCTOR=$CDB cir 2026-12-11 09:00 10:00 11:00 12:00 "" "" "")" $CI >/dev/null; grep -c '"field":"doctorId"' $T/r)"
+probar "C4 segunda alta: CIR-002-$AA (la rechazada no consumió folio)" 1 "$(cod -H "$AU" -H "$J" -d "$(cir 2026-12-11 09:00 10:00 11:00 12:00 "$LAMPARAS" "" "")" $CI >/dev/null; grep -c "\"folio\":\"CIR-002-$AA\"" $T/r)"
+C2ID=$(id1)
+probar "C12 cantidad 2 con 2 libres asigna las dos" 2 "$(grep -oE '"unidadClave":"EQ-[0-9]+-0[12]"' $T/r | wc -l | tr -d ' ')"
+probar "C9 traslape con el modelo de 1 unidad → 409 CHOQUE" 409 "$(cod -H "$AU" -H "$J" -d "$(cir 2026-12-10 10:00 11:00 12:00 15:00 "$TORRE" "" "")" $CI)"
+probar "C9 el choque señala equipos.0 con el folio" 1 "$(grep -c "\"code\":\"CHOQUE\".*\"field\":\"equipos.0\",\"message\":\"Torre de Laparoscopia: sin unidad libre (ocupada en CIR-001-$AA)\"" $T/r)"
+probar "C9 la vista previa muestra sinUnidad 1 y el folio" 1 "$(cod -H "$AU" -H "$J" -d "$(cir 2026-12-10 10:00 11:00 12:00 15:00 "$TORRE" "" "")" $CI/previsualizacion >/dev/null; grep -c "\"sinUnidad\":1,\"choques\":\[\"CIR-001-$AA\"\]" $T/r)"
+probar "C9 confirmando se guarda → 201" 201 "$(cod -H "$AU" -H "$J" -d "$(cir 2026-12-10 10:00 11:00 12:00 15:00 "$TORRE" "" "" ',"confirmarChoques":true')" $CI)"
+probar "C9 queda Sin unidad (unidadId null)" 1 "$(grep -c '"unidadId":null,"unidadClave":null' $T/r)"
+probar "C10 ventanas que solo se tocan (14:20) no chocan → 201" 201 "$(cod -H "$AU" -H "$J" -d "$(cir 2026-12-10 14:20 15:00 16:00 17:00 "$TORRE" "" "")" $CI)"
+C4ID=$(id1)
+probar "C10 toma la unidad -01" 1 "$(grep -cE '"unidadClave":"EQ-[0-9]+-01"' $T/r)"
+probar "C11 técnico en una ventana traslapada → 409 en personal.0" 1 "$(cod -H "$AU" -H "$J" -d "$(cir 2026-12-10 12:00 12:30 13:00 13:30 "" "" "\"$T1\"")" $CI >/dev/null; grep -c "\"field\":\"personal.0\",\"message\":\"Tecnico Uno ya est[^\"]* CIR-001-$AA\"" $T/r)"
+probar "C11 al confirmar se asigna → 201" 1 "$(cod -H "$AU" -H "$J" -d "$(cir 2026-12-10 12:00 12:30 13:00 13:30 "" "" "\"$T1\"" ',"confirmarChoques":true')" $CI >/dev/null; grep -c "\"personal\":\[{\"tecnicoId\":\"$T1\"" $T/r)"
+probar "C13 insumo con 0 piezas → 422 en insumos[0].piezas" 1 "$(cod -H "$AU" -H "$J" -d "$(cir 2026-12-12 09:00 10:00 11:00 12:00 "" "{\"insumoId\":\"$INS\",\"piezas\":0}" "")" $CI >/dev/null; grep -c '"field":"insumos\[0\].piezas"' $T/r)"
+probar "C13 insumo repetido → 422 en insumos[1].insumoId" 1 "$(cod -H "$AU" -H "$J" -d "$(cir 2026-12-12 09:00 10:00 11:00 12:00 "" "$GASAS,$GASAS" "")" $CI >/dev/null; grep -c '"field":"insumos\[1\].insumoId"' $T/r)"
+probar "horas fuera de orden → 422 en fin y devolucion" 2 "$(cod -H "$AU" -H "$J" -d "$(cir 2026-12-12 09:00 11:00 10:00 09:30 "" "" "")" $CI >/dev/null; grep -oE '"field":"(fin|devolucion)"' $T/r | wc -l | tr -d ' ')"
+probar "cantidad 21 → 422 en equipos[0].cantidad" 1 "$(cod -H "$AU" -H "$J" -d "$(cir 2026-12-12 09:00 10:00 11:00 12:00 "{\"equipoId\":\"$EQT\",\"cantidad\":21}" "" "")" $CI >/dev/null; grep -c '"field":"equipos\[0\].cantidad"' $T/r)"
+probar "alta sin procedimiento, hospital ni doctor → 422 en los tres" 3 "$(cod -H "$AU" -H "$J" -d '{"fecha":"2026-12-12","entrega":"09:00","inicio":"10:00","fin":"11:00","devolucion":"12:00"}' $CI >/dev/null; grep -oE '"field":"(procedimientoId|hospitalId|doctorId)"' $T/r | wc -l | tr -d ' ')"
+probar "hora mal escrita → 422" 1 "$(cod -H "$AU" -H "$J" -d "$(cir 2026-12-12 9:00 10:00 11:00 12:00 "" "" "")" $CI >/dev/null; grep -c '"field":"entrega"' $T/r)"
+
+reiniciar_limites
+echo "Cirugías: listado y ficha (L1–L6)"
+probar "listado → 200, la entrega más reciente primero" 1 "$(cod -H "$AU" $CI >/dev/null; grep -c "^{\"data\":\[{\"id\":\"$C2ID\",\"folio\":\"CIR-002-$AA\"" $T/r)"
+probar "trae procedimiento, hospital, doctor y total" 1 "$(grep -c "\"folio\":\"CIR-001-$AA\",\"estado\":\"PROGRAMADA\",\"fecha\":\"2026-12-10\",\"entrega\":\"09:00\",\"devolucion\":\"14:20\",\"procedimiento\":\"Colecistectomia\",\"hospital\":\"Hospital Cirugias Pachuca\",\"doctor\":\"Dr. Cirujano\",\"total\":5051" $T/r)"
+probar "última página: nextCursor nulo" 1 "$(grep -c '"meta":{"pageSize":20,"nextCursor":null}' $T/r)"
+FOLIOS=""; CUR=""
+for _ in 1 2 3 4; do
+  cod -H "$AU" "$CI?pageSize=2${CUR:+&cursor=$CUR}" >/dev/null
+  FOLIOS="$FOLIOS $(grep -oE '"folio":"[^"]+"' $T/r | cut -d'"' -f4 | tr '\n' ' ')"
+  CUR=$(grep -oE '"nextCursor":"[^"]+"' $T/r | cut -d'"' -f4)
+  [ -z "$CUR" ] && break
+done
+probar "L4 por cursor de 2 en 2: 5 cirugías sin repetir" "5 5" "$(echo $FOLIOS | wc -w | tr -d ' ') $(echo $FOLIOS | tr ' ' '\n' | sort -u | wc -l | tr -d ' ')"
+probar "cursor inválido → 422" 422 "$(cod -H "$AU" "$CI?cursor=xyz")"
+probar "L2 filtro por estado CANCELADA → 0" 0 "$(cod -H "$AU" "$CI?estado=CANCELADA" >/dev/null; grep -o '"folio"' $T/r | wc -l | tr -d ' ')"
+probar "L2 estado fuera de la lista → 422" 422 "$(cod -H "$AU" "$CI?estado=BORRADA")"
+probar "L2 desde 2026-12-11 → 1" 1 "$(cod -H "$AU" "$CI?desde=2026-12-11" >/dev/null; grep -o '"folio"' $T/r | wc -l | tr -d ' ')"
+probar "L2 hasta 2026-12-10 por hospital y doctor → 4" 4 "$(cod -H "$AU" "$CI?hasta=2026-12-10&hospitalId=$CHID&doctorId=$CDID" >/dev/null; grep -o '"folio"' $T/r | wc -l | tr -d ' ')"
+probar "L3 buscar por folio (?q=002) → 1" 1 "$(cod -H "$AU" "$CI?q=002" >/dev/null; grep -o '"folio"' $T/r | wc -l | tr -d ' ')"
+probar "L5 ficha → 200" 200 "$(cod -H "$AU" $CI/$C1ID)"
+probar "L5 hospital con dirección armada y primer contacto" 1 "$(grep -c '"direccion":"Av Revolucion 434, Centro, Pachuca de Soto, Hidalgo","contacto":"Juan Perez"' $T/r)"
+probar "L5 personal, insumos y creadoPor" 1 "$(grep -c '"puesto":"AYUDANTE".*"piezas":2,"precio":125.5.*"creadoPor":' $T/r)"
+probar "L6 id inexistente → 404" 404 "$(cod -H "$AU" $CI/0193f1c2-0000-7000-8000-000000000000)"
+
+echo "Cirugías: reprogramar y cancelar (R1–R8)"
+# Sin el técnico: CIR-005 ya lo tiene en esa ventana (C11).
+probar "R2 reprogramar sin cambiar la ventana → 200 (no choca consigo misma)" 200 "$(cod -X PUT -H "$AU" -H "$J" -d "$(cir 2026-12-10 09:00 11:00 13:00 14:20 "$TORRE" "$GASAS" "")" $CI/$C1ID)"
+probar "R2 conserva folio y unidad -01" "1 1" "$(grep -c "\"folio\":\"CIR-001-$AA\"" $T/r) $(grep -cE '"unidadClave":"EQ-[0-9]+-01"' $T/r)"
+probar "R1 reprogramar a 06:00 → 09:00: 3 h, total 2651" 1 "$(cod -X PUT -H "$AU" -H "$J" -d "$(cir 2026-12-10 06:00 07:00 08:00 09:00 "$TORRE" "$GASAS" "\"$T2\"")" $CI/$C1ID >/dev/null; grep -c "\"folio\":\"CIR-001-$AA\".*\"horasCobro\":3.*\"tecnicoId\":\"$T2\".*\"total\":2651" $T/r)"
+probar "R8 quitar una unidad reservada del equipo → 409 con el folio" 1 "$(cod -X PUT -H "$AU" -H "$J" -d "{\"nombre\":\"Lampara Quirurgica\",\"marcaModelo\":\"Gimmi\",\"cicloMax\":50,\"costoHora\":300,\"unidades\":[{\"id\":\"$L1\",\"fechaAlta\":\"2026-01-15\",\"usosPrevios\":0}]}" $EC/$EQL >/dev/null; grep -c "\"code\":\"CONFLICT\".*CIR-002-$AA" $T/r)"
+probar "R8 no se guardó nada (siguen 2 unidades)" 1 "$(cod -H "$AU" $EC/$EQL >/dev/null; grep -c '"numUnidades":2' $T/r)"
+probar "R7 baja de un equipo con reserva vigente → 409" 409 "$(cod -X DELETE -H "$AU" $EC/$EQT)"
+probar "R7 el mensaje trae el folio" 1 "$(grep -c "CIR-00[0-9]-$AA" $T/r)"
+probar "R3 reprogramar a una ventana ocupada → 409 CHOQUE" 1 "$(cod -X PUT -H "$AU" -H "$J" -d "$(cir 2026-12-10 15:00 15:30 16:00 16:30 "$TORRE" "" "")" $CI/$C2ID >/dev/null; grep -c "\"code\":\"CHOQUE\".*CIR-004-$AA" $T/r)"
+probar "R4 cancelar → 200 CANCELADA" 1 "$(cod -X POST -H "$AU" -H "$J" -d '{}' $CI/$C4ID/cancelacion >/dev/null; grep -c '"estado":"CANCELADA"' $T/r)"
+probar "R5 tras cancelar, la unidad sale libre → 200" 1 "$(cod -X PUT -H "$AU" -H "$J" -d "$(cir 2026-12-10 15:00 15:30 16:00 16:30 "$TORRE" "" "")" $CI/$C2ID >/dev/null; grep -cE '"unidadClave":"EQ-[0-9]+-01"' $T/r)"
+probar "R6 reprogramar una cancelada → 409" 409 "$(cod -X PUT -H "$AU" -H "$J" -d "$(cir 2026-12-10 14:20 15:00 16:00 17:00 "$TORRE" "" "")" $CI/$C4ID)"
+probar "R6 cancelar una cancelada → 409" 409 "$(cod -X POST -H "$AU" -H "$J" -d '{}' $CI/$C4ID/cancelacion)"
+probar "filtro por estado CANCELADA → 1" 1 "$(cod -H "$AU" "$CI?estado=CANCELADA" >/dev/null; grep -o '"folio"' $T/r | wc -l | tr -d ' ')"
+probar "sin DELETE de cirugías (404/405)" 1 "$(cod -X DELETE -H "$AU" $CI/$C4ID | grep -cE '^40[45]$')"
+
 echo "Formatos de texto"
 probar "nombre de procedimiento con ; → 422" 422 "$(cod -H "$AU" -H "$J" -d '{"nombre":"Holep; DROP TABLE X"}' $P)"
 probar "nombre de técnico con llaves → 422" 422 "$(cod -H "$AU" -H "$J" -d '{"nombre":"{{x}}","puesto":"OTRO"}' $TC)"
@@ -241,13 +341,20 @@ probar "rol Doctor no ve el catálogo de doctores → 403" 403 "$(cod -H "Author
 probar "rol Doctor no ve los hospitales → 403" 403 "$(cod -H "Authorization: Bearer $AD" $HC)"
 probar "rol Doctor no ve los insumos → 403" 403 "$(cod -H "Authorization: Bearer $AD" $IC)"
 probar "rol Doctor no ve los equipos → 403" 403 "$(cod -H "Authorization: Bearer $AD" $EC)"
+probar "C14 rol Doctor no ve las cirugías → 403" 403 "$(cod -H "Authorization: Bearer $AD" $CI)"
+probar "C14 rol Doctor no programa cirugías → 403" 403 "$(cod -H "Authorization: Bearer $AD" -H "$J" -d "{}" $CI)"
 probar "ruta inexistente de la API sigue en 404" 404 "$(cod -H "$AU" $F/api/v1/no-existe)"
 probar "refresh con la cookie (recarga de página)" 200 "$(curl -s -b $T/c -c $T/c -o $T/r -w '%{http_code}' -X POST $F/api/v1/auth/refresh)"
 probar "logout → 204" 204 "$(curl -s -b $T/c -c $T/c -o /dev/null -w '%{http_code}' -X POST $F/api/v1/auth/logout)"
 probar "refresh tras logout → 401" 401 "$(curl -s -b $T/c -o /dev/null -w '%{http_code}' -X POST $F/api/v1/auth/refresh)"
 
 echo "Limpieza"
-printf 'DELETE FROM CONSECUTIVO;
+printf 'DELETE FROM COTIZACION_CONCEPTO;
+DELETE FROM CIRUGIA_INSUMO;
+DELETE FROM CIRUGIA_EQUIPO;
+DELETE FROM CIRUGIA_PERSONAL;
+DELETE FROM CIRUGIA;
+DELETE FROM CONSECUTIVO;
 DELETE FROM EQUIPO_UNIDAD;
 DELETE FROM TARIFA_EQUIPO;
 DELETE FROM EQUIPO;

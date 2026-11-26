@@ -21,18 +21,32 @@ func bind(c fiber.Ctx, dst any) error {
 	if err := json.Unmarshal(c.Body(), dst); err != nil {
 		return response.BadRequest("El cuerpo de la petición no es un JSON válido")
 	}
-	if err := validate.Struct(dst); err != nil {
-		var ves validator.ValidationErrors
-		if !errors.As(err, &ves) {
-			return err
-		}
-		detalles := make([]response.FieldError, 0, len(ves))
-		for _, fe := range ves {
-			detalles = append(detalles, response.FieldError{Field: campo(fe), Message: mensaje(fe)})
-		}
+	detalles, err := validar(dst)
+	if err != nil {
+		return err
+	}
+	if len(detalles) > 0 {
 		return response.Validation(detalles...)
 	}
 	return nil
+}
+
+// validar aplica las etiquetas `validate` y devuelve el detalle por campo
+// (para sumarle reglas propias antes de responder).
+func validar(dst any) ([]response.FieldError, error) {
+	err := validate.Struct(dst)
+	if err == nil {
+		return nil, nil
+	}
+	var ves validator.ValidationErrors
+	if !errors.As(err, &ves) {
+		return nil, err
+	}
+	detalles := make([]response.FieldError, 0, len(ves))
+	for _, fe := range ves {
+		detalles = append(detalles, response.FieldError{Field: campo(fe), Message: mensaje(fe)})
+	}
+	return detalles, nil
 }
 
 // mensaje traduce cada regla a un texto para el usuario.

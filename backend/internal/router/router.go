@@ -31,6 +31,7 @@ type Deps struct {
 	Hospitales     *service.Hospitales
 	Insumos        *service.Insumos
 	Equipos        *service.Equipos
+	Cirugias       *service.Cirugias
 }
 
 func Setup(app *fiber.App, d Deps) {
@@ -68,6 +69,16 @@ func Setup(app *fiber.App, d Deps) {
 	crud(v1, "/hospitales", admin, handler.HospitalesHandler{Svc: d.Hospitales})
 	crud(v1, "/insumos", admin, handler.InsumosHandler{Svc: d.Insumos})
 	crud(v1, "/equipos", admin, handler.EquiposHandler{Svc: d.Equipos})
+
+	// --- Cirugías (Sysadmin y Admin; sin DELETE: se cancelan) ---
+	cir := handler.CirugiasHandler{Svc: d.Cirugias}
+	cg := v1.Group("/cirugias", admin...)
+	cg.Get("", cir.Listar)
+	cg.Post("", cir.Crear)
+	cg.Post("/previsualizacion", cir.Previsualizar)
+	cg.Get("/:id", cir.Obtener)
+	cg.Put("/:id", cir.Reprogramar)
+	cg.Post("/:id/cancelacion", cir.Cancelar)
 
 	// --- Catálogo de direcciones (cualquier sesión) ---
 	direcciones := handler.DireccionesHandler{Svc: d.Direcciones}

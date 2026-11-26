@@ -159,3 +159,50 @@ Recorrido 2026-11-14 (web, qa-admin): E1–E12 ✔ (E3, E8, E10 con varias tarif
 | U13 | Móvil | Las filas de unidad se apilan sin scroll horizontal | |
 
 Recorrido 2026-11-17 (API, `prueba-integracion.sh`, 142/142): U1–U3, U5–U12 ✔. U4 y U13 (vista y móvil) quedan para recorrer en el navegador con `qa-admin` al iniciar la siguiente sesión: en esta no se pudo iniciar sesión en el navegador.
+
+## 2.2–2.3 Programar cirugía
+
+| # | Caso | Esperado | Resultado |
+|---|---|---|---|
+| C1 | Guardar vacío | Error en Procedimiento, Hospital, Doctor, Fecha y las 4 horas; sin petición | ✔ |
+| C2 | Horas fuera de orden (devolución antes de la entrega, fin antes del inicio) | Error en el campo | Pendiente en vista |
+| C3 | Alta válida | Folio `CIR-001-26` generado; toast y abre la ficha | ✔ |
+| C4 | Segunda alta | Folio `CIR-002-26` | ✔ |
+| C5 | Alta rechazada (p. ej. doctor dado de baja) | No consume folio | ✔ |
+| C6 | Ventana 9:00 → 14:20 | 5 h 20 min, se cobran 6 h | ✔ |
+| C7 | Cotización en vivo | Cambia al mover horas, equipo o piezas; total = equipo + insumos | ✔ |
+| C8 | Modelo con unidad libre | Se asigna la primera libre por clave (chip "Libre") | ✔ |
+| C9 | Dos cirugías traslapadas con el mismo modelo de 1 unidad | Aviso de choque con el folio; "Programar de todos modos" la guarda "Sin unidad" | ✔ |
+| C10 | Ventanas que solo se tocan (devolución 14:00 / entrega 14:00) | No hay choque | ✔ |
+| C11 | Técnico ya asignado en una ventana traslapada | Aviso de choque; al confirmar se asigna | ✔ |
+| C12 | Cantidad 2 de un modelo con 2 unidades libres | Asigna las dos | ✔ |
+| C13 | Insumo con 0 piezas o repetido | Error | ✔ |
+| C14 | Doctor (rol) | 403 | ✔ |
+
+## 2.4 Listado y ficha de cirugías
+
+| # | Caso | Esperado | Resultado |
+|---|---|---|---|
+| L1 | Entrar al listado | Skeleton → cirugías, la entrega más reciente primero | ✔ |
+| L2 | Filtrar por estado, hospital, doctor y rango de fechas | Solo las que cumplen | ✔ |
+| L3 | Buscar por folio | La encuentra | ✔ |
+| L4 | Más de 20 cirugías | "Cargar más" trae la siguiente página por cursor, sin repetir | ✔ |
+| L5 | Abrir la ficha | Información, hospital, personal, equipo con unidad, insumos, cotización inicial y estado | ✔ |
+| L6 | Ficha de un id inexistente | 404 dentro del layout | ✔ |
+| L7 | Móvil | Tarjetas; la ficha en una columna sin scroll horizontal | ✔ |
+| L8 | Recargar en la ficha | Mantiene sesión y datos | ✔ |
+
+## 2.5 Reprogramar y cancelar
+
+| # | Caso | Esperado | Resultado |
+|---|---|---|---|
+| R1 | Reprogramar a otra hora | Folio igual; unidades y cotización recalculadas | ✔ |
+| R2 | Reprogramar sin cambiar la ventana | Conserva sus unidades (no choca consigo misma) | ✔ |
+| R3 | Reprogramar a una ventana ocupada | Aviso de choque | ✔ |
+| R4 | Cancelar | Diálogo de confirmación; estado Cancelada | ✔ |
+| R5 | Tras cancelar, programar otra en la misma ventana | La unidad sale libre | ✔ |
+| R6 | Reprogramar o cancelar una cancelada | No se permite (409) | ✔ |
+| R7 | Dar de baja un equipo con una reserva vigente | 409 con el folio | ✔ |
+| R8 | Quitar una unidad reservada en la edición del equipo | 409 con el folio; no se guarda nada | ✔ |
+
+Recorrido 2026-11-26: por API (`prueba-integracion.sh`, 199/199) C3–C14, L1–L6 y R1–R8; en vista con `qa-admin` (web 1440 px y móvil 375 px) C1, C3, C6–C9, L1, L5–L8, R1, R3 y R4. Ajuste al probar: en web la fecha va en su propia fila y las 4 horas debajo (en una sola fila se cortaban las etiquetas).
