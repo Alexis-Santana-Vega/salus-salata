@@ -166,7 +166,7 @@ Recorrido 2026-11-26 (vista, qa-admin): U4 ✔ (quitar una fila nueva antes de g
 | # | Caso | Esperado | Resultado |
 |---|---|---|---|
 | C1 | Guardar vacío | Error en Procedimiento, Hospital, Doctor, Fecha y las 4 horas; sin petición | ✔ |
-| C2 | Horas fuera de orden (devolución antes de la entrega, fin antes del inicio) | Error en el campo | Pendiente en vista |
+| C2 | Horas fuera de orden (devolución antes de la entrega, fin antes del inicio) | Error en el campo | ✔ |
 | C3 | Alta válida | Folio `CIR-001-26` generado; toast y abre la ficha | ✔ |
 | C4 | Segunda alta | Folio `CIR-002-26` | ✔ |
 | C5 | Alta rechazada (p. ej. doctor dado de baja) | No consume folio | ✔ |
@@ -213,8 +213,8 @@ Cambio del usuario (2026-11-26): ventana de horas completas y sin "programar de 
 | # | Caso | Esperado | Resultado |
 |---|---|---|---|
 | C15 | Agregar equipo sin fecha y horario | El botón pide primero la fecha y el horario | ✔ |
-| C16 | Modelo con 2 unidades y 1 libre | La lista dice "1 libre de 2"; la cantidad no pasa de 1 | Pendiente en vista |
-| C17 | Cambiar el horario y que un equipo ya elegido deje de estar libre | Error en su renglón; no deja guardar | Pendiente en vista |
+| C16 | Modelo con 2 unidades y 1 libre | La lista dice "1 libre de 2"; la cantidad no pasa de 1 | ✔ |
+| C17 | Cambiar el horario y que un equipo ya elegido deje de estar libre | Error en su renglón; no deja guardar | ✔ |
 | C18 | Reprogramar sin cambiar el horario | Sus propias unidades cuentan como libres | ✔ |
 
 ## 2.1 Duración del procedimiento y hospitales del doctor
@@ -241,3 +241,5 @@ Cambio del usuario (2026-11-26): ventana de horas completas y sin "programar de 
 | T8 | Doctor (rol) | 403 | ✔ |
 
 Recorrido 2026-11-26 (cambio de horas completas, 2.1 y 2.6): por API (`prueba-integracion.sh`, 248/248) C6, C9, C11, C18, P5, D19, D20, T1–T6 y T8; en vista con `qa-admin` C6 (la devolución ofrece 13:20 · 4 h, 14:20 · 5 h…), C9 (Morcelador deshabilitado "Sin unidades libres · ocupadas en CIR-001-26"), C11 (técnico deshabilitado con el folio), C15, P6 (fin 13:00), D21, T1–T3, T5 y T7 (móvil). Pendientes en vista: el tope de cantidad (C16) y el aviso cuando un equipo ya elegido deja de estar libre (C17).
+
+Recorrido completo de flujos 2026-11-26 (navegador integrado, `qa-admin`): C2, C16 (tope en las unidades libres, "+" deshabilitado), C17 (al cambiar la fecha: "Solo queda 1 unidad libre en este horario" y no guarda), C18/R2 (reprogramar sin cambios conserva su unidad), R4/T6 (cancelar libera la unidad en el tablero), filtro por estado, R6 por URL ("Esta cirugía ya no se puede reprogramar"), R7 en vista (toast con el folio), P5, D19, hospitales del doctor primero con "Opera aquí" y tablero en modo oscuro: ✔. Corrección: en la tabla de cirugías el folio, la fecha, el horario, el estado y el total ya no se parten en dos líneas (`nowrap`).

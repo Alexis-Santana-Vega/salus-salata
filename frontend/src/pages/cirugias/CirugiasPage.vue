@@ -231,14 +231,14 @@
   const doctores = useOpciones(apiDoctores.listar, 'nombre', d => ({ value: d.id, title: d.nombre, subtitle: d.numero }))
 
   const columnas: DataTableHeader<CirugiaResumen>[] = [
-    { key: 'folio', title: 'Folio', sortable: false },
-    { key: 'fecha', title: 'Fecha', sortable: false },
-    { key: 'horario', title: 'Entrega – devolución', sortable: false },
+    { key: 'folio', title: 'Folio', sortable: false, nowrap: true },
+    { key: 'fecha', title: 'Fecha', sortable: false, nowrap: true },
+    { key: 'horario', title: 'Entrega – devolución', sortable: false, nowrap: true },
     { key: 'procedimiento', title: 'Procedimiento', sortable: false },
     { key: 'hospital', title: 'Hospital', sortable: false },
     { key: 'doctor', title: 'Doctor', sortable: false },
-    { key: 'estado', title: 'Estado', sortable: false },
-    { key: 'total', title: 'Total', sortable: false, align: 'end' },
+    { key: 'estado', title: 'Estado', sortable: false, nowrap: true },
+    { key: 'total', title: 'Total', sortable: false, nowrap: true, align: 'end' },
     { key: 'acciones', title: '', sortable: false, align: 'end' },
   ]
 

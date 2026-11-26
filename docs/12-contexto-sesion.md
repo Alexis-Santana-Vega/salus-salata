@@ -17,7 +17,7 @@ Léelo completo al abrir una sesión nueva, junto con `CLAUDE.md`, `docs/06-plan
   - 1.7 Unidades de equipo (EQ-001-01) en el alta y la edición del equipo
   - 1.8 Cierre: catálogo real del Excel capturado en pruebas, integración 142/142
 - **Fase 2 · Programar cirugías + disponibilidad** cerrada (2.0–2.7): programar, listado, ficha, reprogramar, cancelar, disponibilidad previa en el formulario (equipo y técnicos ocupados no se pueden elegir), ventana de horas completas, duración del procedimiento, hospitales del doctor y tablero de disponibilidad. Decisiones en `docs/09` §10. Provisional: Reservado = sale en los próximos 7 días.
-- **Siguiente: Fase 3 · Entregas y devoluciones** (dividirla en pasos con el usuario). Pendientes en vista: C16 y C17 de `docs/11`. Migración siguiente: `0019`. Integración: 248 casos.
+- **Siguiente: Fase 3 · Entregas y devoluciones** (dividirla en pasos con el usuario). Migración siguiente: `0019`. Integración: 248 casos.
 - **Primero, en la sesión nueva** (pendiente de la 1.7): recorrer en el navegador con `qa-admin` los casos U4 y U13 de `docs/11` y la revisión móvil de los catálogos. En la sesión anterior no se pudo iniciar sesión en el navegador (la contraseña de `qa-admin` está en `.env` y no se lee desde el chat): **pide al usuario que inicie sesión en el panel del navegador** y sigue.
 
 ## 2. Arranque en una máquina nueva
