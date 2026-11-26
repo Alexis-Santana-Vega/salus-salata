@@ -172,11 +172,13 @@ type PrevEquipo struct {
 	Unidades    []PrevUnidad `json:"unidades"` // asignadas, por clave
 	SinUnidad   int          `json:"sinUnidad"`
 	Choques     []string     `json:"choques"` // folios que ocupan las unidades que faltaron
+	Avisos      []string     `json:"avisos"`  // asignadas en rojo o con purga pendiente (no bloquea)
 }
 
 type PrevUnidad struct {
 	UnidadID ID     `json:"unidadId"`
 	Clave    string `json:"clave"`
+	SaludUnidad
 }
 
 type PrevPersonal struct {

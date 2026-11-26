@@ -65,7 +65,7 @@ func errorCatalogo(err error) error {
 	case errors.Is(err, repository.ErrOrdenInvalido):
 		return response.Validation(response.FieldError{Field: "sort", Message: "No se puede ordenar por ese campo"})
 	case errors.Is(err, repository.ErrConcurrencia):
-		return response.Conflict("Otra persona está programando con este equipo, intenta de nuevo")
+		return response.Conflict("Otra persona está usando este equipo o insumo en este momento, intenta de nuevo")
 	case errors.As(err, &reservada):
 		return response.Conflict(reservada.Mensaje)
 	case errors.As(err, &regla):

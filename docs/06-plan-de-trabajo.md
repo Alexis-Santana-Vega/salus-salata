@@ -117,6 +117,14 @@ Cada paso se entrega y se revisa antes de seguir.
 
 **Listo cuando:** una unidad que llega a 41 usos sale en rojo y el sistema avisa al querer asignarla.
 
+| Paso | Qué entrega | Listo cuando |
+|---|---|---|
+| **4.1 Back de mantenimiento** ✅ | Migración 0022: historial de mantenimiento (preventivo, correctivo, purga), estado de servicio por unidad (activa, en mantenimiento con regreso estimado, fuera de servicio) y notas del equipo; ciclo, semáforo y purga calculados; la unidad en mantenimiento o fuera no se asigna y sus reservas se pasan a otra unidad libre | Matriz MT1–MT14 por API |
+| **4.2 Ficha de equipo** ✅ | Ficha del modelo según el mock: resumen, tabla de unidades con estado, ciclo, usos y próxima reserva; unidad seleccionada con historial de uso y de mantenimiento; datos del modelo con notas | Matriz FE1–FE6 |
+| **4.3 Acciones de mantenimiento** ✅ | Desde la ficha: enviar a mantenimiento, registrar mantenimiento, purgar ahora, fuera de servicio y regresar a servicio | Matriz MT en vista |
+| **4.4 Avisos y tablero** ✅ | Al programar, la unidad asignada avisa si su ciclo está en rojo o le toca purga (se prefieren las que no); tablero con Mantenimiento y Fuera de servicio | Matriz AV1–AV4 |
+| **4.5 Cierre** ✅ | Criterio de la fase, integración y docs | Criterio de la fase |
+
 > **Al terminar la Fase 4 el sistema ya reemplaza al Excel en la operación diaria.**
 
 ---

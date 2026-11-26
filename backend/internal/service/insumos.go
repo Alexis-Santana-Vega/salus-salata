@@ -69,10 +69,17 @@ func (s *Insumos) Actualizar(ctx context.Context, id model.ID, d DatosInsumo) (*
 	var out *model.Insumo
 	err := enTx(ctx, s.db, func(tx *sql.Tx) error {
 		repo := repository.NewInsumos(tx)
+		// El candado del insumo evita cruzarse con una programación que lo aparta.
+		_, apartado, err := repo.BloquearStock(ctx, id)
+		if err != nil {
+			return err
+		}
+		if i.StockActual < apartado {
+			return ErrCampo{"stockActual", fmt.Sprintf("Hay %d piezas apartadas en cirugías programadas", apartado)}
+		}
 		if err := repo.Actualizar(ctx, i); err != nil {
 			return err
 		}
-		var err error
 		out, err = repo.PorID(ctx, id)
 		return err
 	})

@@ -25,7 +25,7 @@
         :listo="listo"
         :nuevo="{ texto: 'Nuevo insumo', to: '/insumos/alta' }"
         placeholder="Buscar por clave, descripción o código de barras"
-        :subtitulo="i => `${i.clave} · ${entero(i.stockActual)} en stock${i.bajoMinimo ? ' · bajo mínimo' : ''}`"
+        :subtitulo="i => `${i.clave} · ${entero(i.stockActual)} en stock${i.apartado > 0 ? ` · ${entero(i.apartado)} apartadas` : ''}${i.bajoMinimo ? ' · bajo mínimo' : ''}`"
         texto-vacio="Da de alta los consumibles que se llevan a las cirugías."
         titulo-vacio="Aún no hay insumos"
         :total="total"
@@ -35,6 +35,8 @@
       >
         <template #[`item.precio`]="{ item }">{{ moneda(item.precio) }}</template>
         <template #[`item.stockActual`]="{ item }">{{ entero(item.stockActual) }}</template>
+        <template #[`item.apartado`]="{ item }">{{ entero(item.apartado) }}</template>
+        <template #[`item.disponible`]="{ item }">{{ entero(item.disponible) }}</template>
         <template #[`item.stockMinimo`]="{ item }">{{ entero(item.stockMinimo) }}</template>
 
         <template #[`item.estado`]="{ item }">
@@ -78,6 +80,8 @@
     { key: 'descripcion', title: 'Descripción / material', sortable: true },
     { key: 'precio', title: 'Precio', sortable: true, align: 'end' },
     { key: 'stockActual', title: 'Stock actual', sortable: true, align: 'end' },
+    { key: 'apartado', title: 'Apartadas', sortable: false, align: 'end' },
+    { key: 'disponible', title: 'Disponibles', sortable: false, align: 'end' },
     { key: 'stockMinimo', title: 'Mínimo', sortable: true, align: 'end' },
     { key: 'estado', title: 'Estado', sortable: false },
   ]

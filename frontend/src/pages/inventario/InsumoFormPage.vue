@@ -78,10 +78,12 @@
         <v-text-field
           v-model="datos.stockActual"
           :error-messages="errores.stockActual"
+          :hint="datos.apartado > 0 ? `${entero(datos.apartado)} ${datos.apartado === 1 ? 'apartada' : 'apartadas'} en cirugías programadas` : undefined"
           inputmode="numeric"
           :label="esEdicion ? 'Stock actual *' : 'Stock inicial *'"
           maxlength="7"
-          :rules="[requerido, enteroPositivo]"
+          :persistent-hint="datos.apartado > 0"
+          :rules="[requerido, enteroPositivo, alMenos(() => datos.apartado, `No puede ser menor a las ${entero(datos.apartado)} apartadas en cirugías programadas`)]"
           @update:model-value="limpiarError('stockActual')"
         />
       </v-col>
@@ -121,7 +123,8 @@
   import { useBaja } from '@/composables/useBaja'
   import { useFormulario } from '@/composables/useFormulario'
   import { aEnvio, insumos, UNIDADES } from '@/services/insumos'
-  import { codigo, dinero, enLista, enteroPositivo, maximo, requerido, textoGeneral } from '@/utils/rules'
+  import { entero } from '@/utils/formato'
+  import { alMenos, codigo, dinero, enLista, enteroPositivo, maximo, requerido, textoGeneral } from '@/utils/rules'
 
   const route = useRoute()
   const router = useRouter()
@@ -131,10 +134,10 @@
   const { datos, errores, error, cargando, guardando, noEncontrado, esEdicion, guardar, limpiarError }
     = useFormulario(insumos, {
       id,
-      vacio: () => ({ clave: '', descripcion: '', unidad: 'PIEZA', precio: '', codigoBarras: '', stockActual: '0', stockMinimo: '0' }),
+      vacio: () => ({ clave: '', descripcion: '', unidad: 'PIEZA', precio: '', codigoBarras: '', stockActual: '0', stockMinimo: '0', apartado: 0 }),
       desde: i => ({
         clave: i.clave, descripcion: i.descripcion, unidad: i.unidad, precio: String(i.precio),
-        codigoBarras: i.codigoBarras, stockActual: String(i.stockActual), stockMinimo: String(i.stockMinimo),
+        codigoBarras: i.codigoBarras, stockActual: String(i.stockActual), stockMinimo: String(i.stockMinimo), apartado: i.apartado,
       }),
       enviar: aEnvio,
       mensajes: { creado: 'Insumo dado de alta', actualizado: 'Insumo actualizado' },

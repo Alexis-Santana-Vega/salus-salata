@@ -279,3 +279,40 @@ Recorrido completo de flujos 2026-11-26 (navegador integrado, `qa-admin`): C2, C
 | F6 | Móvil | Una columna, acción principal fija abajo | ✔ |
 
 Recorrido 2026-11-26 (Fase 3): por API (`prueba-integracion.sh`, 323/323) ED1–ED18; en vista con `qa-admin` el flujo completo de una cirugía de hoy: lista del día → Iniciar entrega (stock 10→7 y 10→8, unidades En tránsito) → marcar y recargar (se conserva) → confirmar sin quién recibe (error) → contacto sugerido → confirmada (En hospital) → ficha F3 → Iniciar devolución → retornó con tope en las llevadas → confirmar (stock +1, cotización final $6,900 contra $7,250 inicial, unidades Disponibles) → ficha F4 → Cerrar (F5, usos +1); en móvil la lista, la revisión y el aviso de stock insuficiente (ED5, ED20). Corrección: ya no se puede programar más piezas de las que hay en stock (el campo se recorta al stock y el back responde 422 en `insumos[N].piezas`); al iniciar la entrega se vuelve a validar por si otra salida lo consumió.
+
+## 4.1–4.4 Mantenimiento y semáforo
+
+| # | Caso | Esperado | Resultado |
+|---|---|---|---|
+| MT1 | Unidad con 41 usos (ciclo 50) | Semáforo rojo · 41/50 | ✔ |
+| MT2 | 20 / 21 / 40 usos | Verde / amarillo / amarillo | ✔ |
+| MT3 | Registrar preventivo | Uso n.º = usos totales; el ciclo vuelve a 0 y el semáforo a verde | ✔ |
+| MT4 | Fecha futura, costo negativo o tipo inválido | Error en el campo (422) | ✔ |
+| MT5 | Equipo con purga cada 5, unidad con 5 usos desde la última purga | "Purga pendiente"; "Purgar ahora" la registra y el contador vuelve a 0 | ✔ |
+| MT6 | Enviar a mantenimiento con regreso estimado | Estado Mantenimiento; no se ofrece al programar en ventanas antes del regreso | ✔ |
+| MT7 | Enviar a mantenimiento una unidad con reserva programada y otra unidad libre | La reserva pasa a la otra unidad; se informa el folio | ✔ |
+| MT8 | Igual pero sin otra unidad libre | 409 con el folio; nada cambia | ✔ |
+| MT9 | Enviar a mantenimiento una unidad en hospital | 409 | ✔ |
+| MT10 | Registrar el preventivo de una unidad en mantenimiento | Vuelve a Disponible | ✔ |
+| MT11 | Fuera de servicio y regresar | No se asigna mientras está fuera; al regresar sí | ✔ |
+| MT12 | Tablero | Muestra Mantenimiento (libre a partir del regreso) y Fuera de servicio | ✔ |
+| MT13 | Doctor (rol) | 403 | ✔ |
+| MT14 | Historial de mantenimiento | Más reciente primero, con tipo, fecha, uso n.º, responsable y costo | ✔ |
+
+| # | Ficha de equipo | Esperado | Resultado |
+|---|---|---|---|
+| FE1 | Abrir desde el listado | Resumen por estado, unidades con estado, ciclo, usos y próxima reserva | ✔ |
+| FE2 | Elegir una unidad | Su ciclo, dónde está, último mantenimiento e historiales | ✔ |
+| FE3 | Historial de uso | Cirugías con folio, fecha, hospital, doctor y horas | ✔ |
+| FE4 | Notas del modelo | Se editan en el formulario y se ven en la ficha | ✔ |
+| FE5 | "Editar modelo" | Abre el formulario y vuelve a la ficha | ✔ |
+| FE6 | Móvil | Una columna, unidades en tarjetas, sin scroll horizontal | ✔ |
+
+| # | Avisos al programar | Esperado | Resultado |
+|---|---|---|---|
+| AV1 | Modelo con una unidad en rojo y otra en verde | Se asigna la verde | ✔ |
+| AV2 | Única unidad libre en rojo | Se asigna con aviso "Ciclo en rojo · N/M" | ✔ |
+| AV3 | Única unidad libre con purga pendiente | Aviso "Purga pendiente" | ✔ |
+| AV4 | Unidad en mantenimiento | La lista dice "en mantenimiento hasta …" y no la asigna | ✔ |
+
+Recorrido 2026-11-26 (Fase 4 y apartado de stock): por API (`prueba-integracion.sh`, 400/400) MT1–MT14, AV1–AV4, FE1–FE4 y el apartado. En vista con `qa-admin`: ficha de la Torre (41/50 en rojo, 10/50 en verde), enviar EQ-001-02 a mantenimiento con reserva (CIR-001-26 pasó a EQ-001-01 y se avisó), enviar la única libre (409 con el folio, sin cambios), preventivo (ciclo 41 → 0, uso n.º 41 puesto por el sistema, historial), tablero con Mantenimiento y su "libre a partir", al programar la Torre sin libres "ocupadas en CIR-001-26 · EQ-001-02 en mantenimiento hasta 1 dic" y el Morcelador con "Purga pendiente", purgar ahora (5/5 → 0/5), fuera de servicio y regreso, notas del modelo, correctivo que regresa la unidad a Disponible, ficha en móvil, y el apartado: con 8 de 10 sondas apartadas el formulario dice "stock 10 · disponibles 2" y recorta a 2; el listado de insumos muestra Apartadas y Disponibles.

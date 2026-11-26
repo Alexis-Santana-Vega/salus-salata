@@ -33,6 +33,7 @@ type Deps struct {
 	Equipos        *service.Equipos
 	Cirugias       *service.Cirugias
 	Disponibilidad *service.Disponibilidad
+	Mantenimiento  *service.Mantenimiento
 }
 
 func Setup(app *fiber.App, d Deps) {
@@ -69,7 +70,18 @@ func Setup(app *fiber.App, d Deps) {
 	crud(v1, "/doctores", admin, handler.DoctoresHandler{Svc: d.Doctores})
 	crud(v1, "/hospitales", admin, handler.HospitalesHandler{Svc: d.Hospitales})
 	crud(v1, "/insumos", admin, handler.InsumosHandler{Svc: d.Insumos})
-	crud(v1, "/equipos", admin, handler.EquiposHandler{Svc: d.Equipos})
+	eg := crud(v1, "/equipos", admin, handler.EquiposHandler{Svc: d.Equipos})
+
+	// --- Mantenimiento y semáforo (Sysadmin y Admin) ---
+	mant := handler.MantenimientoHandler{Svc: d.Mantenimiento}
+	eg.Get("/:id/ficha", mant.Ficha)
+	ug := v1.Group("/unidades", admin...)
+	ug.Get("/:id/usos", mant.Usos)
+	ug.Get("/:id/mantenimientos", mant.Historial)
+	ug.Post("/:id/mantenimientos", mant.Registrar)
+	ug.Post("/:id/envio-mantenimiento", mant.EnviarMantenimiento)
+	ug.Post("/:id/fuera-de-servicio", mant.FueraDeServicio)
+	ug.Post("/:id/regreso-a-servicio", mant.RegresarServicio)
 
 	// --- Cirugías (Sysadmin y Admin; sin DELETE: se cancelan) ---
 	cir := handler.CirugiasHandler{Svc: d.Cirugias}
@@ -117,12 +129,14 @@ type recurso interface {
 	Baja(fiber.Ctx) error
 }
 
-// crud registra las cinco rutas estándar de un catálogo bajo su grupo.
-func crud(r fiber.Router, ruta string, mw []any, h recurso) {
+// crud registra las cinco rutas estándar de un catálogo bajo su grupo y lo
+// devuelve (para rutas propias del recurso).
+func crud(r fiber.Router, ruta string, mw []any, h recurso) fiber.Router {
 	g := r.Group(ruta, mw...)
 	g.Get("", h.Listar)
 	g.Post("", h.Crear)
 	g.Get("/:id", h.Obtener)
 	g.Put("/:id", h.Actualizar)
 	g.Delete("/:id", h.Baja)
+	return g
 }

@@ -22,4 +22,6 @@ type Insumo struct {
 	BajoMinimo    bool      `json:"bajoMinimo"` // stock actual menor al mínimo
 	CreadoEn      time.Time `json:"creadoEn"`
 	ActualizadoEn time.Time `json:"actualizadoEn"`
+	Apartado      int       `json:"apartado"`   // piezas pedidas en cirugías programadas
+	Disponible    int       `json:"disponible"` // stock actual − apartado
 }

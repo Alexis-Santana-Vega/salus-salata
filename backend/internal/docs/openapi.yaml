@@ -32,6 +32,8 @@ tags:
     description: Iniciar y confirmar la entrega y la devolución, revisión por elemento, cierre y lista del día (Sysadmin y Admin)
   - name: Disponibilidad
     description: Unidades y técnicos libres en una ventana y tablero de unidades (Sysadmin y Admin)
+  - name: Mantenimiento
+    description: Ficha del equipo, semáforo de uso, purga, historial de mantenimiento y servicio de las unidades (Sysadmin y Admin)
 paths:
   /health:
     get:
@@ -472,6 +474,7 @@ paths:
     put:
       tags: [Insumos]
       summary: Editar un insumo
+      description: El stock no puede quedar por debajo de lo apartado en cirugías programadas (422 en `stockActual`).
       operationId: actualizarInsumo
       security: [{ bearer: [] }]
       requestBody: { $ref: '#/components/requestBodies/Insumo' }
@@ -558,6 +561,170 @@ paths:
         '409': { description: 'El equipo está reservado en una cirugía vigente (programada, en entrega o en hospital); el mensaje trae el folio', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
 
 
+  /equipos/{id}/ficha:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    get:
+      tags: [Mantenimiento]
+      summary: Ficha del modelo con sus unidades, ciclo, purga, servicio y estado
+      description: |
+        Datos del modelo (con `notas`), resumen por estado (`enUso` = en tránsito + en hospital; reservado cuenta como
+        disponible) y cada unidad activa por clave. Usos totales = usos previos + cirugías cerradas. Ciclo = usos totales
+        − uso n.º del último preventivo o correctivo; semáforo por porcentaje de `cicloMax`: hasta 40 % `VERDE`,
+        hasta 80 % `AMARILLO`, arriba `ROJO` (provisional). Purga (si el equipo la requiere): usos desde la última purga;
+        pendiente cuando llega a `purgaCada`. `estado` es el del tablero.
+      operationId: fichaEquipo
+      security: [{ bearer: [] }]
+      responses:
+        '200':
+          description: Ficha del modelo
+          content:
+            application/json:
+              schema: { type: object, properties: { data: { $ref: '#/components/schemas/FichaEquipo' } } }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+  /unidades/{id}/usos:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    get:
+      tags: [Mantenimiento]
+      summary: Historial de uso de la unidad (cirugías no canceladas, la más reciente primero)
+      operationId: usosUnidad
+      security: [{ bearer: [] }]
+      responses:
+        '200':
+          description: Cirugías de la unidad
+          content:
+            application/json:
+              schema: { type: object, properties: { data: { type: array, items: { $ref: '#/components/schemas/UsoCirugia' } } } }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+  /unidades/{id}/mantenimientos:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    get:
+      tags: [Mantenimiento]
+      summary: Historial de mantenimiento (el más reciente primero, por fecha y luego por registro)
+      operationId: mantenimientosUnidad
+      security: [{ bearer: [] }]
+      responses:
+        '200':
+          description: Mantenimientos de la unidad
+          content:
+            application/json:
+              schema: { type: object, properties: { data: { type: array, items: { $ref: '#/components/schemas/Mantenimiento' } } } }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+    post:
+      tags: [Mantenimiento]
+      summary: Registrar un mantenimiento (preventivo, correctivo o purga)
+      description: |
+        El uso n.º lo pone el sistema (usos totales al registrar). La fecha no puede ser futura (México) ni anterior al
+        alta de la unidad (422 en `fecha`); `PURGA` solo si el equipo requiere purga (422 en `tipo`). Un preventivo o
+        correctivo de una unidad en `MANTENIMIENTO` la regresa a `ACTIVA` en la misma transacción; la purga no cambia
+        el servicio ("Purgar ahora"). Unidad dada de baja → 404.
+      operationId: registrarMantenimiento
+      security: [{ bearer: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [tipo, fecha, responsable]
+              properties:
+                tipo: { type: string, enum: [PREVENTIVO, CORRECTIVO, PURGA] }
+                fecha: { type: string, format: date }
+                responsable: { type: string, maxLength: 120 }
+                costo: { type: [number, 'null'], minimum: 0, multipleOf: 0.01 }
+                notas: { type: string, maxLength: 500 }
+      responses:
+        '201':
+          description: Registro guardado
+          content:
+            application/json:
+              schema: { type: object, properties: { data: { $ref: '#/components/schemas/Mantenimiento' } } }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+  /unidades/{id}/envio-mantenimiento:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    post:
+      tags: [Mantenimiento]
+      summary: Enviar la unidad a mantenimiento hasta un regreso estimado
+      description: |
+        Solo desde `ACTIVA` (si no, 409); `regresoEstimado` ≥ hoy (422). No se permite si la unidad está en una cirugía
+        en entrega o en hospital (409). Mientras tanto no se asigna en ventanas cuya entrega es antes del fin del día
+        (México) del regreso estimado. Cada cirugía `PROGRAMADA` con esa unidad y entrega dentro del periodo pasa a
+        otra unidad libre del mismo modelo en la misma transacción; si alguna no tiene, **409 `CHOQUE`** con un
+        `details` por folio y no cambia nada. `reasignadas` dice qué folios cambiaron de unidad.
+      operationId: enviarMantenimiento
+      security: [{ bearer: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [regresoEstimado]
+              properties:
+                regresoEstimado: { type: string, format: date }
+                motivo: { type: string, maxLength: 200 }
+      responses:
+        '200': { $ref: '#/components/responses/CambioServicio' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+  /unidades/{id}/fuera-de-servicio:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    post:
+      tags: [Mantenimiento]
+      summary: Dejar la unidad fuera de servicio (indefinido)
+      description: |
+        Desde `ACTIVA` o `MANTENIMIENTO`; `motivo` obligatorio. Mismas reglas que el envío a mantenimiento, pero el
+        periodo es indefinido: todas sus cirugías `PROGRAMADA` pasan a otra unidad (o 409 `CHOQUE`).
+      operationId: fueraDeServicio
+      security: [{ bearer: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [motivo]
+              properties:
+                motivo: { type: string, maxLength: 200 }
+      responses:
+        '200': { $ref: '#/components/responses/CambioServicio' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+  /unidades/{id}/regreso-a-servicio:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    post:
+      tags: [Mantenimiento]
+      summary: Regresar la unidad a servicio (sin registrar mantenimiento)
+      description: Desde `MANTENIMIENTO` o `FUERA` a `ACTIVA` (si ya está activa, 409). `reasignadas` siempre va vacío.
+      operationId: regresoAServicio
+      security: [{ bearer: [] }]
+      responses:
+        '200': { $ref: '#/components/responses/CambioServicio' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+
   /cirugias:
     get:
       tags: [Cirugías]
@@ -601,6 +768,9 @@ paths:
         responde **409 `CHOQUE`** con un `details` por elemento (`field` = `equipos.N` o `personal.N`, mensaje con el folio) y no guarda.
         No hay confirmación: `confirmarChoques` ya no existe (si llega, se ignora).
         Si otra persona programa el mismo equipo al mismo tiempo, responde 409 `CONFLICT`: reintentar.
+        Insumos: no se piden más piezas de las disponibles (stock − apartado en otras cirugías programadas; al
+        reprogramar no cuenta la propia): 422 en `insumos[N].piezas` "Solo hay N disponibles de X (M apartadas en otras cirugías)".
+        Las unidades fuera de servicio o en mantenimiento en la ventana no se asignan.
       operationId: crearCirugia
       security: [{ bearer: [] }]
       requestBody: { $ref: '#/components/requestBodies/Cirugia' }
@@ -879,7 +1049,9 @@ paths:
       description: |
         Cada unidad activa (de modelos activos) ordenada por clave. Estado: `EN_TRANSITO` (cirugía `EN_ENTREGA`),
         `EN_HOSPITAL` (cirugía `EN_HOSPITAL`), `RESERVADO` (cirugía `PROGRAMADA` con entrega en los próximos 7 días,
-        provisional) o `DISPONIBLE`. Una cirugía cancelada no reserva.
+        provisional), `MANTENIMIENTO` (libre desde el fin del día de su regreso estimado), `FUERA` (fuera de servicio)
+        o `DISPONIBLE`. Prioridad: en tránsito / en hospital > fuera > mantenimiento > reservado > disponible.
+        Una cirugía cancelada no reserva.
       operationId: tableroUnidades
       security: [{ bearer: [] }]
       parameters:
@@ -983,6 +1155,7 @@ components:
               requierePurga: { type: boolean }
               purgaCada: { type: [integer, "null"], minimum: 1, description: "Obligatorio si requierePurga" }
               costoHora: { type: number, minimum: 0, multipleOf: 0.01, description: "Si cambia, se agrega una tarifa vigente desde hoy" }
+              notas: { type: string, maxLength: 500, description: "Opcional; vacío = sin notas" }
               unidades:
                 type: array
                 maxItems: 200
@@ -1111,9 +1284,10 @@ components:
               cantidad: { type: integer }
               costoHora: { type: number }
               numUnidades: { type: integer, description: Unidades activas del modelo }
-              unidades: { type: array, items: { type: object, properties: { unidadId: { type: string, format: uuid }, clave: { type: string } } } }
+              unidades: { type: array, items: { $ref: '#/components/schemas/PrevUnidad' }, description: "Asignadas: primero las que no están en rojo ni con purga pendiente; nunca una fuera de servicio o en mantenimiento en la ventana" }
               sinUnidad: { type: integer, description: Unidades pedidas que no tienen unidad libre }
               choques: { type: array, items: { type: string }, description: Folios que ocupan las unidades que faltaron }
+              avisos: { type: array, items: { type: string }, example: ["EQ-001-03: ciclo en rojo · 45/50", "EQ-004-01: purga pendiente"], description: "Asignadas en rojo o con purga pendiente (no bloquea)" }
         personal:
           type: array
           items:
@@ -1293,6 +1467,7 @@ components:
         cicloMax: { type: integer }
         requierePurga: { type: boolean }
         purgaCada: { type: [integer, "null"] }
+        notas: { type: [string, "null"] }
         costoHora: { type: number, description: Tarifa vigente hoy }
         tarifas: { type: array, items: { $ref: "#/components/schemas/Tarifa" }, description: "Historial (solo en el detalle)" }
         numUnidades: { type: integer, description: Unidades activas }
@@ -1313,6 +1488,8 @@ components:
         bajoMinimo: { type: boolean }
         creadoEn: { type: string, format: date-time }
         actualizadoEn: { type: string, format: date-time }
+        apartado: { type: integer, description: "Piezas pedidas en cirugías PROGRAMADA (al iniciar la entrega salen del stock y dejan de estar apartadas)" }
+        disponible: { type: integer, description: "stockActual − apartado" }
     Contacto:
       type: object
       required: [nombre]
@@ -1380,7 +1557,7 @@ components:
         nombre: { type: string }
     EstadoUnidad:
       type: string
-      enum: [DISPONIBLE, RESERVADO, EN_TRANSITO, EN_HOSPITAL]
+      enum: [DISPONIBLE, RESERVADO, EN_TRANSITO, EN_HOSPITAL, MANTENIMIENTO, FUERA]
     DispEquipo:
       type: object
       properties:
@@ -1390,17 +1567,20 @@ components:
         marcaModelo: { type: string }
         numUnidades: { type: integer, description: Unidades activas del modelo }
         libres: { type: integer }
-        unidadesLibres: { type: array, items: { type: object, properties: { unidadId: { type: string, format: uuid }, clave: { type: string } } } }
+        unidadesLibres: { type: array, items: { $ref: '#/components/schemas/PrevUnidad' } }
         ocupadas:
           type: array
-          description: Una entrada por unidad y cirugía que la ocupa en la ventana
+          description: "Una entrada por unidad y cirugía que la ocupa en la ventana, o una por unidad no disponible por servicio (folio y cirugiaId null, con motivo)"
           items:
-            type: object
-            properties:
-              unidadId: { type: string, format: uuid }
-              clave: { type: string, example: EQ-001-01 }
-              folio: { type: string, example: CIR-001-26 }
-              cirugiaId: { type: string, format: uuid }
+            allOf:
+              - type: object
+                properties:
+                  unidadId: { type: string, format: uuid }
+                  clave: { type: string, example: EQ-001-01 }
+                  folio: { type: [string, 'null'], example: CIR-001-26 }
+                  cirugiaId: { type: [string, 'null'], format: uuid }
+                  motivo: { type: [string, 'null'], example: "En mantenimiento hasta 30 nov", description: "\"En mantenimiento hasta …\" o \"Fuera de servicio\"; null si la ocupa una cirugía" }
+              - $ref: '#/components/schemas/SaludUnidad'
     DispTecnico:
       type: object
       properties:
@@ -1434,6 +1614,115 @@ components:
             folio: { type: string }
             entrega: { type: string, format: date-time }
             hospital: { type: string, description: Nombre del hospital }
+    SaludUnidad:
+      type: object
+      description: Ciclo y purga de la unidad, para avisar al asignarla
+      properties:
+        semaforo: { type: string, enum: [VERDE, AMARILLO, ROJO] }
+        cicloUsos: { type: integer }
+        cicloMax: { type: integer }
+        purgaPendiente: { type: boolean }
+    PrevUnidad:
+      allOf:
+        - type: object
+          properties:
+            unidadId: { type: string, format: uuid }
+            clave: { type: string, example: EQ-001-01 }
+        - $ref: '#/components/schemas/SaludUnidad'
+    Mantenimiento:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        tipo: { type: string, enum: [PREVENTIVO, CORRECTIVO, PURGA] }
+        fecha: { type: string, format: date }
+        usoNumero: { type: integer, description: Usos totales al registrar (lo pone el sistema) }
+        responsable: { type: string }
+        costo: { type: [number, 'null'] }
+        notas: { type: [string, 'null'] }
+        creadoPor: { type: string, description: Nombre de quien lo registró }
+        creadoEn: { type: string, format: date-time }
+    UsoCirugia:
+      type: object
+      properties:
+        cirugiaId: { type: string, format: uuid }
+        folio: { type: string }
+        estado: { $ref: '#/components/schemas/EstadoCirugia' }
+        fecha: { type: string, format: date }
+        entrega: { type: string, example: '09:00', description: Hora de México }
+        devolucion: { type: string, example: '12:00' }
+        hospital: { type: string }
+        doctor: { type: string }
+        horas: { type: integer, description: Horas de la ventana entrega → devolución }
+    FichaUnidad:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        clave: { type: string, example: EQ-001-01 }
+        numSerie: { type: string }
+        fechaAlta: { type: string, format: date }
+        usosPrevios: { type: integer }
+        usos: { type: integer, description: Usos previos + cirugías cerradas }
+        ciclo:
+          type: object
+          properties:
+            usos: { type: integer, description: Usos desde el último preventivo o correctivo }
+            max: { type: integer }
+            semaforo: { type: string, enum: [VERDE, AMARILLO, ROJO] }
+        purga:
+          type: [object, 'null']
+          description: null si el equipo no requiere purga
+          properties:
+            cada: { type: integer }
+            desde: { type: integer, description: Usos desde la última purga }
+            pendiente: { type: boolean }
+        servicio:
+          type: object
+          properties:
+            estado: { type: string, enum: [ACTIVA, MANTENIMIENTO, FUERA] }
+            desde: { type: [string, 'null'], format: date-time }
+            regresoEstimado: { type: [string, 'null'], format: date }
+            motivo: { type: [string, 'null'] }
+        estado: { $ref: '#/components/schemas/EstadoUnidad' }
+        hospital: { oneOf: [{ $ref: '#/components/schemas/HospitalRef' }, { type: 'null' }] }
+        cirugiaActual: { type: [object, 'null'], properties: { cirugiaId: { type: string, format: uuid }, folio: { type: string } } }
+        libreDesde: { type: [string, 'null'], format: date-time }
+        proximaReserva:
+          type: [object, 'null']
+          properties:
+            cirugiaId: { type: string, format: uuid }
+            folio: { type: string }
+            entrega: { type: string, format: date-time }
+            hospital: { type: string }
+        ultimoMantenimiento:
+          type: [object, 'null']
+          properties:
+            tipo: { type: string, enum: [PREVENTIVO, CORRECTIVO, PURGA] }
+            fecha: { type: string, format: date }
+            usoNumero: { type: integer }
+    FichaEquipo:
+      type: object
+      properties:
+        equipo:
+          type: object
+          properties:
+            id: { type: string, format: uuid }
+            clave: { type: string }
+            nombre: { type: string }
+            marcaModelo: { type: string }
+            costoHora: { type: number }
+            cicloMax: { type: integer }
+            requierePurga: { type: boolean }
+            purgaCada: { type: [integer, 'null'] }
+            notas: { type: [string, 'null'] }
+            numUnidades: { type: integer }
+        resumen:
+          type: object
+          properties:
+            disponibles: { type: integer, description: Disponibles y reservadas }
+            enUso: { type: integer, description: En tránsito y en hospital }
+            mantenimiento: { type: integer }
+            fuera: { type: integer }
+        unidades: { type: array, items: { $ref: '#/components/schemas/FichaUnidad' } }
     Puesto:
       type: string
       enum: [AYUDANTE, ENFERMERIA, ANESTESIOLOGIA, LOGISTICA, OTRO]
@@ -1500,13 +1789,25 @@ components:
                 [BAD_REQUEST, VALIDATION_ERROR, UNAUTHORIZED, INVALID_CREDENTIALS, PASSWORD_CHANGE_REQUIRED,
                  FORBIDDEN, NOT_FOUND, METHOD_NOT_ALLOWED, CONFLICT, PAYLOAD_TOO_LARGE,
                  UNSUPPORTED_MEDIA_TYPE, TOO_MANY_REQUESTS, INTERNAL_ERROR, SERVICE_UNAVAILABLE, CHOQUE, FALTAN_REVISAR]
-              description: "`CHOQUE` (409): al programar o reprogramar hay unidades o técnicos ocupados; `details` trae un aviso por elemento (`equipos.N` / `personal.N`) y no se guarda nada. `FALTAN_REVISAR` (409): se quiso confirmar una entrega o devolución con elementos sin revisar."
+              description: "`CHOQUE` (409): al programar o reprogramar hay unidades o técnicos ocupados; `details` trae un aviso por elemento (`equipos.N` / `personal.N`) y no se guarda nada; también al enviar una unidad a mantenimiento o fuera de servicio, alguna cirugía programada no tiene otra unidad libre (`details` por folio). `FALTAN_REVISAR` (409): se quiso confirmar una entrega o devolución con elementos sin revisar."
             message: { type: string }
             details:
               type: array
               items: { $ref: '#/components/schemas/FieldError' }
             requestId: { type: string }
   responses:
+    CambioServicio:
+      description: La unidad como sale en la ficha y los folios que pasaron a otra unidad
+      content:
+        application/json:
+          schema:
+            type: object
+            properties:
+              data:
+                type: object
+                properties:
+                  unidad: { $ref: "#/components/schemas/FichaUnidad" }
+                  reasignadas: { type: array, items: { type: string }, example: [CIR-004-26] }
     Cirugia:
       description: Cirugía
       content:

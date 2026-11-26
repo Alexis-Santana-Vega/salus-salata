@@ -2,6 +2,7 @@ package repository
 
 import (
 	"context"
+	"database/sql"
 	"time"
 
 	"salus/backend/internal/model"
@@ -17,7 +18,7 @@ func NewDisponibilidad(db DBTX) *Disponibilidad { return &Disponibilidad{db: db}
 type ModeloDisp struct {
 	ID                         model.ID
 	Clave, Nombre, MarcaModelo string
-	Unidades                   []model.PrevUnidad
+	Unidades                   []UnidadInfo
 }
 
 // Modelos devuelve los modelos activos (por nombre) con sus unidades activas.
@@ -30,7 +31,7 @@ func (r *Disponibilidad) Modelos(ctx context.Context) ([]*ModeloDisp, error) {
 	out := []*ModeloDisp{}
 	por := map[model.ID]*ModeloDisp{}
 	for rows.Next() {
-		m := &ModeloDisp{Unidades: []model.PrevUnidad{}}
+		m := &ModeloDisp{Unidades: []UnidadInfo{}}
 		if err := rows.Scan(&m.ID, &m.Clave, &m.Nombre, &m.MarcaModelo); err != nil {
 			rows.Close()
 			return nil, err
@@ -42,24 +43,16 @@ func (r *Disponibilidad) Modelos(ctx context.Context) ([]*ModeloDisp, error) {
 	if err := rows.Err(); err != nil {
 		return nil, err
 	}
-	rows, err = r.db.QueryContext(ctx, `
-		SELECT U.EQUIPO_ID, U.ID, U.CLAVE FROM EQUIPO_UNIDAD U JOIN EQUIPO E ON E.ID = U.EQUIPO_ID
-		WHERE U.ACTIVO = TRUE AND E.ACTIVO = TRUE ORDER BY U.CLAVE`)
+	unidades, err := NewMantenimientos(r.db).Unidades(ctx, nil)
 	if err != nil {
 		return nil, err
 	}
-	defer rows.Close()
-	for rows.Next() {
-		var eq model.ID
-		var u model.PrevUnidad
-		if err := rows.Scan(&eq, &u.UnidadID, &u.Clave); err != nil {
-			return nil, err
-		}
+	for eq, us := range unidades {
 		if m, ok := por[eq]; ok {
-			m.Unidades = append(m.Unidades, u)
+			m.Unidades = us
 		}
 	}
-	return out, rows.Err()
+	return out, nil
 }
 
 // Ocupacion: una cirugía no cancelada que ocupa la unidad en la ventana.
@@ -123,6 +116,8 @@ type UnidadTablero struct {
 	UnidadID, EquipoID               model.ID
 	Clave, EquipoClave, EquipoNombre string
 	Posicion, NumUnidades            int
+	Servicio                         string
+	Regreso                          *time.Time
 }
 
 // UnidadesActivas devuelve las unidades activas de modelos activos por clave;
@@ -137,7 +132,8 @@ func (r *Disponibilidad) UnidadesActivas(ctx context.Context, q string) ([]Unida
 	rows, err := r.db.QueryContext(ctx, `
 		SELECT U.ID, U.CLAVE, E.ID, E.CLAVE, E.NOMBRE,
 		       (SELECT COUNT(*) FROM EQUIPO_UNIDAD X WHERE X.EQUIPO_ID = E.ID AND X.ACTIVO = TRUE AND X.CLAVE <= U.CLAVE),
-		       (SELECT COUNT(*) FROM EQUIPO_UNIDAD X WHERE X.EQUIPO_ID = E.ID AND X.ACTIVO = TRUE)
+		       (SELECT COUNT(*) FROM EQUIPO_UNIDAD X WHERE X.EQUIPO_ID = E.ID AND X.ACTIVO = TRUE),
+		       U.SERVICIO, U.REGRESO_ESTIMADO
 		FROM EQUIPO_UNIDAD U JOIN EQUIPO E ON E.ID = U.EQUIPO_ID
 		WHERE U.ACTIVO = TRUE AND E.ACTIVO = TRUE`+where+` ORDER BY U.CLAVE`, args...)
 	if err != nil {
@@ -147,8 +143,13 @@ func (r *Disponibilidad) UnidadesActivas(ctx context.Context, q string) ([]Unida
 	out := []UnidadTablero{}
 	for rows.Next() {
 		var u UnidadTablero
-		if err := rows.Scan(&u.UnidadID, &u.Clave, &u.EquipoID, &u.EquipoClave, &u.EquipoNombre, &u.Posicion, &u.NumUnidades); err != nil {
+		var regreso sql.NullTime
+		if err := rows.Scan(&u.UnidadID, &u.Clave, &u.EquipoID, &u.EquipoClave, &u.EquipoNombre, &u.Posicion, &u.NumUnidades, &u.Servicio, &regreso); err != nil {
 			return nil, err
+		}
+		if regreso.Valid {
+			t := regreso.Time
+			u.Regreso = &t
 		}
 		out = append(out, u)
 	}
@@ -164,8 +165,13 @@ type UsoUnidad struct {
 }
 
 // UsosUnidades: por unidad activa, sus cirugías en entrega o en hospital y
-// las programadas con entrega desde ahora, por entrega. Una consulta.
-func (r *Disponibilidad) UsosUnidades(ctx context.Context, ahora time.Time) (map[model.ID][]UsoUnidad, error) {
+// las programadas con entrega desde ahora, por entrega; equipo (si no es
+// cero) se limita a sus unidades. Una consulta.
+func (r *Disponibilidad) UsosUnidades(ctx context.Context, ahora time.Time, equipo model.ID) (map[model.ID][]UsoUnidad, error) {
+	delEquipo, args := ``, []any{ahora}
+	if !equipo.IsZero() {
+		delEquipo, args = ` AND U.EQUIPO_ID = ?`, append(args, equipo)
+	}
 	rows, err := r.db.QueryContext(ctx, `
 		SELECT CE.UNIDAD_ID, C.ID, C.FOLIO, C.ESTADO, C.ENTREGA, C.DEVOLUCION, H.ID, H.CLAVE, H.NOMBRE
 		FROM CIRUGIA_EQUIPO CE
@@ -173,8 +179,8 @@ func (r *Disponibilidad) UsosUnidades(ctx context.Context, ahora time.Time) (map
 		JOIN HOSPITAL H ON H.ID = C.HOSPITAL_ID
 		JOIN EQUIPO_UNIDAD U ON U.ID = CE.UNIDAD_ID
 		WHERE U.ACTIVO = TRUE
-		  AND (C.ESTADO IN ('EN_ENTREGA', 'EN_HOSPITAL') OR (C.ESTADO = 'PROGRAMADA' AND C.ENTREGA >= ?))
-		ORDER BY C.ENTREGA, C.FOLIO`, ahora)
+		  AND (C.ESTADO IN ('EN_ENTREGA', 'EN_HOSPITAL') OR (C.ESTADO = 'PROGRAMADA' AND C.ENTREGA >= ?))`+delEquipo+`
+		ORDER BY C.ENTREGA, C.FOLIO`, args...)
 	if err != nil {
 		return nil, err
 	}

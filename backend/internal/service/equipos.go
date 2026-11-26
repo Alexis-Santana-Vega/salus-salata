@@ -24,6 +24,7 @@ type DatosEquipo struct {
 	RequierePurga       bool
 	PurgaCada           *int
 	CostoHora           float64
+	Notas               string        // opcional; vacío = sin notas
 	Unidades            []DatosUnidad // estado completo: las guardadas que falten se dan de baja
 }
 
@@ -38,6 +39,9 @@ type DatosUnidad struct {
 func (d DatosEquipo) modelo(id model.ID) model.Equipo {
 	e := model.Equipo{ID: id, Nombre: limpiar(d.Nombre), MarcaModelo: limpiar(d.MarcaModelo),
 		CicloMax: d.CicloMax, RequierePurga: d.RequierePurga}
+	if n := limpiar(d.Notas); n != "" {
+		e.Notas = &n
+	}
 	if d.RequierePurga {
 		e.PurgaCada = d.PurgaCada // sin purga no se guarda "cada cuántos"
 	}

@@ -81,6 +81,7 @@ func (h DisponibilidadHandler) Tecnicos(c fiber.Ctx) error {
 
 var estadosUnidad = map[string]bool{
 	model.UnidadDisponible: true, model.UnidadReservado: true, model.UnidadEnTransito: true, model.UnidadEnHospital: true,
+	model.UnidadMantenimiento: true, model.UnidadFuera: true,
 }
 
 // Unidades: GET /api/v1/disponibilidad/unidades?estado=&q= (tablero).

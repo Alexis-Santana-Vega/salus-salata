@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Pruebas de integración: todo a través de nginx (puerta única). Cubre el
 # paso 0.6, los catálogos de la Fase 1, las cirugías de la Fase 2 y las
-# entregas y devoluciones de la Fase 3.
+# entregas y devoluciones de la Fase 3 y el mantenimiento de la Fase 4.
 # Uso: bash scripts/prueba-integracion.sh   (con docker compose arriba)
 # Lee la contraseña inicial de .env sin imprimirla. Al final deja la base
 # como estaba: borra usuarios, sesiones y auditoría de prueba para que el
@@ -71,6 +71,7 @@ DELETE FROM CIRUGIA_EQUIPO;
 DELETE FROM CIRUGIA_PERSONAL;
 DELETE FROM CIRUGIA;
 DELETE FROM CONSECUTIVO;
+DELETE FROM MANTENIMIENTO;
 DELETE FROM EQUIPO_UNIDAD;
 DELETE FROM TARIFA_EQUIPO;
 DELETE FROM EQUIPO;
@@ -363,7 +364,7 @@ echo "Disponibilidad (C16, T5)"
 DI=$F/api/v1/disponibilidad
 # Estado: CIR-001 (12-10 06:00–09:00, Torre -01, Tecnico Dos) y CIR-002 (12-10 15:00–17:00, Torre -01); CIR-003 cancelada.
 probar "equipos 08:00 → 16:00: Torre sin libres" 1 "$(cod -H "$AU" "$DI/equipos?desde=2026-12-10T08:00&hasta=2026-12-10T16:00" >/dev/null; grep -c '"nombre":"Torre de Laparoscopia","marcaModelo":"Karl Storz","numUnidades":1,"libres":0,"unidadesLibres":\[\]' $T/r)"
-probar "T5 las ocupadas traen unidad y folio (CIR-001 y CIR-002)" 1 "$(grep -cE "\"ocupadas\":\[\{\"unidadId\":\"[^\"]+\",\"clave\":\"EQ-[0-9]+-01\",\"folio\":\"CIR-001-$AA\",\"cirugiaId\":\"$C1ID\"\},\{[^}]*\"folio\":\"CIR-002-$AA\"" $T/r)"
+probar "T5 las ocupadas traen unidad y folio (CIR-001 y CIR-002)" 1 "$(grep -cE "\"ocupadas\":\[\{\"unidadId\":\"[^\"]+\",\"clave\":\"EQ-[0-9]+-01\",\"folio\":\"CIR-001-$AA\",\"cirugiaId\":\"$C1ID\",\"motivo\":null,\"semaforo\":\"VERDE\"[^}]*\},\{[^}]*\"folio\":\"CIR-002-$AA\"" $T/r)"
 probar "C16 la Lámpara tiene 2 libres de 2" 1 "$(grep -c '"nombre":"Lampara Quirurgica","marcaModelo":"Gimmi","numUnidades":2,"libres":2' $T/r)"
 probar "solo modelos activos (la Lámpara LED dada de baja no sale)" 0 "$(grep -c 'LX-300' $T/r)"
 probar "excluir la cirugía que se reprograma (cirugiaId)" "0 1" "$(cod -H "$AU" "$DI/equipos?desde=2026-12-10T08:00&hasta=2026-12-10T16:00&cirugiaId=$C1ID" >/dev/null; grep -c "CIR-001-$AA" $T/r) $(grep -c "CIR-002-$AA" $T/r)"
@@ -388,7 +389,7 @@ probar "T3 lámpara -02 Disponible (libre ahora, sin reserva)" 1 "$(grep -cE "\"
 probar "T3/T6 Torre Disponible (la cancelada no reserva; la del 10 de dic queda como próxima)" 1 "$(grep -cE "\"equipoNombre\":\"Torre de Laparoscopia\",\"posicion\":1,\"numUnidades\":1,\"estado\":\"DISPONIBLE\",\"hospital\":null,\"cirugiaActual\":null,\"libreDesde\":null,\"proximaReserva\":\{\"cirugiaId\":\"$C1ID\",\"folio\":\"CIR-001-$AA\",\"entrega\":\"2026-12-10T12:00:00Z\",\"hospital\":\"Hospital Cirugias Pachuca\"\}" $T/r)"
 probar "T4 filtro estado=RESERVADO → 1" 1 "$(cod -H "$AU" "$DI/unidades?estado=RESERVADO" >/dev/null; grep -o '"unidadId"' $T/r | wc -l | tr -d ' ')"
 probar "T4 filtro estado=DISPONIBLE → 2" 2 "$(cod -H "$AU" "$DI/unidades?estado=DISPONIBLE" >/dev/null; grep -o '"unidadId"' $T/r | wc -l | tr -d ' ')"
-probar "estado fuera de la lista → 422" 422 "$(cod -H "$AU" "$DI/unidades?estado=MANTENIMIENTO")"
+probar "estado fuera de la lista → 422" 422 "$(cod -H "$AU" "$DI/unidades?estado=BORRADO")"
 probar "buscar por modelo sin acentos (?q=LAMPARA) → 2" 2 "$(cod -H "$AU" "$DI/unidades?q=LAMPARA" >/dev/null; grep -o '"unidadId"' $T/r | wc -l | tr -d ' ')"
 probar "buscar por clave de unidad conserva posición y total" 1 "$(cod -H "$AU" "$DI/unidades?q=-02" >/dev/null; grep -c '"posicion":2,"numUnidades":2' $T/r)"
 
@@ -403,10 +404,10 @@ cod -H "$AU" -H "$J" -d '{"descripcion":"Sutura Vicryl","unidad":"PIEZA","precio
 stock() { cod -H "$AU" $IC/$SUT >/dev/null; grep -oE '"stockActual":[0-9]+' $T/r | cut -d: -f2; }
 probar "programar hoy 06:00 → 09:00 con monitor, 3 suturas y técnico → 201" 201 "$(cod -H "$AU" -H "$J" -d "$(cir $HOY 06:00 07:00 08:00 09:00 "{\"equipoId\":\"$EQM\",\"cantidad\":1}" "{\"insumoId\":\"$SUT\",\"piezas\":3}" "\"$T1\"")" $CI)"
 XID=$(id1); XF=$(grep -oE '"folio":"[^"]+"' $T/r | head -1 | cut -d'"' -f4)
-probar "programar más piezas que el stock → 422 en insumos[0].piezas" 1 "$(cod -H "$AU" -H "$J" -d "$(cir $AYER 10:00 11:00 12:00 13:00 "" "{\"insumoId\":\"$SUT\",\"piezas\":6}" "")" $CI >/dev/null; grep -c '"field":"insumos\[0\].piezas","message":"Solo hay 5 en stock de Sutura Vicryl"' $T/r)"
+probar "programar más piezas que las disponibles (5 − 3 apartadas) → 422 en insumos[0].piezas" 1 "$(cod -H "$AU" -H "$J" -d "$(cir $AYER 10:00 11:00 12:00 13:00 "" "{\"insumoId\":\"$SUT\",\"piezas\":6}" "")" $CI >/dev/null; grep -c '"field":"insumos\[0\].piezas","message":"Solo hay 2 disponibles de Sutura Vicryl (3 apartadas en otras cirug' $T/r)"
 # Se programa con stock suficiente y luego otra salida lo baja (caso real de ED5).
-echo "UPDATE INSUMO SET STOCK_ACTUAL = 6 WHERE DESCRIPCION = 'Sutura Vicryl'; COMMIT;" | sql >/dev/null
-probar "ayer, 6 suturas (con stock 6) → 201" 201 "$(cod -H "$AU" -H "$J" -d "$(cir $AYER 10:00 11:00 12:00 13:00 "" "{\"insumoId\":\"$SUT\",\"piezas\":6}" "")" $CI)"
+echo "UPDATE INSUMO SET STOCK_ACTUAL = 9 WHERE DESCRIPCION = 'Sutura Vicryl'; COMMIT;" | sql >/dev/null
+probar "ayer, 6 suturas (con stock 9 y 3 apartadas) → 201" 201 "$(cod -H "$AU" -H "$J" -d "$(cir $AYER 10:00 11:00 12:00 13:00 "" "{\"insumoId\":\"$SUT\",\"piezas\":6}" "")" $CI)"
 YID=$(id1); YF=$(grep -oE '"folio":"[^"]+"' $T/r | head -1 | cut -d'"' -f4)
 echo "UPDATE INSUMO SET STOCK_ACTUAL = 5 WHERE DESCRIPCION = 'Sutura Vicryl'; COMMIT;" | sql >/dev/null
 probar "la ficha nueva no trae entrega, devolución ni cotización final" 1 "$(cod -H "$AU" $CI/$XID >/dev/null; grep -c '"registroEntrega":null,"registroDevolucion":null,"cerradaEn":null,"cerradaPor":null,"cotizacionFinal":null' $T/r)"
@@ -490,6 +491,121 @@ probar "ED15 los usos de la unidad suben 1 (2 → 3)" 1 "$(cod -H "$AU" $EC/$EQM
 probar "cerrar otra vez → 409" 409 "$(cod -H "$AU" -H "$J" -d '{}' $CI/$XID/cierre)"
 probar "el CHECK de la base rechaza un elemento con dos renglones" 1 "$(printf "UPDATE CHECKLIST_ITEM SET CIRUGIA_INSUMO_ID = (SELECT FIRST 1 ID FROM CIRUGIA_INSUMO) WHERE TIPO = 'EQUIPO';\nROLLBACK;\n" | sql 2>&1 | grep -c CK_CHECKLIST_ITEM_TIPO)"
 
+reiniciar_limites
+echo "Mantenimiento y semáforo (MT1–MT12, MT14, AV1–AV4, FE)"
+UN=$F/api/v1/unidades
+dia() { date -d "+$1 days" +%F; }
+MESES=(ene feb mar abr may jun jul ago sep oct nov dic)
+# Una unidad de la ficha del modelo $2 (un objeto por línea).
+fu() { cod -H "$AU" $EC/$2/ficha >/dev/null; sed 's/},{"id":/}\n{"id":/g' $T/r | grep "\"clave\":\"$1\""; }
+uid() { sel "SELECT UUID_TO_CHAR(ID) FROM EQUIPO_UNIDAD WHERE CLAVE = '$1';" | tr 'A-F' 'a-f'; }
+usos() { echo "UPDATE EQUIPO_UNIDAD SET USOS_PREVIOS = $2 WHERE CLAVE = '$1'; COMMIT;" | sql >/dev/null; }
+probar "modelo con 3 unidades, purga cada 5 y notas → 201" 1 "$(cod -H "$AU" -H "$J" -d '{"nombre":"Bisturi Armonico","marcaModelo":"Ethicon","cicloMax":50,"requierePurga":true,"purgaCada":5,"costoHora":400,"notas":"Revisar cable","unidades":[{"fechaAlta":"2026-01-15","usosPrevios":0},{"fechaAlta":"2026-01-15","usosPrevios":0},{"fechaAlta":"2026-01-15","usosPrevios":0}]}' $EC >/dev/null; grep -c '"notas":"Revisar cable"' $T/r)"
+EQB=$(id1); BCL=$(grep -oE '"clave":"EQ-[0-9]+"' $T/r | head -1 | cut -d'"' -f4)
+B1=$(uid $BCL-01); B2=$(uid $BCL-02); B3=$(uid $BCL-03)
+probar "FE4 notas con < → 422" 422 "$(cod -X PUT -H "$AU" -H "$J" -d '{"nombre":"Bisturi Armonico","marcaModelo":"Ethicon","cicloMax":50,"requierePurga":true,"purgaCada":5,"costoHora":400,"notas":"<b>x</b>"}' $EC/$EQB)"
+usos $BCL-01 41; usos $BCL-02 20; usos $BCL-03 21
+probar "FE1 ficha → 200 con el modelo y sus notas" 1 "$(cod -H "$AU" $EC/$EQB/ficha >/dev/null; grep -c "^{\"data\":{\"equipo\":{\"id\":\"$EQB\",\"clave\":\"$BCL\",\"nombre\":\"Bisturi Armonico\",\"marcaModelo\":\"Ethicon\",\"costoHora\":400,\"cicloMax\":50,\"requierePurga\":true,\"purgaCada\":5,\"notas\":\"Revisar cable\",\"numUnidades\":3},\"resumen\":{\"disponibles\":3,\"enUso\":0,\"mantenimiento\":0,\"fuera\":0}" $T/r)"
+probar "MT1 41 usos (ciclo 50) → rojo · 41/50, purga pendiente" 1 "$(fu $BCL-01 $EQB | grep -c '"usosPrevios":41,"usos":41,"ciclo":{"usos":41,"max":50,"semaforo":"ROJO"},"purga":{"cada":5,"desde":41,"pendiente":true},"servicio":{"estado":"ACTIVA","desde":null,"regresoEstimado":null,"motivo":null},"estado":"DISPONIBLE"')"
+probar "MT2 20 usos → verde" 1 "$(fu $BCL-02 $EQB | grep -c '"ciclo":{"usos":20,"max":50,"semaforo":"VERDE"}')"
+probar "MT2 21 usos → amarillo" 1 "$(fu $BCL-03 $EQB | grep -c '"ciclo":{"usos":21,"max":50,"semaforo":"AMARILLO"}')"
+usos $BCL-03 40
+probar "MT2 40 usos → amarillo" 1 "$(fu $BCL-03 $EQB | grep -c '"ciclo":{"usos":40,"max":50,"semaforo":"AMARILLO"}')"
+usos $BCL-03 21
+probar "FE2 sin mantenimientos: último mantenimiento null" 1 "$(fu $BCL-02 $EQB | grep -c '"ultimoMantenimiento":null')"
+probar "MT4 fecha futura → 422 en fecha" 1 "$(cod -H "$AU" -H "$J" -d "{\"tipo\":\"PREVENTIVO\",\"fecha\":\"$(dia 1)\",\"responsable\":\"Taller Medico\"}" $UN/$B1/mantenimientos >/dev/null; grep -c '"field":"fecha","message":"La fecha no puede ser futura"' $T/r)"
+probar "MT4 costo negativo → 422 en costo" 1 "$(cod -H "$AU" -H "$J" -d "{\"tipo\":\"PREVENTIVO\",\"fecha\":\"$HOY\",\"responsable\":\"Taller Medico\",\"costo\":-1}" $UN/$B1/mantenimientos >/dev/null; grep -c '"field":"costo"' $T/r)"
+probar "MT4 costo con 3 decimales → 422" 422 "$(cod -H "$AU" -H "$J" -d "{\"tipo\":\"PREVENTIVO\",\"fecha\":\"$HOY\",\"responsable\":\"Taller Medico\",\"costo\":1.005}" $UN/$B1/mantenimientos)"
+probar "MT4 tipo inválido → 422 en tipo" 1 "$(cod -H "$AU" -H "$J" -d "{\"tipo\":\"LIMPIEZA\",\"fecha\":\"$HOY\",\"responsable\":\"Taller Medico\"}" $UN/$B1/mantenimientos >/dev/null; grep -c '"field":"tipo"' $T/r)"
+probar "MT4 fecha antes del alta → 422 en fecha" 1 "$(cod -H "$AU" -H "$J" -d "{\"tipo\":\"PREVENTIVO\",\"fecha\":\"2025-12-31\",\"responsable\":\"Taller Medico\"}" $UN/$B1/mantenimientos >/dev/null; grep -c '"field":"fecha"' $T/r)"
+probar "MT4 sin responsable → 422 en responsable" 1 "$(cod -H "$AU" -H "$J" -d "{\"tipo\":\"PREVENTIVO\",\"fecha\":\"$HOY\",\"responsable\":\"  \"}" $UN/$B1/mantenimientos >/dev/null; grep -c '"field":"responsable"' $T/r)"
+probar "unidad inexistente → 404" 404 "$(cod -H "$AU" -H "$J" -d "{\"tipo\":\"PREVENTIVO\",\"fecha\":\"$HOY\",\"responsable\":\"Taller Medico\"}" $UN/0193f1c2-0000-7000-8000-000000000000/mantenimientos)"
+probar "MT5 20 usos sin purgas → purga pendiente" 1 "$(fu $BCL-02 $EQB | grep -c '"purga":{"cada":5,"desde":20,"pendiente":true}')"
+probar "MT5 purgar ahora → 201 con uso n.º 20" 1 "$(cod -H "$AU" -H "$J" -d "{\"tipo\":\"PURGA\",\"fecha\":\"$HOY\",\"responsable\":\"Taller Medico\",\"costo\":150.5}" $UN/$B2/mantenimientos >/dev/null; grep -c "\"tipo\":\"PURGA\",\"fecha\":\"$HOY\",\"usoNumero\":20,\"responsable\":\"Taller Medico\",\"costo\":150.5,\"notas\":null,\"creadoPor\":\"[^\"]\+\"" $T/r)"
+probar "MT5 el contador de purga vuelve a 0 y el ciclo no cambia" 1 "$(fu $BCL-02 $EQB | grep -c '"ciclo":{"usos":20,"max":50,"semaforo":"VERDE"},"purga":{"cada":5,"desde":0,"pendiente":false}')"
+probar "FE2 último mantenimiento: la purga" 1 "$(fu $BCL-02 $EQB | grep -c "\"ultimoMantenimiento\":{\"tipo\":\"PURGA\",\"fecha\":\"$HOY\",\"usoNumero\":20}")"
+
+reiniciar_limites
+D1=$(dia 3); R5=$(dia 5); R6=$(dia 6)
+BIS="{\"equipoId\":\"$EQB\",\"cantidad\":1}"
+probar "AV1 rojo (-01), verde (-02) y amarillo con purga (-03): la vista previa asigna la verde sin avisos" 1 "$(cod -H "$AU" -H "$J" -d "$(cir $D1 09:00 10:00 11:00 12:00 "$BIS" "" "")" $CI/previsualizacion >/dev/null; grep -c "\"unidades\":\[{\"unidadId\":\"$B2\",\"clave\":\"$BCL-02\",\"semaforo\":\"VERDE\",\"cicloUsos\":20,\"cicloMax\":50,\"purgaPendiente\":false}\],\"sinUnidad\":0,\"choques\":\[\],\"avisos\":\[\]" $T/r)"
+probar "AV1 al programar se asigna la verde" 1 "$(cod -H "$AU" -H "$J" -d "$(cir $D1 09:00 10:00 11:00 12:00 "$BIS" "" "")" $CI >/dev/null; grep -c "\"unidadClave\":\"$BCL-02\"" $T/r)"
+CB1=$(id1); CB1F=$(grep -oE '"folio":"[^"]+"' $T/r | head -1 | cut -d'"' -f4)
+probar "AV2 quedan la roja y la de purga: asigna la roja (por clave) con aviso de ciclo y purga" 1 "$(cod -H "$AU" -H "$J" -d "$(cir $D1 09:00 10:00 11:00 12:00 "$BIS" "" "")" $CI/previsualizacion >/dev/null; grep -c "\"clave\":\"$BCL-01\",\"semaforo\":\"ROJO\",\"cicloUsos\":41,\"cicloMax\":50,\"purgaPendiente\":true}\],\"sinUnidad\":0,\"choques\":\[\],\"avisos\":\[\"$BCL-01: ciclo en rojo · 41/50\",\"$BCL-01: purga pendiente\"\]" $T/r)"
+probar "programar con la roja → 201 (el aviso no bloquea)" 1 "$(cod -H "$AU" -H "$J" -d "$(cir $D1 09:00 10:00 11:00 12:00 "$BIS" "" "")" $CI >/dev/null; grep -c "\"unidadClave\":\"$BCL-01\"" $T/r)"
+CB2=$(id1)
+probar "AV3 única libre con purga pendiente → aviso \"purga pendiente\"" 1 "$(cod -H "$AU" -H "$J" -d "$(cir $D1 09:00 10:00 11:00 12:00 "$BIS" "" "")" $CI/previsualizacion >/dev/null; grep -c "\"clave\":\"$BCL-03\",\"semaforo\":\"AMARILLO\",\"cicloUsos\":21,\"cicloMax\":50,\"purgaPendiente\":true}\],\"sinUnidad\":0,\"choques\":\[\],\"avisos\":\[\"$BCL-03: purga pendiente\"\]" $T/r)"
+probar "disponibilidad: las libres traen su semáforo" 1 "$(cod -H "$AU" "$DI/equipos?desde=${D1}T09:00&hasta=${D1}T12:00" >/dev/null; grep -c "\"unidadesLibres\":\[{\"unidadId\":\"$B3\",\"clave\":\"$BCL-03\",\"semaforo\":\"AMARILLO\",\"cicloUsos\":21,\"cicloMax\":50,\"purgaPendiente\":true}\]" $T/r)"
+probar "MT9/regreso: regresar a servicio una unidad activa → 409" 409 "$(cod -H "$AU" -H "$J" -d '{}' $UN/$B2/regreso-a-servicio)"
+probar "MT6 regreso antes de hoy → 422 en regresoEstimado" 1 "$(cod -H "$AU" -H "$J" -d "{\"regresoEstimado\":\"$AYER\"}" $UN/$B2/envio-mantenimiento >/dev/null; grep -c '"field":"regresoEstimado"' $T/r)"
+probar "MT7 enviar a mantenimiento la -02 (reservada en $CB1F, la -03 libre) → 200 y se reasigna" 1 "$(cod -H "$AU" -H "$J" --data-binary "$(cuerpo "{\"regresoEstimado\":\"$R5\",\"motivo\":\"Calibracion\"}")" $UN/$B2/envio-mantenimiento >/dev/null; grep -c "\"servicio\":{\"estado\":\"MANTENIMIENTO\",\"desde\":\"[^\"]\+\",\"regresoEstimado\":\"$R5\",\"motivo\":\"Calibracion\"},\"estado\":\"MANTENIMIENTO\".*\"reasignadas\":\[\"$CB1F\"\]" $T/r)"
+probar "MT7 la cirugía pasó a la -03" 1 "$(cod -H "$AU" $CI/$CB1 >/dev/null; grep -c "\"unidadClave\":\"$BCL-03\"" $T/r)"
+probar "enviar otra vez a mantenimiento → 409" 409 "$(cod -H "$AU" -H "$J" -d "{\"regresoEstimado\":\"$R5\"}" $UN/$B2/envio-mantenimiento)"
+probar "MT8 enviar la -03 sin otra libre → 409 CHOQUE con el folio" 1 "$(cod -H "$AU" -H "$J" -d "{\"regresoEstimado\":\"$R5\"}" $UN/$B3/envio-mantenimiento >/dev/null; grep -c "\"code\":\"CHOQUE\".*\"details\":\[{\"field\":\"$CB1F\",\"message\":\"$CB1F: no hay otra unidad libre de Bisturi Armonico en su horario\"}\]" $T/r)"
+probar "MT8 nada cambió: la -03 sigue activa y con la cirugía" "1 1" "$(fu $BCL-03 $EQB | grep -c '"servicio":{"estado":"ACTIVA"') $(cod -H "$AU" $CI/$CB1 >/dev/null; grep -c "\"unidadClave\":\"$BCL-03\"" $T/r)"
+M5=$(date -d "+5 days" +%-m); DIA5=$(date -d "+5 days" +%-d)
+probar "MT6/AV4 disponibilidad antes del regreso: la -02 \"En mantenimiento hasta $DIA5 ${MESES[$((M5-1))]}\" sin folio" 1 "$(cod -H "$AU" "$DI/equipos?desde=${R5}T20:00&hasta=${R5}T22:00" >/dev/null; grep -c "{\"unidadId\":\"$B2\",\"clave\":\"$BCL-02\",\"folio\":null,\"cirugiaId\":null,\"motivo\":\"En mantenimiento hasta $DIA5 ${MESES[$((M5-1))]}\",\"semaforo\":\"VERDE\"" $T/r)"
+probar "MT6 al día siguiente del regreso la -02 ya está libre" 1 "$(cod -H "$AU" "$DI/equipos?desde=${R6}T09:00&hasta=${R6}T10:00" >/dev/null; grep -c "\"unidadesLibres\":\[[^]]*\"unidadId\":\"$B2\"" $T/r)"
+probar "MT6/AV4 la vista previa antes del regreso no la asigna (solo la -03)" "0 1" "$(cod -H "$AU" -H "$J" -d "$(cir $R5 09:00 10:00 11:00 12:00 "{\"equipoId\":\"$EQB\",\"cantidad\":2}" "" "")" $CI/previsualizacion >/dev/null; grep -c "\"clave\":\"$BCL-02\"" $T/r) $(grep -c '"sinUnidad":0' $T/r)"
+probar "MT12 tablero: la -02 en Mantenimiento, libre al terminar su regreso" 1 "$(cod -H "$AU" "$DI/unidades?estado=MANTENIMIENTO" >/dev/null; grep -c "\"clave\":\"$BCL-02\",[^}]*\"estado\":\"MANTENIMIENTO\",\"hospital\":null,\"cirugiaActual\":null,\"libreDesde\":\"${R6}T06:00:00Z\"" $T/r)"
+probar "FE1 resumen: 2 disponibles y 1 en mantenimiento" 1 "$(cod -H "$AU" $EC/$EQB/ficha >/dev/null; grep -c '"resumen":{"disponibles":2,"enUso":0,"mantenimiento":1,"fuera":0}' $T/r)"
+
+reiniciar_limites
+probar "MT10 preventivo de la -02 en mantenimiento → 201 con uso n.º 20" 1 "$(cod -H "$AU" -H "$J" --data-binary "$(cuerpo "{\"tipo\":\"PREVENTIVO\",\"fecha\":\"$HOY\",\"responsable\":\"Taller Médico\",\"costo\":1200,\"notas\":\"Cambio de cable\"}")" $UN/$B2/mantenimientos >/dev/null; grep -c "\"tipo\":\"PREVENTIVO\",\"fecha\":\"$HOY\",\"usoNumero\":20,\"responsable\":\"Taller M[^\"]*dico\",\"costo\":1200,\"notas\":\"Cambio de cable\"" $T/r)"
+probar "MT10 vuelve a activa (sin regreso ni motivo) y a Disponible" 1 "$(fu $BCL-02 $EQB | grep -c '"servicio":{"estado":"ACTIVA","desde":null,"regresoEstimado":null,"motivo":null},"estado":"DISPONIBLE"')"
+probar "MT14 historial: el más reciente primero (preventivo y luego purga)" 1 "$(cod -H "$AU" $UN/$B2/mantenimientos >/dev/null; grep -c "^{\"data\":\[{\"id\":\"[^\"]\+\",\"tipo\":\"PREVENTIVO\",\"fecha\":\"$HOY\",\"usoNumero\":20,\"responsable\":\"Taller M[^\"]*dico\",\"costo\":1200,[^}]*},{\"id\":\"[^\"]\+\",\"tipo\":\"PURGA\",\"fecha\":\"$HOY\",\"usoNumero\":20,\"responsable\":\"Taller Medico\",\"costo\":150.5" $T/r)"
+probar "MT3 correctivo de la -01 (41 usos) → uso n.º 41" 1 "$(cod -H "$AU" -H "$J" -d "{\"tipo\":\"CORRECTIVO\",\"fecha\":\"$AYER\",\"responsable\":\"Taller Medico\"}" $UN/$B1/mantenimientos >/dev/null; grep -c '"tipo":"CORRECTIVO","fecha":"'$AYER'","usoNumero":41' $T/r)"
+probar "MT3 el ciclo vuelve a 0 y el semáforo a verde (los usos totales siguen en 41)" 1 "$(fu $BCL-01 $EQB | grep -c '"usosPrevios":41,"usos":41,"ciclo":{"usos":0,"max":50,"semaforo":"VERDE"}')"
+probar "FE3 historial de uso de la -03: la cirugía con folio, fecha, hospital, doctor y horas" 1 "$(cod -H "$AU" $UN/$B3/usos >/dev/null; grep -c "^{\"data\":\[{\"cirugiaId\":\"$CB1\",\"folio\":\"$CB1F\",\"estado\":\"PROGRAMADA\",\"fecha\":\"$D1\",\"entrega\":\"09:00\",\"devolucion\":\"12:00\",\"hospital\":\"Hospital Cirugias Pachuca\",\"doctor\":\"Dr. Cirujano\",\"horas\":3}\]}" $T/r)"
+probar "FE3 la -02 ya no tiene usos (su reserva pasó a la -03)" 1 "$(cod -H "$AU" $UN/$B2/usos >/dev/null; grep -c '^{"data":\[\]}' $T/r)"
+probar "FE2 próxima reserva de la -03" 1 "$(fu $BCL-03 $EQB | grep -c "\"proximaReserva\":{\"cirugiaId\":\"$CB1\",\"folio\":\"$CB1F\"")"
+
+reiniciar_limites
+echo "Fuera de servicio y unidad en uso (MT9, MT11)"
+cod -H "$AU" -H "$J" -d '{"nombre":"Aspirador Quirurgico","marcaModelo":"Medela","cicloMax":50,"costoHora":200,"unidades":[{"fechaAlta":"2026-01-15","usosPrevios":0}]}' $EC >/dev/null; EQA=$(id1)
+ACL=$(grep -oE '"clave":"EQ-[0-9]+"' $T/r | head -1 | cut -d'"' -f4); A1=$(uid $ACL-01)
+ASP="{\"equipoId\":\"$EQA\",\"cantidad\":1}"
+cod -H "$AU" -H "$J" -d "$(cir $(dia 8) 09:00 10:00 11:00 12:00 "$ASP" "" "")" $CI >/dev/null; CA1=$(id1); CA1F=$(grep -oE '"folio":"[^"]+"' $T/r | head -1 | cut -d'"' -f4)
+probar "fuera de servicio sin motivo → 422 en motivo" 1 "$(cod -H "$AU" -H "$J" -d '{}' $UN/$A1/fuera-de-servicio >/dev/null; grep -c '"field":"motivo"' $T/r)"
+probar "MT11 fuera de servicio con una reserva y sin otra unidad → 409 CHOQUE" 1 "$(cod -H "$AU" -H "$J" -d '{"motivo":"Motor danado"}' $UN/$A1/fuera-de-servicio >/dev/null; grep -c "\"code\":\"CHOQUE\".*\"field\":\"$CA1F\"" $T/r)"
+probar "cancelar esa reserva → 200" 200 "$(cod -H "$AU" -H "$J" -d '{}' $CI/$CA1/cancelacion)"
+probar "purga en un equipo que no la requiere → 422 en tipo" 1 "$(cod -H "$AU" -H "$J" -d "{\"tipo\":\"PURGA\",\"fecha\":\"$HOY\",\"responsable\":\"Taller Medico\"}" $UN/$A1/mantenimientos >/dev/null; grep -c '"field":"tipo","message":"Este equipo no requiere purga"' $T/r)"
+probar "MT11 fuera de servicio → 200 sin reasignadas" 1 "$(cod -H "$AU" -H "$J" -d '{"motivo":"Motor danado"}' $UN/$A1/fuera-de-servicio >/dev/null; grep -c '"servicio":{"estado":"FUERA","desde":"[^"]\+","regresoEstimado":null,"motivo":"Motor danado"},"estado":"FUERA".*"reasignadas":\[\]' $T/r)"
+probar "MT11 mientras está fuera no se asigna (sin unidad, dice por qué)" 1 "$(cod -H "$AU" -H "$J" -d "$(cir $(dia 30) 09:00 10:00 11:00 12:00 "$ASP" "" "")" $CI/previsualizacion >/dev/null; grep -c '"sinUnidad":1.*"message":"Aspirador Quirurgico: sin unidad libre (en mantenimiento o fuera de servicio)"' $T/r)"
+probar "MT11 programar con ella → 409" 409 "$(cod -H "$AU" -H "$J" -d "$(cir $(dia 30) 09:00 10:00 11:00 12:00 "$ASP" "" "")" $CI)"
+probar "disponibilidad: \"Fuera de servicio\" sin folio" 1 "$(cod -H "$AU" "$DI/equipos?desde=$(dia 30)T09:00&hasta=$(dia 30)T12:00" >/dev/null; grep -c "{\"unidadId\":\"$A1\",\"clave\":\"$ACL-01\",\"folio\":null,\"cirugiaId\":null,\"motivo\":\"Fuera de servicio\"" $T/r)"
+probar "MT12 tablero: Fuera de servicio, sin libre a partir de" 1 "$(cod -H "$AU" "$DI/unidades?estado=FUERA" >/dev/null; grep -c "\"clave\":\"$ACL-01\",[^}]*\"estado\":\"FUERA\",\"hospital\":null,\"cirugiaActual\":null,\"libreDesde\":null" $T/r)"
+probar "enviar a mantenimiento una unidad fuera → 409" 409 "$(cod -H "$AU" -H "$J" -d "{\"regresoEstimado\":\"$R5\"}" $UN/$A1/envio-mantenimiento)"
+probar "MT11 regresar a servicio → 200 activa" 1 "$(cod -H "$AU" -H "$J" -d '{}' $UN/$A1/regreso-a-servicio >/dev/null; grep -c '"servicio":{"estado":"ACTIVA","desde":null,"regresoEstimado":null,"motivo":null},"estado":"DISPONIBLE"' $T/r)"
+probar "MT11 al regresar sí se asigna" 1 "$(cod -H "$AU" -H "$J" -d "$(cir $(dia 30) 09:00 10:00 11:00 12:00 "$ASP" "" "")" $CI >/dev/null; grep -c "\"unidadClave\":\"$ACL-01\"" $T/r)"
+CA2=$(id1)
+probar "iniciar la entrega de esa cirugía → 200" 200 "$(cod -H "$AU" -H "$J" -d '{}' $CI/$CA2/entrega/inicio)"
+probar "MT9 enviar a mantenimiento una unidad en entrega → 409" 1 "$(cod -H "$AU" -H "$J" -d "{\"regresoEstimado\":\"$R5\"}" $UN/$A1/envio-mantenimiento >/dev/null; grep -c '"code":"CONFLICT","message":"La unidad est[^"]* en la cirug' $T/r)"
+echo "UPDATE CIRUGIA SET ESTADO = 'EN_HOSPITAL' WHERE ID = CHAR_TO_UUID('$CA2'); COMMIT;" | sql >/dev/null
+probar "MT9 enviar a mantenimiento una unidad en hospital → 409" 409 "$(cod -H "$AU" -H "$J" -d "{\"regresoEstimado\":\"$R5\"}" $UN/$A1/envio-mantenimiento)"
+probar "MT9 fuera de servicio una unidad en hospital → 409" 409 "$(cod -H "$AU" -H "$J" -d '{"motivo":"Motor danado"}' $UN/$A1/fuera-de-servicio)"
+probar "FE1 resumen con la unidad en hospital: 1 en uso" 1 "$(cod -H "$AU" $EC/$EQA/ficha >/dev/null; grep -c '"resumen":{"disponibles":0,"enUso":1,"mantenimiento":0,"fuera":0}' $T/r)"
+
+reiniciar_limites
+echo "Apartado de stock de insumos"
+cod -H "$AU" -H "$J" -d '{"descripcion":"Guante esteril","unidad":"PIEZA","precio":10,"stockActual":10,"stockMinimo":0}' $IC >/dev/null; GUA=$(id1)
+GU() { echo "{\"insumoId\":\"$GUA\",\"piezas\":$1}"; }
+GPUT() { echo "{\"descripcion\":\"Guante esteril\",\"unidad\":\"PIEZA\",\"precio\":10,\"stockActual\":$1,\"stockMinimo\":0}"; }
+ap() { cod -H "$AU" $IC/$GUA >/dev/null; echo "$(grep -oE '"apartado":[0-9]+,"disponible":-?[0-9]+' $T/r)"; }
+probar "insumo nuevo: apartado 0, disponible 10" '"apartado":0,"disponible":10' "$(ap)"
+probar "programar 6 guantes → 201" 201 "$(cod -H "$AU" -H "$J" -d "$(cir $(dia 20) 09:00 10:00 11:00 12:00 "" "$(GU 6)" "")" $CI)"
+G1=$(id1)
+probar "apartado 6, disponible 4 (detalle y listado)" "\"apartado\":6,\"disponible\":4 1" "$(ap) $(cod -H "$AU" "$IC?q=Guante" >/dev/null; grep -c '"apartado":6,"disponible":4' $T/r)"
+probar "otra cirugía con 5 → 422 con lo disponible y lo apartado" 1 "$(cod -H "$AU" -H "$J" -d "$(cir $(dia 21) 09:00 10:00 11:00 12:00 "" "$(GU 5)" "")" $CI >/dev/null; grep -c '"field":"insumos\[0\].piezas","message":"Solo hay 4 disponibles de Guante esteril (6 apartadas en otras cirug' $T/r)"
+probar "otra cirugía con 4 → 201" 201 "$(cod -H "$AU" -H "$J" -d "$(cir $(dia 21) 09:00 10:00 11:00 12:00 "" "$(GU 4)" "")" $CI)"
+G2=$(id1)
+probar "reprogramar la primera con sus 6 → 200 (se excluye a sí misma)" 200 "$(cod -X PUT -H "$AU" -H "$J" -d "$(cir $(dia 20) 09:00 10:00 11:00 12:00 "" "$(GU 6)" "")" $CI/$G1)"
+probar "reprogramar la primera con 7 → 422" 422 "$(cod -X PUT -H "$AU" -H "$J" -d "$(cir $(dia 20) 09:00 10:00 11:00 12:00 "" "$(GU 7)" "")" $CI/$G1)"
+probar "bajar el stock a 9 (10 apartadas) → 422 en stockActual" 1 "$(cod -X PUT -H "$AU" -H "$J" -d "$(GPUT 9)" $IC/$GUA >/dev/null; grep -c '"field":"stockActual","message":"Hay 10 piezas apartadas en cirug' $T/r)"
+probar "cancelar la segunda libera su apartado" "200 \"apartado\":6,\"disponible\":4" "$(cod -H "$AU" -H "$J" -d '{}' $CI/$G2/cancelacion) $(ap)"
+probar "iniciar la entrega baja el stock y libera el apartado (disponible igual)" "200 \"apartado\":0,\"disponible\":4" "$(cod -H "$AU" -H "$J" -d '{}' $CI/$G1/entrega/inicio) $(ap)"
+probar "con nada apartado el stock se puede bajar → 200" 200 "$(cod -X PUT -H "$AU" -H "$J" -d "$(GPUT 3)" $IC/$GUA)"
+
 echo "Formatos de texto"
 probar "nombre de procedimiento con ; → 422" 422 "$(cod -H "$AU" -H "$J" -d '{"nombre":"Holep; DROP TABLE X"}' $P)"
 probar "nombre de técnico con llaves → 422" 422 "$(cod -H "$AU" -H "$J" -d '{"nombre":"{{x}}","puesto":"OTRO"}' $TC)"
@@ -514,6 +630,10 @@ probar "rol Doctor no consulta disponibilidad → 403" 403 "$(cod -H "Authorizat
 probar "ED18 rol Doctor no ve entregas y devoluciones → 403" 403 "$(cod -H "Authorization: Bearer $AD" $ED)"
 probar "ED18 rol Doctor no inicia entregas → 403" 403 "$(cod -H "Authorization: Bearer $AD" -H "$J" -d "{}" $CI/$YID/entrega/inicio)"
 probar "ED18 rol Doctor no ve revisiones → 403" 403 "$(cod -H "Authorization: Bearer $AD" $CI/$XID/revision/entrega)"
+probar "MT13 rol Doctor no ve la ficha de equipo → 403" 403 "$(cod -H "Authorization: Bearer $AD" $EC/$EQB/ficha)"
+probar "MT13 rol Doctor no ve el historial de mantenimiento → 403" 403 "$(cod -H "Authorization: Bearer $AD" $UN/$B1/mantenimientos)"
+probar "MT13 rol Doctor no registra mantenimientos → 403" 403 "$(cod -H "Authorization: Bearer $AD" -H "$J" -d "{\"tipo\":\"PREVENTIVO\",\"fecha\":\"$HOY\",\"responsable\":\"Taller Medico\"}" $UN/$B1/mantenimientos)"
+probar "MT13 rol Doctor no envía a mantenimiento → 403" 403 "$(cod -H "Authorization: Bearer $AD" -H "$J" -d "{\"regresoEstimado\":\"$R5\"}" $UN/$B1/envio-mantenimiento)"
 probar "ruta inexistente de la API sigue en 404" 404 "$(cod -H "$AU" $F/api/v1/no-existe)"
 probar "refresh con la cookie (recarga de página)" 200 "$(curl -s -b $T/c -c $T/c -o $T/r -w '%{http_code}' -X POST $F/api/v1/auth/refresh)"
 probar "logout → 204" 204 "$(curl -s -b $T/c -c $T/c -o /dev/null -w '%{http_code}' -X POST $F/api/v1/auth/logout)"
@@ -527,6 +647,7 @@ DELETE FROM CIRUGIA_EQUIPO;
 DELETE FROM CIRUGIA_PERSONAL;
 DELETE FROM CIRUGIA;
 DELETE FROM CONSECUTIVO;
+DELETE FROM MANTENIMIENTO;
 DELETE FROM EQUIPO_UNIDAD;
 DELETE FROM TARIFA_EQUIPO;
 DELETE FROM EQUIPO;

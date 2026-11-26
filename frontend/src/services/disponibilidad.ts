@@ -6,6 +6,21 @@ import { api } from './api'
 
 export interface UnidadRef { unidadId: string, clave: string }
 
+// Ciclo de una unidad libre (Fase 4): para avisar si se asigna en rojo o con purga pendiente.
+export interface UnidadLibre extends UnidadRef {
+  semaforo?: string
+  cicloUsos?: number
+  cicloMax?: number
+  purgaPendiente?: boolean
+}
+
+// Unidad ocupada en la ventana: por una cirugía (folio) o por mantenimiento / fuera de servicio (folio null).
+export interface UnidadOcupada extends UnidadRef {
+  folio: string | null
+  cirugiaId: string | null
+  motivo?: string | null
+}
+
 export interface DisponibilidadEquipo {
   equipoId: string
   clave: string
@@ -13,8 +28,8 @@ export interface DisponibilidadEquipo {
   marcaModelo: string
   numUnidades: number
   libres: number
-  unidadesLibres: UnidadRef[]
-  ocupadas: (UnidadRef & { folio: string, cirugiaId: string })[]
+  unidadesLibres: UnidadLibre[]
+  ocupadas: UnidadOcupada[]
 }
 
 export interface DisponibilidadTecnico {
@@ -25,12 +40,14 @@ export interface DisponibilidadTecnico {
   folios: string[]
 }
 
-// Estados del tablero (Mantenimiento y Fuera de servicio llegan en la Fase 4).
+// Estados del tablero (docs/09 › Tablero de unidades y Mantenimiento y semáforo).
 export const ESTADOS_UNIDAD = [
   { value: 'DISPONIBLE', title: 'Disponible', plural: 'Disponibles', contexto: 'en almacén', color: 'success' },
   { value: 'RESERVADO', title: 'Reservado', plural: 'Reservados', contexto: 'salen esta semana', color: 'text-secondary' },
   { value: 'EN_TRANSITO', title: 'En tránsito', plural: 'En tránsito', contexto: 'rumbo al hospital', color: 'transito' },
   { value: 'EN_HOSPITAL', title: 'En hospital', plural: 'En hospital', contexto: 'en cirugía', color: 'info' },
+  { value: 'MANTENIMIENTO', title: 'Mantenimiento', plural: 'Mantenimiento', contexto: 'en servicio técnico', color: 'warning' },
+  { value: 'FUERA', title: 'Fuera de servicio', plural: 'Fuera de servicio', contexto: 'no se asignan', color: 'error' },
 ] as const
 
 export function estadoUnidad (e: string) {
@@ -83,4 +100,54 @@ export const disponibilidad = {
 export const libresDe = (libres: number, total: number) => `${libres} ${libres === 1 ? 'libre' : 'libres'} de ${total}`
 
 // Folios distintos en los que están ocupadas las unidades de un modelo.
-export const foliosOcupadas = (e: DisponibilidadEquipo) => [...new Set(e.ocupadas.map(o => o.folio))]
+export const foliosOcupadas = (e: DisponibilidadEquipo) => [...new Set(e.ocupadas.flatMap(o => (o.folio ? [o.folio] : [])))]
+
+// Por qué una unidad no está libre sin ser por una cirugía. `motivo` puede
+// llegar como clave (MANTENIMIENTO, FUERA) o ya como texto para el usuario.
+export function motivoOcupada (o: UnidadOcupada) {
+  switch (o.motivo) {
+    case 'MANTENIMIENTO': {
+      return 'en mantenimiento'
+    }
+    case 'FUERA': {
+      return 'fuera de servicio'
+    }
+    case null:
+    case undefined:
+    case '':
+    case 'CIRUGIA': {
+      return o.folio ?? 'no disponible'
+    }
+    default: {
+      // Texto del back ("En mantenimiento hasta 30 nov"): va a media frase.
+      return o.motivo.charAt(0).toLocaleLowerCase('es-MX') + o.motivo.slice(1)
+    }
+  }
+}
+
+// Unidades fuera de uso por mantenimiento o fuera de servicio: "EQ-001-03 en mantenimiento".
+export function fueraDeUso (e: DisponibilidadEquipo) {
+  return e.ocupadas.filter(o => !o.folio).map(o => `${o.clave} ${motivoOcupada(o)}`)
+}
+
+// "Sin unidades libres · ocupadas en CIR-001-26 · EQ-001-03 en mantenimiento"
+export function sinLibres (e: DisponibilidadEquipo) {
+  const folios = foliosOcupadas(e)
+  const partes = [
+    ...(folios.length > 0 ? [`ocupadas en ${folios.join(', ')}`] : []),
+    ...fueraDeUso(e),
+  ]
+  return ['Sin unidades libres', ...partes].join(' · ')
+}
+
+// Dónde está una unidad según su estado.
+export function dondeEsta (estado: string, hospital: { clave: string, nombre: string } | null) {
+  const h = hospital ? `${hospital.nombre} (${hospital.clave})` : ''
+  if (estado === 'EN_HOSPITAL' && h) {
+    return h
+  }
+  if (estado === 'EN_TRANSITO' && h) {
+    return `Camino a ${h}`
+  }
+  return estado === 'MANTENIMIENTO' ? 'Servicio técnico' : 'Almacén'
+}

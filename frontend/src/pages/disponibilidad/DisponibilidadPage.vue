@@ -2,7 +2,7 @@
   Tablero de disponibilidad (mock: Disponibilidad / DisponibilidadMovil; docs/09 ›
   Tablero de unidades). Resumen por estado, filtros con contador, una fila por
   unidad activa (tarjetas en móvil) y la consulta "¿Qué está libre?" de A a B.
-  La línea de tiempo es de la Fase 9; Mantenimiento y Fuera de servicio, de la Fase 4.
+  La línea de tiempo es de la Fase 9. La clave de cada unidad abre la ficha de su equipo.
 -->
 <template>
   <page-header subtitulo="Dónde está cada equipo ahora y cuándo vuelve a estar libre." titulo="Disponibilidad de equipo" />
@@ -27,7 +27,13 @@
 
     <v-row v-else key="tablero">
       <!-- Resumen por estado -->
-      <v-col v-for="e in resumen" :key="e.value" cols="6" md="3">
+      <v-col
+        v-for="e in resumen"
+        :key="e.value"
+        cols="6"
+        lg="2"
+        md="4"
+      >
         <tarjeta-metrica :color="e.color" :contexto="e.contexto" :etiqueta="e.plural" :valor="e.total" />
       </v-col>
 
@@ -65,14 +71,17 @@
             <!-- Móvil: tarjetas -->
             <v-card-text v-else-if="mobile" key="movil" class="d-flex flex-column ga-2">
               <v-card v-for="u in visibles" :key="u.unidadId">
-                <v-card-item :subtitle="`${u.clave} · ${u.posicion} de ${u.numUnidades}`" :title="u.equipoNombre">
+                <v-card-item :subtitle="`Unidad ${u.posicion} de ${u.numUnidades}`" :title="u.equipoNombre">
                   <template #append>
                     <v-chip :color="estadoUnidad(u.estado).color" :text="estadoUnidad(u.estado).title" />
                   </template>
                 </v-card-item>
 
                 <v-card-text class="d-flex flex-column ga-2">
-                  <span class="text-body-medium text-text-secondary">{{ donde(u) }}</span>
+                  <div class="d-flex flex-wrap align-center ga-2">
+                    <v-btn size="small" :to="`/equipos/${u.equipoId}`">{{ u.clave }}</v-btn>
+                    <span class="text-body-medium text-text-secondary">{{ donde(u) }}</span>
+                  </div>
 
                   <div class="d-flex flex-wrap align-center justify-space-between ga-2 text-body-small text-text-muted">
                     <span>Libre: <strong>{{ libre(u) }}</strong></span>
@@ -97,7 +106,7 @@
               :items="visibles"
               :items-per-page="-1"
             >
-              <template #[`item.clave`]="{ item }"><span class="font-weight-medium">{{ item.clave }}</span></template>
+              <template #[`item.clave`]="{ item }"><v-btn size="small" :to="`/equipos/${item.equipoId}`">{{ item.clave }}</v-btn></template>
               <template #[`item.modelo`]="{ item }">{{ item.equipoNombre }} · unidad {{ item.posicion }} de {{ item.numUnidades }}</template>
               <template #[`item.estado`]="{ item }"><v-chip :color="estadoUnidad(item.estado).color" :text="estadoUnidad(item.estado).title" /></template>
               <template #[`item.donde`]="{ item }">{{ donde(item) }}</template>
@@ -184,11 +193,11 @@
 
                       <v-chip
                         v-for="u in m.ocupadas"
-                        :key="u.unidadId"
-                        append-icon="$abrir"
-                        color="text-secondary"
-                        :text="`${u.clave} · ${u.folio}`"
-                        :to="`/cirugias/${u.cirugiaId}`"
+                        :key="`${u.unidadId}-${u.folio ?? u.motivo}`"
+                        :append-icon="u.cirugiaId ? '$abrir' : undefined"
+                        :color="u.folio ? 'text-secondary' : 'warning'"
+                        :text="`${u.clave} · ${motivoOcupada(u)}`"
+                        :to="u.cirugiaId ? `/cirugias/${u.cirugiaId}` : undefined"
                       />
                     </div>
                   </div>
@@ -211,7 +220,7 @@
   import TarjetaMetrica from '@/components/TarjetaMetrica.vue'
   import { ApiError } from '@/services/api'
   import {
-    disponibilidad, type DisponibilidadEquipo, ESTADOS_UNIDAD, estadoUnidad, libresDe, type UnidadTablero,
+    disponibilidad, type DisponibilidadEquipo, dondeEsta, ESTADOS_UNIDAD, estadoUnidad, libresDe, motivoOcupada, type UnidadTablero,
   } from '@/services/disponibilidad'
   import { fechaHora } from '@/utils/formato'
   import { fechaHoraDespuesDe, requerido } from '@/utils/rules'
@@ -279,18 +288,15 @@
     busqueda.value = ''
   }
 
-  function donde (u: UnidadTablero) {
-    const hospital = u.hospital ? `${u.hospital.nombre} (${u.hospital.clave})` : ''
-    if (u.estado === 'EN_HOSPITAL' && hospital) {
-      return hospital
-    }
-    if (u.estado === 'EN_TRANSITO' && hospital) {
-      return `Camino a ${hospital}`
-    }
-    return 'Almacén'
-  }
+  const donde = (u: UnidadTablero) => dondeEsta(u.estado, u.hospital)
 
-  const libre = (u: UnidadTablero) => (u.libreDesde ? fechaHora(u.libreDesde) : 'Ahora')
+  // Fuera de servicio no tiene fecha de regreso; en mantenimiento, libre a partir del regreso estimado.
+  function libre (u: UnidadTablero) {
+    if (u.estado === 'FUERA') {
+      return 'Sin fecha'
+    }
+    return u.libreDesde ? fechaHora(u.libreDesde) : 'Ahora'
+  }
   const reserva = (u: UnidadTablero) => (u.proximaReserva ? `${u.proximaReserva.folio} · ${fechaHora(u.proximaReserva.entrega)}` : '')
 
   // ¿Qué está libre de A a B?

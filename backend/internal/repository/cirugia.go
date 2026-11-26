@@ -79,6 +79,23 @@ func (r *Cirugias) BloquearEquipos(ctx context.Context, ids []model.ID) error {
 	return conflictoBloqueo(rows.Err())
 }
 
+// BloquearInsumos toma el candado de los insumos pedidos: dos programaciones
+// no apartan el mismo stock a la vez.
+func (r *Cirugias) BloquearInsumos(ctx context.Context, ids []model.ID) error {
+	if len(ids) == 0 {
+		return nil
+	}
+	in, args := marcas(ids)
+	rows, err := r.db.QueryContext(ctx, `SELECT ID FROM INSUMO WHERE ID IN (`+in+`) WITH LOCK`, args...)
+	if err != nil {
+		return conflictoBloqueo(err)
+	}
+	defer rows.Close()
+	for rows.Next() {
+	}
+	return conflictoBloqueo(rows.Err())
+}
+
 // BloquearCirugia toma el candado de la cirugía y devuelve su estado.
 func (r *Cirugias) BloquearCirugia(ctx context.Context, id model.ID) (string, error) {
 	var estado string
@@ -127,7 +144,7 @@ func (r *Cirugias) Tecnicos(ctx context.Context, ids []model.ID) (map[model.ID]T
 type EquipoRef struct {
 	Clave, Nombre string
 	CostoHora     int64 // centavos
-	Unidades      []model.PrevUnidad
+	Unidades      []UnidadInfo
 }
 
 // Equipos devuelve los modelos activos de la lista con la tarifa vigente en
@@ -157,31 +174,23 @@ func (r *Cirugias) Equipos(ctx context.Context, ids []model.ID, fecha time.Time)
 			rows.Close()
 			return nil, err
 		}
-		e.CostoHora, e.Unidades = centavos(costo), []model.PrevUnidad{}
+		e.CostoHora, e.Unidades = centavos(costo), []UnidadInfo{}
 		out[id] = &e
 	}
 	rows.Close()
 	if err := rows.Err(); err != nil {
 		return nil, err
 	}
-	rows, err = r.db.QueryContext(ctx, `
-		SELECT EQUIPO_ID, ID, CLAVE FROM EQUIPO_UNIDAD
-		WHERE ACTIVO = TRUE AND EQUIPO_ID IN (`+in+`) ORDER BY EQUIPO_ID, CLAVE`, args...)
+	unidades, err := NewMantenimientos(r.db).Unidades(ctx, ids)
 	if err != nil {
 		return nil, err
 	}
-	defer rows.Close()
-	for rows.Next() {
-		var eq model.ID
-		var u model.PrevUnidad
-		if err := rows.Scan(&eq, &u.UnidadID, &u.Clave); err != nil {
-			return nil, err
-		}
+	for eq, us := range unidades {
 		if e, ok := out[eq]; ok {
-			e.Unidades = append(e.Unidades, u)
+			e.Unidades = us
 		}
 	}
-	return out, rows.Err()
+	return out, nil
 }
 
 // InsumoRef es lo que hace falta del insumo para cotizar.
@@ -189,16 +198,27 @@ type InsumoRef struct {
 	Clave, Descripcion, Unidad string
 	Precio                     int64 // centavos
 	Stock                      int
+	Apartado                   int // piezas en otras cirugías programadas
 }
 
-// Insumos devuelve los insumos activos de la lista.
-func (r *Cirugias) Insumos(ctx context.Context, ids []model.ID) (map[model.ID]InsumoRef, error) {
+// Insumos devuelve los insumos activos de la lista con lo apartado en
+// cirugías programadas, sin contar la cirugía excluir (la que se reprograma).
+func (r *Cirugias) Insumos(ctx context.Context, ids []model.ID, excluir model.ID) (map[model.ID]InsumoRef, error) {
 	out := map[model.ID]InsumoRef{}
 	if len(ids) == 0 {
 		return out, nil
 	}
 	in, args := marcas(ids)
-	rows, err := r.db.QueryContext(ctx, `SELECT ID, CLAVE, DESCRIPCION, UNIDAD, PRECIO, STOCK_ACTUAL FROM INSUMO WHERE ACTIVO = TRUE AND ID IN (`+in+`)`, args...)
+	// Un ID cero viaja como NULL: la condición solo va si hay a quién excluir.
+	sinPropia, pre := ``, []any{}
+	if !excluir.IsZero() {
+		sinPropia, pre = ` AND C.ID <> ?`, []any{excluir}
+	}
+	rows, err := r.db.QueryContext(ctx, `
+		SELECT I.ID, I.CLAVE, I.DESCRIPCION, I.UNIDAD, I.PRECIO, I.STOCK_ACTUAL,
+		       (SELECT COALESCE(SUM(CI.LLEVADOS), 0) FROM CIRUGIA_INSUMO CI JOIN CIRUGIA C ON C.ID = CI.CIRUGIA_ID
+		         WHERE CI.INSUMO_ID = I.ID AND C.ESTADO = 'PROGRAMADA'`+sinPropia+`)
+		FROM INSUMO I WHERE I.ACTIVO = TRUE AND I.ID IN (`+in+`)`, append(pre, args...)...)
 	if err != nil {
 		return nil, err
 	}
@@ -207,7 +227,7 @@ func (r *Cirugias) Insumos(ctx context.Context, ids []model.ID) (map[model.ID]In
 		var id model.ID
 		var i InsumoRef
 		var precio string
-		if err := rows.Scan(&id, &i.Clave, &i.Descripcion, &i.Unidad, &precio, &i.Stock); err != nil {
+		if err := rows.Scan(&id, &i.Clave, &i.Descripcion, &i.Unidad, &precio, &i.Stock, &i.Apartado); err != nil {
 			return nil, err
 		}
 		i.Precio = centavos(precio)

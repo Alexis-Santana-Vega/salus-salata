@@ -19,15 +19,23 @@ var (
 	indicesInsumos = map[string]string{"PK_CLAVE_CATALOGO": "clave", "UQ_INSUMO_CLAVE": "clave", "UQ_INSUMO_CODIGO_BARRAS": "codigoBarras"}
 )
 
+// El apartado (piezas en cirugías PROGRAMADA) sale con una subconsulta en la
+// misma consulta (sin N+1).
 const selectInsumo = `
-SELECT ID, CLAVE, DESCRIPCION, UNIDAD, PRECIO, CODIGO_BARRAS, STOCK_ACTUAL, STOCK_MINIMO, CREADO_EN, ACTUALIZADO_EN
+SELECT ID, CLAVE, DESCRIPCION, UNIDAD, PRECIO, CODIGO_BARRAS, STOCK_ACTUAL, STOCK_MINIMO, CREADO_EN, ACTUALIZADO_EN,
+       ` + apartadoSQL + `
 FROM INSUMO`
+
+// apartadoSQL: piezas del insumo (INSUMO.ID) pedidas en cirugías programadas;
+// al iniciar la entrega ya salen del stock y dejan de estar apartadas.
+const apartadoSQL = `(SELECT COALESCE(SUM(CI.LLEVADOS), 0) FROM CIRUGIA_INSUMO CI JOIN CIRUGIA C ON C.ID = CI.CIRUGIA_ID
+         WHERE CI.INSUMO_ID = INSUMO.ID AND C.ESTADO = 'PROGRAMADA')`
 
 func scanInsumo(s interface{ Scan(...any) error }) (*model.Insumo, error) {
 	var i model.Insumo
 	var precio string
 	var codigo sql.NullString
-	err := s.Scan(&i.ID, &i.Clave, &i.Descripcion, &i.Unidad, &precio, &codigo, &i.StockActual, &i.StockMinimo, &i.CreadoEn, &i.ActualizadoEn)
+	err := s.Scan(&i.ID, &i.Clave, &i.Descripcion, &i.Unidad, &precio, &codigo, &i.StockActual, &i.StockMinimo, &i.CreadoEn, &i.ActualizadoEn, &i.Apartado)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, ErrNoEncontrado
 	}
@@ -37,6 +45,7 @@ func scanInsumo(s interface{ Scan(...any) error }) (*model.Insumo, error) {
 	i.Precio, _ = strconv.ParseFloat(precio, 64) // NUMERIC llega como texto
 	i.CodigoBarras = codigo.String
 	i.BajoMinimo = i.StockActual < i.StockMinimo
+	i.Disponible = i.StockActual - i.Apartado
 	return &i, nil
 }
 
@@ -112,4 +121,20 @@ func (r *Insumos) Baja(ctx context.Context, id model.ID, ahora time.Time) error 
 		return err
 	}
 	return unaFila(res)
+}
+
+// BloquearStock toma el candado del insumo y devuelve su stock actual y lo
+// apartado en cirugías programadas (para no dejar el stock bajo lo apartado).
+func (r *Insumos) BloquearStock(ctx context.Context, id model.ID) (stock, apartado int, err error) {
+	err = r.db.QueryRowContext(ctx, `SELECT STOCK_ACTUAL FROM INSUMO WHERE ID = ? AND ACTIVO = TRUE WITH LOCK`, id).Scan(&stock)
+	if errors.Is(err, sql.ErrNoRows) {
+		return 0, 0, ErrNoEncontrado
+	}
+	if err != nil {
+		return 0, 0, conflictoBloqueo(err)
+	}
+	err = r.db.QueryRowContext(ctx, `
+		SELECT COALESCE(SUM(CI.LLEVADOS), 0) FROM CIRUGIA_INSUMO CI JOIN CIRUGIA C ON C.ID = CI.CIRUGIA_ID
+		WHERE CI.INSUMO_ID = ? AND C.ESTADO = 'PROGRAMADA'`, id).Scan(&apartado)
+	return stock, apartado, err
 }

@@ -39,18 +39,27 @@ func (s *Disponibilidad) Equipos(ctx context.Context, r Rango) ([]model.DispEqui
 	if err != nil {
 		return nil, err
 	}
+	ahora := time.Now().UTC()
 	out := make([]model.DispEquipo, 0, len(modelos))
 	for _, m := range modelos {
 		d := model.DispEquipo{EquipoID: m.ID, Clave: m.Clave, Nombre: m.Nombre, MarcaModelo: m.MarcaModelo,
 			NumUnidades: len(m.Unidades), UnidadesLibres: []model.PrevUnidad{}, Ocupadas: []model.DispOcupada{}}
 		for _, u := range m.Unidades {
+			salud := Salud(u)
+			// Fuera de servicio o en mantenimiento en la ventana: no disponible, sin folio.
+			if !DisponiblePorServicio(u.Servicio, u.Regreso, r.Desde, ahora) {
+				motivo := MotivoServicio(u.Servicio, u.Regreso)
+				d.Ocupadas = append(d.Ocupadas, model.DispOcupada{UnidadID: u.UnidadID, Clave: u.Clave, Motivo: &motivo, SaludUnidad: salud})
+				continue
+			}
 			ocs := ocupacion[u.UnidadID]
 			if len(ocs) == 0 {
-				d.UnidadesLibres = append(d.UnidadesLibres, u)
+				d.UnidadesLibres = append(d.UnidadesLibres, prevUnidad(u))
 				continue
 			}
 			for _, o := range ocs {
-				d.Ocupadas = append(d.Ocupadas, model.DispOcupada{UnidadID: u.UnidadID, Clave: u.Clave, Folio: o.Folio, CirugiaID: o.CirugiaID})
+				folio, cid := o.Folio, o.CirugiaID
+				d.Ocupadas = append(d.Ocupadas, model.DispOcupada{UnidadID: u.UnidadID, Clave: u.Clave, Folio: &folio, CirugiaID: &cid, SaludUnidad: salud})
 			}
 		}
 		d.Libres = len(d.UnidadesLibres)
@@ -84,13 +93,13 @@ func (s *Disponibilidad) Unidades(ctx context.Context, estado, q string) ([]mode
 	if err != nil {
 		return nil, err
 	}
-	usos, err := repo.UsosUnidades(ctx, ahora)
+	usos, err := repo.UsosUnidades(ctx, ahora, model.ID{})
 	if err != nil {
 		return nil, err
 	}
 	out := make([]model.TableroUnidad, 0, len(unidades))
 	for _, u := range unidades {
-		t := EstadoUnidad(usos[u.UnidadID], ahora)
+		t := EstadoUnidad(usos[u.UnidadID], Servicio{Estado: u.Servicio, Regreso: u.Regreso}, ahora)
 		if estado != "" && t.Estado != estado {
 			continue
 		}
@@ -101,15 +110,24 @@ func (s *Disponibilidad) Unidades(ctx context.Context, estado, q string) ([]mode
 	return out, nil
 }
 
-// EstadoUnidad deriva el estado de una unidad de sus cirugías (en entrega,
-// en hospital o programadas con entrega futura, ordenadas por entrega):
+// Servicio de la unidad para el tablero (docs/09 §12).
+type Servicio struct {
+	Estado  string
+	Regreso *time.Time
+}
+
+// EstadoUnidad deriva el estado de una unidad de su servicio y de sus
+// cirugías (en entrega, en hospital o programadas con entrega futura,
+// ordenadas por entrega), en este orden de prioridad:
 //   - En tránsito / En hospital: la cirugía actual, su hospital y su devolución.
+//   - Fuera de servicio (sin "libre a partir de").
+//   - Mantenimiento: libre desde el fin de su regreso estimado.
 //   - Reservado: la próxima programada sale antes de ahora + VentanaReserva;
 //     libre desde su devolución.
 //   - Disponible: lo demás (libre desde ahora).
 //
 // La próxima reserva es la primera programada con entrega futura.
-func EstadoUnidad(usos []repository.UsoUnidad, ahora time.Time) model.TableroUnidad {
+func EstadoUnidad(usos []repository.UsoUnidad, s Servicio, ahora time.Time) model.TableroUnidad {
 	t := model.TableroUnidad{Estado: model.UnidadDisponible}
 	var actual, proxima *repository.UsoUnidad
 	for i := range usos {
@@ -134,6 +152,12 @@ func EstadoUnidad(usos []repository.UsoUnidad, ahora time.Time) model.TableroUni
 		h := actual.Hospital
 		dev := actual.Devolucion.UTC()
 		t.Hospital, t.CirugiaActual, t.LibreDesde = &h, &model.CirugiaRef{CirugiaID: actual.CirugiaID, Folio: actual.Folio}, &dev
+	case s.Estado == model.ServicioFuera:
+		t.Estado = model.UnidadFuera
+	case s.Estado == model.ServicioMantenimiento:
+		t.Estado = model.UnidadMantenimiento
+		fin := FinMantenimiento(s.Regreso, ahora)
+		t.LibreDesde = &fin
 	case proxima != nil && proxima.Entrega.Before(ahora.Add(VentanaReserva)):
 		t.Estado = model.UnidadReservado
 		dev := proxima.Devolucion.UTC()

@@ -1,6 +1,7 @@
 <!--
   Alta y edición de equipo con sus unidades (mock: AltaEquipo, secciones 1 a 3).
-  Escanear series: Fase 8. Proveedor: Fase 7. Accesorios: Fase 9. Notas: Fase 4.
+  Escanear series: Fase 8. Proveedor: Fase 7. Accesorios: Fase 9. Al editar,
+  guardar o cancelar vuelve a la ficha del equipo.
 -->
 <template>
   <error-pagina v-if="noEncontrado" codigo="404" />
@@ -11,7 +12,7 @@
     :error="error"
     :etiqueta-guardar="esEdicion ? 'Guardar cambios' : 'Guardar equipo'"
     :guardando="guardando"
-    :migas="[{ title: 'Equipos', to: '/equipos' }, { title: titulo }]"
+    :migas="migas"
     subtitulo="Se registra el modelo una sola vez; cada unidad llevará su propio uso, mantenimiento y estado."
     :titulo="titulo"
     @cancelar="volver"
@@ -48,6 +49,20 @@
           placeholder="Gimmi LX-300"
           :rules="[requerido, maximo(120), textoGeneral]"
           @update:model-value="limpiarError('marcaModelo')"
+        />
+      </v-col>
+
+      <v-col cols="12">
+        <v-textarea
+          v-model="datos.notas"
+          auto-grow
+          :error-messages="errores.notas"
+          label="Notas"
+          maxlength="500"
+          placeholder="Accesorios que lleva, cuidados al transportarlo…"
+          rows="2"
+          :rules="[maximo(500), textoGeneral]"
+          @update:model-value="limpiarError('notas')"
         />
       </v-col>
     </seccion-formulario>
@@ -194,7 +209,7 @@
 </template>
 
 <script lang="ts" setup>
-  import { computed } from 'vue'
+  import { computed, watch } from 'vue'
   import { useRoute, useRouter } from 'vue-router'
   import { useDisplay } from 'vuetify'
   import CampoGenerado from '@/components/CampoGenerado.vue'
@@ -216,10 +231,11 @@
   const { datos, errores, error, cargando, guardando, noEncontrado, esEdicion, guardar, limpiarError }
     = useFormulario(equipos, {
       id,
-      vacio: () => ({ clave: '', nombre: '', marcaModelo: '', cicloMax: '50', requierePurga: false, purgaCada: '5', costoHora: '', tarifas: [], unidades: [] }),
+      vacio: () => ({ clave: '', nombre: '', marcaModelo: '', cicloMax: '50', requierePurga: false, purgaCada: '5', notas: '', costoHora: '', tarifas: [], unidades: [] }),
       desde: e => ({
         clave: e.clave, nombre: e.nombre, marcaModelo: e.marcaModelo, cicloMax: String(e.cicloMax),
         requierePurga: e.requierePurga, purgaCada: e.purgaCada == null ? '5' : String(e.purgaCada),
+        notas: e.notas ?? '',
         costoHora: String(e.costoHora), tarifas: e.tarifas,
         unidades: e.unidades.map((u): DatosUnidad => ({ ...u, usosPrevios: String(u.usosPrevios) })),
       }),
@@ -233,7 +249,7 @@
 
   // En móvil la baja se hace desde aquí (la lista solo abre la edición).
   const { abierto: bajaAbierta, eliminando, pedir: pedirBaja, confirmar: confirmarBaja }
-    = useBaja<{ id: string }>(equipos.eliminar, 'Equipo eliminado', volver)
+    = useBaja<{ id: string }>(equipos.eliminar, 'Equipo eliminado', () => router.push('/equipos'))
 
   const hoy = hoyISO()
 
@@ -241,7 +257,21 @@
     datos.unidades.push({ clave: '', numSerie: '', fechaAlta: hoy, usosPrevios: '0' })
   }
 
+  // Al editar se vuelve a la ficha; el alta vuelve al listado.
   function volver () {
-    router.push('/equipos')
+    router.push(id.value ? `/equipos/${id.value}` : '/equipos')
   }
+
+  const migas = computed(() => [
+    { title: 'Equipos', to: '/equipos' },
+    ...(id.value ? [{ title: datos.clave || 'Ficha', to: `/equipos/${id.value}` }] : []),
+    { title: titulo.value },
+  ])
+
+  // "+ Agregar unidades" desde la ficha: al terminar de cargar se agrega un renglón nuevo.
+  watch(cargando, (ahora, antes) => {
+    if (antes && !ahora && !error.value && route.query.agregar !== undefined) {
+      agregarUnidad()
+    }
+  })
 </script>

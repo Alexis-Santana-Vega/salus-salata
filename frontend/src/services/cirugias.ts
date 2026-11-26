@@ -141,7 +141,8 @@ export interface Previsualizacion {
     cantidad: number
     costoHora: number
     numUnidades: number
-    unidades: { unidadId: string, clave: string }[]
+    unidades: { unidadId: string, clave: string, semaforo?: string, cicloUsos?: number, cicloMax?: number, purgaPendiente?: boolean }[]
+    avisos: string[] // ciclo en rojo o purga pendiente de las asignadas (no bloquean)
     sinUnidad: number
     choques: string[] // folios
   }[]
@@ -213,7 +214,7 @@ const normalizar = normalizarCirugia
 function normalizarPrevia (p: Previsualizacion): Previsualizacion {
   return {
     ...p,
-    equipos: lista(p.equipos).map(e => ({ ...e, unidades: lista(e.unidades), choques: lista(e.choques) })),
+    equipos: lista(p.equipos).map(e => ({ ...e, unidades: lista(e.unidades), choques: lista(e.choques), avisos: lista(e.avisos) })),
     personal: lista(p.personal).map(t => ({ ...t, choques: lista(t.choques) })),
     choques: lista(p.choques),
     cotizacion: normalizarCotizacion(p.cotizacion),

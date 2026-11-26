@@ -2,13 +2,14 @@ package model
 
 import "time"
 
-// Estados derivados de una unidad en el tablero (Mantenimiento y Fuera de
-// servicio llegan en la Fase 4).
+// Estados derivados de una unidad en el tablero (docs/09 §10 y §12).
 const (
-	UnidadDisponible = "DISPONIBLE"
-	UnidadReservado  = "RESERVADO"
-	UnidadEnTransito = "EN_TRANSITO"
-	UnidadEnHospital = "EN_HOSPITAL"
+	UnidadDisponible    = "DISPONIBLE"
+	UnidadReservado     = "RESERVADO"
+	UnidadEnTransito    = "EN_TRANSITO"
+	UnidadEnHospital    = "EN_HOSPITAL"
+	UnidadMantenimiento = "MANTENIMIENTO"
+	UnidadFuera         = "FUERA"
 )
 
 // DispEquipo: un modelo activo con sus unidades libres y ocupadas en una ventana.
@@ -23,11 +24,15 @@ type DispEquipo struct {
 	Ocupadas       []DispOcupada `json:"ocupadas"` // una por unidad y cirugía que la ocupa
 }
 
+// DispOcupada: unidad ocupada por una cirugía (folio y cirugiaId) o no
+// disponible por servicio (folio y cirugiaId nulos, con motivo).
 type DispOcupada struct {
-	UnidadID  ID     `json:"unidadId"`
-	Clave     string `json:"clave"`
-	Folio     string `json:"folio"`
-	CirugiaID ID     `json:"cirugiaId"`
+	UnidadID  ID      `json:"unidadId"`
+	Clave     string  `json:"clave"`
+	Folio     *string `json:"folio"`
+	CirugiaID *ID     `json:"cirugiaId"`
+	Motivo    *string `json:"motivo"`
+	SaludUnidad
 }
 
 // DispTecnico: un técnico activo y los folios que lo ocupan en la ventana.

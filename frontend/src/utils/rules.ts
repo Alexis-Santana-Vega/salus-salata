@@ -197,9 +197,17 @@ export function todosEnLista (opciones: () => readonly { value: string }[]): Reg
 }
 
 // Piezas que no pasan del stock actual (null = aún no se sabe el stock).
-export function hastaStock (stock: () => number | null): Regla {
+export function hastaStock (stock: () => number | null, mensaje?: () => string): Regla {
   return v => {
     const s = stock()
-    return s == null || v === '' || v == null || Number(v) <= s || `Solo hay ${s} en stock`
+    return s == null || v === '' || v == null || Number(v) <= s || mensaje?.() || `Solo hay ${s} en stock`
+  }
+}
+
+// Entero que no baje de un mínimo calculado (stock que no baje de lo apartado).
+export function alMenos (min: () => number, mensaje: string): Regla {
+  return v => {
+    const t = texto(v).trim()
+    return t === '' || !/^\d+$/.test(t) || Number(t) >= min() || mensaje
   }
 }

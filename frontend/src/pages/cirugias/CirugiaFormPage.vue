@@ -307,6 +307,8 @@
                           <template v-for="u in asignacion(e.equipoId)!.unidades" :key="u.unidadId">
                             <span class="text-body-medium font-weight-semibold">{{ u.clave }}</span>
                             <v-chip color="success" text="Libre" />
+                            <v-chip v-if="u.semaforo === 'ROJO'" color="warning" prepend-icon="$choque" :text="`Ciclo en rojo · ${u.cicloUsos}/${u.cicloMax}`" />
+                            <v-chip v-if="u.purgaPendiente" color="warning" prepend-icon="$choque" text="Purga pendiente" />
                           </template>
                         </v-col>
                       </v-expand-transition>
@@ -350,9 +352,9 @@
                           v-model="n.piezas"
                           :error-messages="errores[`insumos.${i}.piezas`]"
                           label="Piezas *"
-                          :max="Math.max(1, Math.min(9999, stockDe(n.insumoId) ?? 9999))"
+                          :max="Math.max(1, Math.min(9999, stockDe(n.insumoId)?.disponible ?? 9999))"
                           :min="1"
-                          :rules="[requerido, enteroEntre(1, 9999), hastaStock(() => stockDe(n.insumoId))]"
+                          :rules="[requerido, enteroEntre(1, 9999), hastaStock(() => stockDe(n.insumoId)?.disponible ?? null, () => mensajeStock(n.insumoId))]"
                           @update:model-value="limpiarError(`insumos.${i}.piezas`)"
                         />
                       </v-col>
@@ -456,7 +458,7 @@
   import { ApiError } from '@/services/api'
   import { calculo, cirugias, type DatosCirugia, type Previsualizacion } from '@/services/cirugias'
   import {
-    disponibilidad, type DisponibilidadEquipo, type DisponibilidadTecnico, foliosOcupadas, libresDe,
+    disponibilidad, type DisponibilidadEquipo, type DisponibilidadTecnico, libresDe, sinLibres,
   } from '@/services/disponibilidad'
   import { doctores as apiDoctores } from '@/services/doctores'
   import { equipos as apiEquipos } from '@/services/equipos'
@@ -491,7 +493,14 @@
   const doctores = useOpciones(apiDoctores.listar, 'nombre', d => ({ value: d.id, title: d.nombre, subtitle: d.numero }))
   const tecnicos = useOpciones(apiTecnicos.listar, 'nombre', t => ({ value: t.id, title: t.nombre, subtitle: nombrePuesto(t.puesto) }))
   const equipos = useOpciones(apiEquipos.listar, 'nombre', e => ({ value: e.id, title: e.nombre, subtitle: e.clave, extra: e.numUnidades }))
-  const insumos = useOpciones(apiInsumos.listar, 'descripcion', n => ({ value: n.id, title: n.descripcion, subtitle: n.clave, extra: n.stockActual }))
+  // Stock de cada insumo (actual, apartado por otras cirugías y disponible) aparte de sus opciones.
+  const stockInsumos = new Map<string, { actual: number, apartado: number, disponible: number }>()
+  const insumos = useOpciones(apiInsumos.listar, 'descripcion', n => {
+    stockInsumos.set(n.id, { actual: n.stockActual, apartado: n.apartado, disponible: n.disponible })
+    return { value: n.id, title: n.descripcion, subtitle: n.clave, extra: n.disponible }
+  })
+  // Al reprogramar, las piezas que esta cirugía ya tenía apartadas son suyas.
+  let propias = new Map<string, number>()
 
   const datos = reactive({
     procedimientoId: null as string | null,
@@ -722,11 +731,6 @@
   }
   watch(claveVentana, () => consultarDisponibilidad())
 
-  function sinLibres (e: DisponibilidadEquipo) {
-    const folios = foliosOcupadas(e)
-    return folios.length > 0 ? `Sin unidades libres · ocupadas en ${folios.join(', ')}` : 'Sin unidades libres'
-  }
-
   // Motivo por el que un renglón de equipo no se puede llevar en la ventana ('' si sí).
   function motivoEquipo (e: FilaEquipo) {
     const d = e.equipoId ? dispVigente.value?.equipos.get(e.equipoId) : undefined
@@ -795,16 +799,31 @@
     }
     return o.extra == null ? o.subtitle : `${o.subtitle} · ${unidades(o.extra)}`
   }
+  // Stock del insumo para esta cirugía: el disponible más lo que ya tenía apartado ella misma.
   function stockDe (insumoId: string | null) {
     const o = insumos.opciones.value.find(x => x.value === insumoId)
-    return o?.extra ?? null
+    const s = o ? stockInsumos.get(o.value) : undefined
+    if (!s) {
+      return null
+    }
+    const mias = propias.get(o!.value) ?? 0
+    return { actual: s.actual, disponible: s.disponible + mias, apartadoOtras: Math.max(0, s.apartado - mias) }
+  }
+  function mensajeStock (insumoId: string | null) {
+    const s = stockDe(insumoId)
+    if (!s) {
+      return ''
+    }
+    const base = `Solo hay ${entero(s.disponible)} disponibles`
+    return s.apartadoOtras > 0 ? `${base} (${entero(s.apartadoOtras)} apartadas en otras cirugías)` : base
   }
   function pistaInsumo (insumoId: string | null) {
     const o = insumos.opciones.value.find(x => x.value === insumoId)
     if (!o) {
       return ''
     }
-    return o.extra == null ? o.subtitle : `${o.subtitle} · stock ${entero(o.extra)}`
+    const s = stockDe(insumoId)
+    return s ? `${o.subtitle} · stock ${entero(s.actual)} · disponibles ${entero(s.disponible)}` : o.subtitle
   }
 
   // Técnicos: sin ventana o ocupados no se eligen; uno elegido que quede ocupado se marca.
@@ -958,6 +977,7 @@
           porModelo.set(e.equipoId, { fila: ++filas, equipoId: e.equipoId, cantidad: 1 })
         }
       }
+      propias = new Map(c.insumos.map(n => [n.insumoId, n.piezas]))
       for (const n of c.insumos) {
         insumos.asegurar({ value: n.insumoId, title: n.descripcion, subtitle: n.clave })
       }

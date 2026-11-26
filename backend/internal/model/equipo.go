@@ -29,6 +29,7 @@ type Equipo struct {
 	CicloMax      int       `json:"cicloMax"`
 	RequierePurga bool      `json:"requierePurga"`
 	PurgaCada     *int      `json:"purgaCada"`
+	Notas         *string   `json:"notas"`
 	CostoHora     float64   `json:"costoHora"` // tarifa vigente hoy
 	Tarifas       []Tarifa  `json:"tarifas"`   // historial, la más reciente primero (solo en el detalle)
 	NumUnidades   int       `json:"numUnidades"`

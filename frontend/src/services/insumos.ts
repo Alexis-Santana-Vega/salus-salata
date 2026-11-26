@@ -20,6 +20,8 @@ export interface Insumo {
   codigoBarras: string
   stockActual: number
   stockMinimo: number
+  apartado: number // piezas apartadas por cirugías programadas que aún no inician la entrega
+  disponible: number // stockActual − apartado
   bajoMinimo: boolean
   creadoEn: string
   actualizadoEn: string
@@ -34,11 +36,27 @@ export interface DatosInsumo {
   codigoBarras: string
   stockActual: string
   stockMinimo: string
+  apartado: number // solo lectura
 }
 
-export const insumos = crearRecurso<Insumo, DatosInsumo>('/insumos')
+// Un back sin apartado manda todo el stock como disponible.
+function normalizar (n: Insumo): Insumo {
+  const apartado = n.apartado ?? 0
+  return { ...n, apartado, disponible: n.disponible ?? n.stockActual - apartado }
+}
+
+const base = crearRecurso<Insumo, DatosInsumo>('/insumos')
+
+export const insumos: typeof base = {
+  ...base,
+  listar: p => base.listar(p).then(r => ({ ...r, data: (r.data ?? []).map(n => normalizar(n)) })),
+  obtener: id => base.obtener(id).then(n => normalizar(n)),
+  crear: d => base.crear(d).then(n => normalizar(n)),
+  actualizar: (id, d) => base.actualizar(id, d).then(n => normalizar(n)),
+}
 
 export function aEnvio (d: DatosInsumo) {
   const num = (s: string) => (s.trim() === '' ? null : Number(s))
-  return { ...d, precio: num(d.precio), stockActual: num(d.stockActual), stockMinimo: num(d.stockMinimo) }
+  const { apartado: _apartado, ...resto } = d
+  return { ...resto, precio: num(d.precio), stockActual: num(d.stockActual), stockMinimo: num(d.stockMinimo) }
 }

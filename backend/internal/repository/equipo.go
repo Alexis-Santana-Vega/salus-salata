@@ -21,7 +21,7 @@ var (
 
 // La tarifa vigente sale con una subconsulta en la misma consulta (sin N+1).
 const selectEquipo = `
-SELECT E.ID, E.CLAVE, E.NOMBRE, E.MARCA_MODELO, E.CICLO_MAX, E.REQUIERE_PURGA, E.PURGA_CADA,
+SELECT E.ID, E.CLAVE, E.NOMBRE, E.MARCA_MODELO, E.CICLO_MAX, E.REQUIERE_PURGA, E.PURGA_CADA, E.NOTAS,
        (SELECT FIRST 1 T.COSTO_HORA FROM TARIFA_EQUIPO T
          WHERE T.EQUIPO_ID = E.ID AND T.VIGENTE_DESDE <= ? ORDER BY T.VIGENTE_DESDE DESC),
        (SELECT COUNT(*) FROM EQUIPO_UNIDAD U WHERE U.EQUIPO_ID = E.ID AND U.ACTIVO = TRUE),
@@ -31,8 +31,8 @@ FROM EQUIPO E`
 func scanEquipo(s interface{ Scan(...any) error }) (*model.Equipo, error) {
 	var e model.Equipo
 	var purga sql.NullInt64
-	var costo sql.NullString
-	err := s.Scan(&e.ID, &e.Clave, &e.Nombre, &e.MarcaModelo, &e.CicloMax, &e.RequierePurga, &purga, &costo, &e.NumUnidades, &e.CreadoEn, &e.ActualizadoEn)
+	var costo, notas sql.NullString
+	err := s.Scan(&e.ID, &e.Clave, &e.Nombre, &e.MarcaModelo, &e.CicloMax, &e.RequierePurga, &purga, &notas, &costo, &e.NumUnidades, &e.CreadoEn, &e.ActualizadoEn)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, ErrNoEncontrado
 	}
@@ -44,6 +44,10 @@ func scanEquipo(s interface{ Scan(...any) error }) (*model.Equipo, error) {
 		e.PurgaCada = &p
 	}
 	e.CostoHora, _ = strconv.ParseFloat(costo.String, 64)
+	if notas.Valid {
+		n := notas.String
+		e.Notas = &n
+	}
 	e.Tarifas = []model.Tarifa{}
 	e.Unidades = []model.Unidad{}
 	return &e, nil
@@ -197,18 +201,18 @@ func purgaSQL(e model.Equipo) any {
 
 func (r *Equipos) Crear(ctx context.Context, e model.Equipo) error {
 	_, err := r.db.ExecContext(ctx, `
-		INSERT INTO EQUIPO (ID, CLAVE, NOMBRE, MARCA_MODELO, CICLO_MAX, REQUIERE_PURGA, PURGA_CADA, CREADO_EN, ACTUALIZADO_EN)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-		e.ID, e.Clave, e.Nombre, e.MarcaModelo, e.CicloMax, e.RequierePurga, purgaSQL(e), e.CreadoEn, e.ActualizadoEn)
+		INSERT INTO EQUIPO (ID, CLAVE, NOMBRE, MARCA_MODELO, CICLO_MAX, REQUIERE_PURGA, PURGA_CADA, NOTAS, CREADO_EN, ACTUALIZADO_EN)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		e.ID, e.Clave, e.Nombre, e.MarcaModelo, e.CicloMax, e.RequierePurga, purgaSQL(e), nulable(e.Notas), e.CreadoEn, e.ActualizadoEn)
 	return integridad(err, indicesEquipos, nil)
 }
 
 // Actualizar cambia los datos del modelo (la clave no cambia).
 func (r *Equipos) Actualizar(ctx context.Context, e model.Equipo) error {
 	res, err := r.db.ExecContext(ctx, `
-		UPDATE EQUIPO SET NOMBRE = ?, MARCA_MODELO = ?, CICLO_MAX = ?, REQUIERE_PURGA = ?, PURGA_CADA = ?, ACTUALIZADO_EN = ?
+		UPDATE EQUIPO SET NOMBRE = ?, MARCA_MODELO = ?, CICLO_MAX = ?, REQUIERE_PURGA = ?, PURGA_CADA = ?, NOTAS = ?, ACTUALIZADO_EN = ?
 		WHERE ID = ? AND ACTIVO = TRUE`,
-		e.Nombre, e.MarcaModelo, e.CicloMax, e.RequierePurga, purgaSQL(e), e.ActualizadoEn, e.ID)
+		e.Nombre, e.MarcaModelo, e.CicloMax, e.RequierePurga, purgaSQL(e), nulable(e.Notas), e.ActualizadoEn, e.ID)
 	if err != nil {
 		return err
 	}

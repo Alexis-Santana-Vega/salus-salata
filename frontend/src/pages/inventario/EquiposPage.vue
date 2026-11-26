@@ -1,6 +1,6 @@
 <!--
-  Equipos (modelos maestros) con su número de unidades. Estado, ciclo y
-  mantenimiento por unidad: Fase 4 (mock: Equipo).
+  Equipos (modelos maestros) con su número de unidades. La fila abre la ficha
+  del equipo (estado, ciclo y mantenimiento por unidad); el lápiz, la edición.
 -->
 <template>
   <page-header subtitulo="Equipo reutilizable que se renta por hora." titulo="Equipos">
@@ -16,9 +16,11 @@
         v-model:orden="orden"
         v-model:pagina="pagina"
         v-model:por-pagina="porPagina"
+        abrible
         campo-titulo="nombre"
         :cargando="cargando"
         :columnas="columnas"
+
         :error="error"
         :hay-busqueda="hayBusqueda"
         :items="items"
@@ -29,7 +31,8 @@
         texto-vacio="Da de alta los modelos de equipo que se rentan (torres, láseres, morceladores…)."
         titulo-vacio="Aún no hay equipos"
         :total="total"
-        @editar="e => router.push(`/equipos/${e.id}`)"
+        @abrir="e => router.push(`/equipos/${e.id}`)"
+        @editar="e => router.push(`/equipos/${e.id}/editar`)"
         @eliminar="e => pedir(e)"
         @reintentar="cargar"
       >

@@ -88,18 +88,29 @@ func instante(fecha time.Time, minutos int) time.Time {
 	return time.Date(y, m, d, minutos/60, minutos%60, 0, 0, model.ZonaNegocio).UTC()
 }
 
-// asignar toma las unidades libres de un modelo: primero las que la cirugía ya
-// tenía (reprogramar), luego las demás por clave. Devuelve las asignadas (por
-// clave) y los folios que ocupan las unidades que no se pudieron tomar.
+// asignar toma las unidades libres de un modelo (unidades ya viene sin las que
+// no están disponibles por servicio): primero las que la cirugía ya tenía
+// (reprogramar), luego las que no están en rojo ni con purga pendiente y al
+// final esas; cada grupo por clave. Devuelve las asignadas (por clave) y los
+// folios que ocupan las unidades que no se pudieron tomar.
 func asignar(unidades []model.PrevUnidad, cantidad int, ocupadas map[model.ID][]string, propias map[model.ID]bool) ([]model.PrevUnidad, []string) {
 	tomadas := map[model.ID]bool{}
 	n := 0
-	for _, pasada := range []bool{true, false} {
+	grupo := func(u model.PrevUnidad) int {
+		switch {
+		case propias[u.UnidadID]:
+			return 0
+		case !Alerta(u.SaludUnidad):
+			return 1
+		}
+		return 2
+	}
+	for pasada := 0; pasada < 3; pasada++ {
 		for _, u := range unidades {
 			if n == cantidad {
 				break
 			}
-			if tomadas[u.UnidadID] || propias[u.UnidadID] != pasada || len(ocupadas[u.UnidadID]) > 0 {
+			if tomadas[u.UnidadID] || grupo(u) != pasada || len(ocupadas[u.UnidadID]) > 0 {
 				continue
 			}
 			tomadas[u.UnidadID] = true
@@ -125,9 +136,12 @@ func asignar(unidades []model.PrevUnidad, cantidad int, ocupadas map[model.ID][]
 	return asignadas, folios
 }
 
-// mensajeChoqueEquipo explica por qué faltan unidades del modelo.
-func mensajeChoqueEquipo(nombre string, faltan int, folios []string) string {
+// mensajeChoqueEquipo explica por qué faltan unidades del modelo (sinServicio:
+// unidades en mantenimiento o fuera de servicio en la ventana).
+func mensajeChoqueEquipo(nombre string, faltan int, folios []string, sinServicio int) string {
 	switch {
+	case len(folios) == 0 && sinServicio > 0:
+		return nombre + ": sin unidad libre (en mantenimiento o fuera de servicio)"
 	case len(folios) == 0:
 		return nombre + ": no tiene unidades suficientes"
 	case faltan == 1:
@@ -147,9 +161,19 @@ type plan struct {
 	faltaStock []ErrCampo
 }
 
+// mensajeStock dice cuántas piezas hay disponibles y cuántas están apartadas.
+func mensajeStock(ref repository.InsumoRef) string {
+	disp := max(ref.Stock-ref.Apartado, 0)
+	if ref.Apartado == 0 {
+		return fmt.Sprintf("Solo hay %d disponibles de %s", disp, ref.Descripcion)
+	}
+	return fmt.Sprintf("Solo hay %d disponibles de %s (%d apartadas en otras cirugías)", disp, ref.Descripcion, ref.Apartado)
+}
+
 // calcular valida referencias, asigna unidades, detecta choques y cotiza.
 // excluir es la cirugía que se reprograma (cero en un alta).
 func calcular(ctx context.Context, db repository.DBTX, d DatosCirugia, excluir model.ID) (*plan, error) {
+	ahora := time.Now().UTC()
 	repo := repository.NewCirugias(db)
 	p := &plan{ventana: repository.Ventana{
 		Entrega: instante(d.Fecha, d.Entrega), Devolucion: instante(d.Fecha, d.Devolucion), Excluir: excluir}}
@@ -197,7 +221,7 @@ func calcular(ctx context.Context, db repository.DBTX, d DatosCirugia, excluir m
 			return nil, ErrCampo{fmt.Sprintf("equipos[%d].equipoId", i), "Elige un equipo del catálogo"}
 		}
 	}
-	insumos, err := repo.Insumos(ctx, insIDs)
+	insumos, err := repo.Insumos(ctx, insIDs, excluir)
 	if err != nil {
 		return nil, err
 	}
@@ -233,14 +257,24 @@ func calcular(ctx context.Context, db repository.DBTX, d DatosCirugia, excluir m
 
 	for i, pe := range d.Equipos {
 		ref := equipos[pe.EquipoID]
-		asignadas, folios := asignar(ref.Unidades, pe.Cantidad, ocupadas, propias)
+		// Solo cuentan las disponibles por servicio en la ventana (docs/09 §12).
+		libres, sinServicio := []model.PrevUnidad{}, 0
+		for _, u := range ref.Unidades {
+			if DisponiblePorServicio(u.Servicio, u.Regreso, p.ventana.Entrega, ahora) {
+				libres = append(libres, prevUnidad(u))
+			} else {
+				sinServicio++
+			}
+		}
+		asignadas, folios := asignar(libres, pe.Cantidad, ocupadas, propias)
 		sin := pe.Cantidad - len(asignadas)
 		pv := model.PrevEquipo{EquipoID: pe.EquipoID, Clave: ref.Clave, Nombre: ref.Nombre, Cantidad: pe.Cantidad,
-			CostoHora: pesos(ref.CostoHora), NumUnidades: len(ref.Unidades), Unidades: asignadas, SinUnidad: sin, Choques: []string{}}
+			CostoHora: pesos(ref.CostoHora), NumUnidades: len(ref.Unidades), Unidades: asignadas, SinUnidad: sin, Choques: []string{},
+			Avisos: avisosAsignadas(asignadas)}
 		if sin > 0 {
 			pv.Choques = folios
 			p.prev.Choques = append(p.prev.Choques, model.Choque{Field: fmt.Sprintf("equipos.%d", i),
-				Message: mensajeChoqueEquipo(ref.Nombre, sin, folios)})
+				Message: mensajeChoqueEquipo(ref.Nombre, sin, folios, sinServicio)})
 		}
 		p.prev.Equipos = append(p.prev.Equipos, pv)
 		for _, u := range asignadas {
@@ -268,9 +302,9 @@ func calcular(ctx context.Context, db repository.DBTX, d DatosCirugia, excluir m
 
 	for i, x := range d.Insumos {
 		ref := insumos[x.InsumoID]
-		if x.Piezas > ref.Stock {
-			p.faltaStock = append(p.faltaStock, ErrCampo{fmt.Sprintf("insumos[%d].piezas", i),
-				fmt.Sprintf("Solo hay %d en stock de %s", ref.Stock, ref.Descripcion)})
+		// Disponible = stock − apartado en otras cirugías programadas.
+		if disp := ref.Stock - ref.Apartado; x.Piezas > disp {
+			p.faltaStock = append(p.faltaStock, ErrCampo{fmt.Sprintf("insumos[%d].piezas", i), mensajeStock(ref)})
 		}
 		p.detalle.Insumos = append(p.detalle.Insumos, repository.RenglonInsumo{InsumoID: x.InsumoID, Piezas: x.Piezas})
 		k := repository.ConceptoFila{Tipo: "INSUMO", InsumoID: x.InsumoID, Descripcion: ref.Descripcion, Unidad: "PIEZA",
@@ -337,6 +371,15 @@ func (d DatosCirugia) equiposPedidos() []model.ID {
 	return ids
 }
 
+// insumosPedidos son los insumos a bloquear antes de calcular lo apartado.
+func (d DatosCirugia) insumosPedidos() []model.ID {
+	ids := make([]model.ID, len(d.Insumos))
+	for i, x := range d.Insumos {
+		ids[i] = x.InsumoID
+	}
+	return ids
+}
+
 // Crear programa la cirugía en UNA transacción: bloquea los modelos pedidos,
 // asigna unidades, rechaza choques (409), genera el folio y guarda todo con su
 // cotización inicial. Si algo falla no se consume el folio.
@@ -345,6 +388,9 @@ func (s *Cirugias) Crear(ctx context.Context, d DatosCirugia, usuario model.ID) 
 	err := enTx(ctx, s.db, func(tx *sql.Tx) error {
 		repo := repository.NewCirugias(tx)
 		if err := repo.BloquearEquipos(ctx, d.equiposPedidos()); err != nil {
+			return err
+		}
+		if err := repo.BloquearInsumos(ctx, d.insumosPedidos()); err != nil {
 			return err
 		}
 		p, err := calcular(ctx, tx, d, model.ID{})
@@ -390,6 +436,9 @@ func (s *Cirugias) Reprogramar(ctx context.Context, id model.ID, d DatosCirugia)
 			return ErrEstado{"Solo se puede reprogramar una cirugía programada"}
 		}
 		if err := repo.BloquearEquipos(ctx, d.equiposPedidos()); err != nil {
+			return err
+		}
+		if err := repo.BloquearInsumos(ctx, d.insumosPedidos()); err != nil {
 			return err
 		}
 		p, err := calcular(ctx, tx, d, id)

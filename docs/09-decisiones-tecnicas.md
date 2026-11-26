@@ -180,3 +180,19 @@ Decisiones tomadas el 2026-11-26 sin el usuario (se marcan **(provisional)** las
 | Cotización final | Al confirmar la devolución se guardan los renglones `FINAL`: equipo igual que la inicial (horas de la ventana × costo por hora), insumos por piezas **consumidas** (llevadas − retornadas) al precio de la inicial. Gastos cobrables: Fase 7. |
 | Usos | Un uso = una cirugía **cerrada** en la que estuvo la unidad. `usos` de la unidad = usos previos + cirugías cerradas (calculado). El semáforo es Fase 4. |
 | Lista del día | `GET /api/v1/entregas-devoluciones?fecha=AAAA-MM-DD`: entregas cuya entrega cae ese día y devoluciones cuya devolución cae ese día (pendientes, en curso o confirmadas), por hora; si la fecha es hoy, también las **atrasadas** (entregas sin confirmar o devoluciones sin confirmar de días anteriores). |
+
+## 12. Mantenimiento y semáforo (Fase 4)
+Decisiones tomadas el 2026-11-26 sin el usuario (las **(provisional)** conviene confirmarlas).
+
+| Decisión | Detalle |
+|---|---|
+| Usos | Usos totales de la unidad = usos previos + cirugías **cerradas** en que estuvo. Todo lo demás se calcula con ese número (no se guardan contadores). |
+| Mantenimiento | Tabla `MANTENIMIENTO` (unidad, tipo PREVENTIVO/CORRECTIVO/PURGA, fecha no futura, uso n.º, responsable, costo ≥ 0 opcional, notas opcionales, quién y cuándo). El **uso n.º lo pone el sistema** (usos totales al registrar). |
+| Ciclo y semáforo **(provisional)** | Usos del ciclo = usos totales − uso n.º del último preventivo o correctivo (o los totales si no hay). Semáforo proporcional al ciclo máximo del equipo: verde hasta 40 %, amarillo hasta 80 %, rojo arriba (con 50: 0–20, 21–40, ≥ 41, como RF-52). |
+| Purga | Solo si el equipo requiere purga: usos desde la última purga = usos totales − uso n.º de la última purga (o los totales). Pendiente cuando llega a "purga cada". "Purgar ahora" registra un mantenimiento tipo PURGA. |
+| Servicio de la unidad | `EQUIPO_UNIDAD.SERVICIO` ACTIVA / MANTENIMIENTO / FUERA, con desde, regreso estimado (solo mantenimiento, fecha ≥ hoy) y motivo. **Enviar a mantenimiento** y **fuera de servicio** no se permiten si la unidad está en una cirugía en entrega o en hospital (409). **Registrar un preventivo o correctivo** de una unidad en mantenimiento la regresa a ACTIVA; "Regresar a servicio" también (sin registrar). |
+| Disponibilidad | Una unidad FUERA no está disponible en ninguna ventana; una en MANTENIMIENTO no lo está en ventanas que empiezan antes del fin de su regreso estimado (o de hoy, si ya pasó). Aplica a programar, reprogramar, `disponibilidad/equipos` y el tablero (estados Mantenimiento y Fuera de servicio, con "libre a partir de"). |
+| Reservas al sacar una unidad | Al enviarla a mantenimiento o fuera de servicio, cada cirugía Programada que la tenía y queda dentro del periodo pasa a otra unidad libre del mismo modelo, en la misma transacción; si alguna no tiene unidad libre, 409 `CHOQUE` con los folios y no cambia nada. La respuesta dice qué folios se reasignaron. |
+| Avisos al asignar | Al asignar se prefieren unidades que no están en rojo ni con purga pendiente. Si la asignada lo está, la vista previa y el formulario avisan (no bloquea, RF-54). |
+| Notas del equipo | `EQUIPO.NOTAS` opcional (texto general, 500). |
+| Apartado de stock | Propuesto por el usuario (2026-11-26). Las piezas de una cirugía **Programada** quedan apartadas: `apartado` = suma de piezas de las cirugías Programadas; `disponible` = stock actual − apartado. Al programar o reprogramar solo se pueden pedir piezas disponibles (la propia cirugía se excluye al reprogramar), bloqueando las filas del insumo en la transacción. Al iniciar la entrega el stock baja y el apartado se libera (el disponible no cambia); cancelar libera el apartado. El stock de un insumo no puede editarse por debajo de lo apartado. Iniciar la entrega sigue validando el stock real como red de seguridad. |

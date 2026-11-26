@@ -19,6 +19,7 @@ type equipoReq struct {
 	RequierePurga bool        `json:"requierePurga"`
 	PurgaCada     *int        `json:"purgaCada" validate:"required_if=RequierePurga true,omitempty,gte=1,lte=100000"`
 	CostoHora     *float64    `json:"costoHora" validate:"required,gte=0,lte=9999999999,dosdecimales"`
+	Notas         string      `json:"notas" validate:"omitempty,max=500,textogeneral"`
 	Unidades      []unidadReq `json:"unidades" validate:"max=200,dive"`
 }
 
@@ -32,7 +33,7 @@ type unidadReq struct {
 
 func (r equipoReq) datos() service.DatosEquipo {
 	d := service.DatosEquipo{Nombre: r.Nombre, MarcaModelo: r.MarcaModelo, CicloMax: *r.CicloMax,
-		RequierePurga: r.RequierePurga, PurgaCada: r.PurgaCada, CostoHora: *r.CostoHora}
+		RequierePurga: r.RequierePurga, PurgaCada: r.PurgaCada, CostoHora: *r.CostoHora, Notas: r.Notas}
 	if r.Unidades != nil {
 		d.Unidades = make([]service.DatosUnidad, len(r.Unidades))
 		for i, u := range r.Unidades {

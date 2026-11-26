@@ -1,7 +1,8 @@
 <!--
   Listado de un catálogo (mock: Catálogos / CatalogosMovil, guía 05 › CRUD).
   Web: card con buscador y tabla paginada en el servidor, columnas ordenables y
-  acciones por fila (editar, eliminar). Móvil: lista de tarjetas con chevron.
+  acciones por fila (editar, eliminar); con `abrible`, la fila abre la ficha.
+  Móvil: lista de tarjetas con chevron.
   Todo el diseño del listado vive aquí: cambiarlo cambia todos los catálogos.
 -->
 <template>
@@ -57,7 +58,7 @@
             append-icon="$abrir"
             :subtitle="subtitulo?.(item)"
             :title="String((item as Fila)[campoTitulo])"
-            @click="emit('editar', item)"
+            @click="abrible ? emit('abrir', item) : emit('editar', item)"
           />
         </v-list>
 
@@ -76,14 +77,15 @@
         :items-length="total"
         :loading="cargando"
         must-sort
+        @click:row="abrirFila"
       >
         <template v-for="(_, nombre) in slotsDeCelda" #[nombre]="scope">
           <slot :name="nombre" v-bind="scope" />
         </template>
 
         <template #[`item.acciones`]="{ item }">
-          <btn-icono :aria-label="`Editar ${String((item as Fila)[campoTitulo])}`" icon="$editar" @click="emit('editar', item)" />
-          <btn-icono :aria-label="`Eliminar ${String((item as Fila)[campoTitulo])}`" icon="$eliminar" @click="emit('eliminar', item)" />
+          <btn-icono :aria-label="`Editar ${String((item as Fila)[campoTitulo])}`" icon="$editar" @click.stop="emit('editar', item)" />
+          <btn-icono :aria-label="`Eliminar ${String((item as Fila)[campoTitulo])}`" icon="$eliminar" @click.stop="emit('eliminar', item)" />
         </template>
 
         <!-- Al paginar u ordenar: skeleton de filas -->
@@ -117,10 +119,12 @@
     tituloVacio: string
     textoVacio: string
     nuevo?: { texto: string, to: string }
+    abrible?: boolean // tiene ficha: la fila (y la tarjeta en móvil) la abre; el lápiz edita
   }>()
 
   const emit = defineEmits<{
     editar: [item: T]
+    abrir: [item: T]
     eliminar: [item: T]
     reintentar: []
   }>()
@@ -145,4 +149,10 @@
   )
 
   const paginas = computed(() => Math.max(1, Math.ceil(props.total / porPagina.value)))
+
+  function abrirFila (_: Event, fila: { item: T }) {
+    if (props.abrible) {
+      emit('abrir', fila.item)
+    }
+  }
 </script>
