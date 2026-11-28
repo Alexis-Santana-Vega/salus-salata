@@ -105,7 +105,9 @@ export const insumos = {
   obtener: (id: string) => base.obtener(id).then(n => normalizar(n)),
   crear: (d: DatosInsumo) => base.crear(d).then(n => normalizar(n)),
   actualizar: (id: string, d: DatosInsumo) => base.actualizar(id, d).then(n => normalizar(n)),
-  entrada: (id: string, d: { cantidad: number, nota?: string }) =>
+  // Por código de barras o clave (lector o teclado); 404 si no hay uno activo.
+  porCodigo: (codigo: string) => api<Insumo>(`${ruta}/por-codigo/${enc(codigo)}`).then(n => normalizar(n)),
+  entrada: (id: string, d: { cantidad: number, nota?: string, metodo?: MetodoMovimiento }) =>
     api<Insumo>(`${ruta}/${enc(id)}/entradas`, { metodo: 'POST', cuerpo: d }).then(n => normalizar(n)),
   ajuste: (id: string, d: { cantidad: number, motivo: string }) =>
     api<Insumo>(`${ruta}/${enc(id)}/ajustes`, { metodo: 'POST', cuerpo: d }).then(n => normalizar(n)),
@@ -134,6 +136,7 @@ export function aEnvio (d: DatosInsumo) {
  * el saldo que dejó. Listados por cursor (los más recientes primero).
  */
 export type TipoMovimiento = 'ENTRADA' | 'SALIDA' | 'RETORNO' | 'AJUSTE'
+export type MetodoMovimiento = 'MANUAL' | 'ESCANEO'
 
 export interface Movimiento {
   id: string
@@ -146,6 +149,7 @@ export interface Movimiento {
   cirugiaId: string | null
   folio: string | null
   nota: string | null
+  metodo?: MetodoMovimiento | null // las entradas dicen si se leyó el código
   fecha: string // instante ISO
   usuario: string
 }
@@ -157,11 +161,15 @@ export interface PaginaMovimientos {
 
 const NOTA_CARGA_INICIAL = 'Carga inicial'
 
-// Etiqueta y color del tipo; la carga inicial se distingue de una entrada normal.
-export function tipoMovimiento (m: Pick<Movimiento, 'tipo' | 'nota'>) {
+// Etiqueta y color del tipo; la carga inicial y la entrada por escaneo se
+// distinguen de una entrada normal.
+export function tipoMovimiento (m: Pick<Movimiento, 'tipo' | 'nota' | 'metodo'>) {
   switch (m.tipo) {
     case 'ENTRADA': {
-      return { title: m.nota === NOTA_CARGA_INICIAL ? 'Entrada · carga inicial' : 'Entrada', color: 'success' }
+      if (m.nota === NOTA_CARGA_INICIAL) {
+        return { title: 'Entrada · carga inicial', color: 'success' }
+      }
+      return { title: m.metodo === 'ESCANEO' ? 'Entrada · por escaneo' : 'Entrada', color: 'success' }
     }
     case 'SALIDA': {
       return { title: 'Salida a hospital', color: 'info' }

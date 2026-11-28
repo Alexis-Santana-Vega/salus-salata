@@ -107,10 +107,10 @@ function mensajeAmigable (code?: string, delServidor?: string): string {
       return 'Sesión terminada. Inicie sesión.'
     }
     case 'FORBIDDEN': {
-      return 'No tienes permiso para realizar esta acción.'
+      return 'Sin permiso para realizar esta acción.'
     }
     case 'NOT_FOUND': {
-      return 'No encontramos lo que buscas.'
+      return 'No se encontró el registro.'
     }
     case 'CONFLICT': {
       // El servidor explica el conflicto (duplicado, cirugía que ya no está
@@ -121,6 +121,10 @@ function mensajeAmigable (code?: string, delServidor?: string): string {
     case 'STOCK_INSUFICIENTE': {
       // Entrada o ajuste que no alcanza: el servidor dice lo que hay y lo apartado.
       return delServidor ?? 'No alcanza el stock para ese movimiento.'
+    }
+    case 'CODIGO_AJENO': {
+      // Código leído que no es de la revisión: la página dice cuál y de qué etapa.
+      return 'El código no pertenece a esta revisión. Revise la etiqueta o escríbalo de nuevo.'
     }
     case 'FALTAN_REVISAR': {
       return 'Faltan elementos por revisar. Márcalos todos antes de confirmar.'

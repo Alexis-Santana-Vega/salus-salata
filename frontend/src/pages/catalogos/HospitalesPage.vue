@@ -15,7 +15,7 @@
     :nuevo="{ texto: 'Nuevo hospital', to: '/catalogos/hospitales/alta' }"
     placeholder="Buscar por clave, nombre o municipio"
     :subtitulo="h => [h.clave, ciudad(h.direccion)].filter(Boolean).join(' · ')"
-    texto-vacio="Da de alta los hospitales a los que se renta el equipo."
+    texto-vacio="Dé de alta los hospitales a los que se renta el equipo."
     titulo-vacio="Aún no hay hospitales"
     :total="total"
     @editar="h => router.push(`/catalogos/hospitales/${h.id}`)"

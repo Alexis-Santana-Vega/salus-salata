@@ -73,6 +73,7 @@ type MovimientoInsumo struct {
 	Nota        *string   `json:"nota"`
 	Fecha       time.Time `json:"fecha"`
 	Usuario     string    `json:"usuario"`
+	Metodo      *string   `json:"metodo"` // solo entradas desde la Fase 8: MANUAL o ESCANEO
 }
 
 // ResumenInventario: mosaicos del inventario.

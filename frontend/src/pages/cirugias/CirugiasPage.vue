@@ -139,7 +139,7 @@
             v-else-if="items.length === 0"
             key="vacio"
             :icon="hayFiltros ? '$sinResultados' : '$vacio'"
-            :text="hayFiltros ? 'Prueba con otros filtros o con otro folio.' : 'Programa la primera cirugía con su horario, equipo e insumos.'"
+            :text="hayFiltros ? 'Sin coincidencias con los filtros o el folio.' : 'Sin cirugías programadas.'"
             :title="hayFiltros ? 'Sin cirugías con esos filtros' : 'Aún no hay cirugías'"
           >
             <template #actions>

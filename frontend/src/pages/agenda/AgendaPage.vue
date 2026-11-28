@@ -74,7 +74,7 @@
             v-else-if="visibles.length === 0"
             key="vacio"
             :icon="numFiltros > 0 ? '$sinResultados' : '$vacio'"
-            :text="numFiltros > 0 ? 'Prueba con otros filtros o con otro periodo.' : 'Cambia de periodo o programa una cirugía.'"
+            :text="numFiltros > 0 ? 'Pruebe con otros filtros o con otro periodo.' : 'Cambie de periodo o programe una cirugía.'"
             :title="numFiltros > 0 ? 'Sin cirugías con esos filtros' : `Sin cirugías ${VACIO_PERIODO[vista]}`"
           >
             <template #actions>

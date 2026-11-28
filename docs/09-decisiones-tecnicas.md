@@ -254,3 +254,17 @@ Decisiones tomadas el 2026-11-27; las de baja con ligados, catálogos y gastos c
 | Resumen económico | La ficha trae `gastos` (activos) y `economico`: cotización (final si existe, si no inicial; ya con cobrables), gastos totales, cobrables, ganancia = cotización − todos los gastos, y `tipo` `ESTIMADA` (sin final) o `NETA`. |
 | Listado de gastos | `GET /gastos` por cursor (fecha desc + id), filtros `q` (folio o concepto), `desde`, `hasta`, `categoriaId`, `cobrable`, `cirugiaId`, con folio, procedimiento y estado de la cirugía. `GET /gastos/resumen?desde&hasta` (por defecto el mes en curso): total, número y total por cirugía con porcentaje (1 decimal). |
 | Migraciones de la fase | 0024–0029 se reescribieron antes de salir del entorno de pruebas (nunca llegaron a producción ni a git) al cambiar las reglas del usuario; la base de pruebas se regresó a 0023 a mano. |
+
+## 17. Lector de códigos y QR (Fase 8)
+Decisiones del paso 8.1 (2026-11-28).
+
+| Decisión | Detalle |
+|---|---|
+| Contenido del QR | El QR de cada unidad lleva **su clave en texto** (`EQ-001-01`), sin URL ni JSON: lo lee igual la cámara, un lector USB o una persona que la teclea, y no cambia si cambia el dominio. |
+| Normalización | Todo código leído se recorta (espacios alrededor) y se pasa a mayúsculas antes de buscarlo (`service.NormalizarCodigo`). Claves, series y códigos de barras ya se guardan en mayúsculas. |
+| Escaneo en la revisión | `POST /cirugias/{id}/revision/{etapa}/escaneo {codigo}` (mismos roles que el check manual). Busca **solo entre los elementos de esa revisión**, en una consulta: unidad por clave (= QR) o serie, insumo por clave o código de barras; el personal no tiene código. Si no estaba revisado lo marca con `METODO = 'ESCANEO'`, hora y usuario, con el mismo candado y las mismas reglas de etapa abierta que el check manual (409 si ya se confirmó o el estado no corresponde, 404 si la etapa no se inició). Respuesta `{item, yaRevisado}`; si ya estaba revisado no cambia nada (`yaRevisado: true`). Código ajeno → 422 `CODIGO_AJENO` con `details` en `codigo` ("El código X no pertenece a esta entrega/devolución"). En la devolución el escaneo no cambia las piezas retornadas. |
+| Método del check | Los ítems de la revisión exponen `metodo` (`MANUAL`, `ESCANEO` o `null` sin revisar) junto a `revisadoEn`. El check manual (PUT) siempre guarda `MANUAL`: volver a marcar a mano un elemento escaneado lo deja como manual. |
+| Insumo por código | `GET /insumos/por-codigo/{codigo}`: insumo **activo** por código de barras o clave (si coincidieran, gana el código de barras), con la forma de `GET /insumos/{id}`; 404 si no hay. Se registra antes del `crud` de insumos. |
+| Entradas por escaneo | `POST /insumos/{id}/entradas` acepta `metodo` (`MANUAL` por defecto, `ESCANEO`). Migración 0030: `MOVIMIENTO_INSUMO.METODO` con CHECK (solo en `ENTRADA`); nulo en las entradas anteriores, en la carga inicial del alta y en los demás tipos. Los listados de movimientos lo exponen como `metodo`. |
+| Unicidad | El código de barras del insumo ya era único en toda la tabla (`UQ_INSUMO_CODIGO_BARRAS`, también contra insumos dados de baja) → 409 en `codigoBarras`; se deja así. La serie de unidad es única entre activas (0021). |
+| Cámara | El navegador solo da la cámara en contexto seguro: **HTTPS o `localhost`**. Desde otro dispositivo se prueba con producción local (`https://…:8443`) o un túnel; nginx permite `camera=(self)`. El lector USB funciona como teclado (código + Enter). |

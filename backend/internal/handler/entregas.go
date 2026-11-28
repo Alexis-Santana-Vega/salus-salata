@@ -28,10 +28,17 @@ type marcarItemReq struct {
 	Retornados *int  `json:"retornados"`
 }
 
+// El código se normaliza en el servicio; uno con caracteres raros no
+// coincide con nada y sale como ajeno.
+type escaneoReq struct {
+	Codigo string `json:"codigo" validate:"required,max=200"`
+}
+
 // errorEntrega traduce los errores del flujo; lo demás como en cirugías.
 func errorEntrega(err error) error {
 	var faltan service.ErrFaltanRevisar
 	var stock service.ErrStock
+	var ajeno service.ErrCodigoAjeno
 	switch {
 	case errors.As(err, &faltan):
 		return response.New(fiber.StatusConflict, response.CodeFaltanRevisar, faltan.Error())
@@ -40,6 +47,10 @@ func errorEntrega(err error) error {
 		for _, f := range stock.Faltantes {
 			e.Details = append(e.Details, response.FieldError{Field: f.Field, Message: f.Message})
 		}
+		return e
+	case errors.As(err, &ajeno):
+		e := response.New(fiber.StatusUnprocessableEntity, response.CodeCodigoAjeno, ajeno.Error())
+		e.Details = []response.FieldError{{Field: "codigo", Message: ajeno.Error()}}
 		return e
 	case errors.Is(err, service.ErrItemNoEncontrado):
 		return response.NotFound("El elemento no está en esta revisión")
@@ -142,6 +153,31 @@ func (h CirugiasHandler) MarcarItem(c fiber.Ctx) error {
 		return err
 	}
 	x, err := h.Svc.MarcarItem(c.Context(), id, etapa, item, *req.Revisado, req.Retornados, middleware.Sesion(c).UsuarioID)
+	if err != nil {
+		return errorEntrega(err)
+	}
+	return response.OK(c, x)
+}
+
+// Escanear: POST /api/v1/cirugias/{id}/revision/{etapa}/escaneo {codigo}
+// → {item, yaRevisado}. Código ajeno → 422 CODIGO_AJENO.
+func (h CirugiasHandler) Escanear(c fiber.Ctx) error {
+	id, err := idCirugia(c)
+	if err != nil {
+		return err
+	}
+	etapa, err := etapaRuta(c)
+	if err != nil {
+		return err
+	}
+	var req escaneoReq
+	if err := bind(c, &req); err != nil {
+		return err
+	}
+	if service.NormalizarCodigo(req.Codigo) == "" {
+		return response.Validation(response.FieldError{Field: "codigo", Message: "Este campo es obligatorio"})
+	}
+	x, err := h.Svc.Escanear(c.Context(), id, etapa, req.Codigo, middleware.Sesion(c).UsuarioID)
 	if err != nil {
 		return errorEntrega(err)
 	}

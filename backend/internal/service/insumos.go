@@ -52,6 +52,11 @@ func (s *Insumos) Obtener(ctx context.Context, id model.ID) (*model.Insumo, erro
 	return repository.NewInsumos(s.db).PorID(ctx, id)
 }
 
+// PorCodigo: insumo activo por código de barras o clave (lector, docs/09 §17).
+func (s *Insumos) PorCodigo(ctx context.Context, codigo string) (*model.Insumo, error) {
+	return repository.NewInsumos(s.db).PorCodigo(ctx, NormalizarCodigo(codigo))
+}
+
 // Crear genera la clave (INS-0001), la reserva en CLAVE_CATALOGO, da de alta
 // el insumo y, si trae stock, su entrada "Carga inicial", en UNA transacción.
 func (s *Insumos) Crear(ctx context.Context, d DatosInsumo, usuario model.ID) (*model.Insumo, error) {
@@ -132,9 +137,13 @@ func (s *Insumos) mover(ctx context.Context, m repository.Movimiento) (*model.In
 	return out, err
 }
 
-// Entrada suma piezas al stock (cantidad ≥ 1, nota opcional).
-func (s *Insumos) Entrada(ctx context.Context, id model.ID, cantidad int, nota string, usuario model.ID) (*model.Insumo, error) {
-	return s.mover(ctx, repository.Movimiento{InsumoID: id, Tipo: model.MovEntrada, Cantidad: cantidad, Nota: limpiar(nota), UsuarioID: usuario})
+// Entrada suma piezas al stock (cantidad ≥ 1, nota opcional) con el método
+// de captura (MANUAL si viene vacío, o ESCANEO).
+func (s *Insumos) Entrada(ctx context.Context, id model.ID, cantidad int, nota, metodo string, usuario model.ID) (*model.Insumo, error) {
+	if metodo == "" {
+		metodo = model.MetodoManual
+	}
+	return s.mover(ctx, repository.Movimiento{InsumoID: id, Tipo: model.MovEntrada, Cantidad: cantidad, Nota: limpiar(nota), Metodo: metodo, UsuarioID: usuario})
 }
 
 // Ajuste suma o resta piezas con un motivo; no deja el stock negativo ni

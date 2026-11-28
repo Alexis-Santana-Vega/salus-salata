@@ -381,37 +381,65 @@ Reglas confirmadas por el usuario (2026-11-27): el consumo no es un movimiento a
 
 | # | Caso | Esperado | Resultado |
 |---|---|---|---|
-| PV1 | Listado de proveedores | Nombre, surte, contacto, teléfono y registros ligados; búsqueda | |
-| PV2 | Alta sin nombre o sin "surte" | Error en su campo | |
-| PV3 | Nombre repetido entre activos | Error en Nombre (409) | |
-| PV4 | Teléfono o correo con formato inválido | Error en su campo | |
-| PV5 | Editar | Se guarda; el diálogo se cierra con aviso | |
-| PV6 | Desactivar con equipo o insumos ligados | Se desactiva; los ligados lo conservan y ya no se elige en altas nuevas | |
-| PV7 | Proveedor en alta de equipo e insumo | Opcional; solo lista los que surten ese tipo (o ambos) | |
-| PV8 | Doctor entra a proveedores | 403 / sin opción en el menú | |
-| MV1 | Alta de insumo con stock inicial | Movimiento "Entrada · carga inicial" con saldo | |
-| MV2 | Editar insumo | El stock es de solo lectura; se cambia con entrada o ajuste | |
-| MV3 | Registrar entrada (cantidad ≥ 1, nota opcional) | Stock sube; movimiento con fecha y usuario | |
-| MV4 | Ajuste con motivo | Suma o resta; motivo obligatorio | |
-| MV5 | Ajuste que deja el stock negativo o debajo de lo apartado | 409 con lo que hay y lo apartado | |
-| MV6 | Iniciar entrega | Movimiento "Salida a hospital" por insumo con la cirugía | |
-| MV7 | Confirmar devolución con retornadas | Movimiento "Retorno" (si retornó ≥ 1) | |
-| MV8 | Ficha de insumo | Datos, stock contra mínimo con barra, movimientos con saldo, paginados | |
-| MV9 | Mosaicos del inventario | Activos y piezas, bajo mínimo, sin stock, retornados del mes | |
-| MV10 | Filtros por estado y tipo de material | Filtra; chips de filtro activos | |
-| MV11 | Últimos movimientos | Los más recientes de todos los insumos, con cirugía y usuario | |
-| MV12 | Stock = suma de movimientos | Coincide para cada insumo tras un flujo completo | |
-| GA1 | Registrar gasto desde la ficha de la cirugía | Concepto, categoría, monto > 0, fecha, cobrable | |
-| GA2 | Monto 0, negativo o con más de 2 decimales | Error en Monto | |
-| GA3 | Gasto cobrable | Se suma a la cotización inicial y a la final como renglón | |
-| GA4 | Gasto interno | No cambia la cotización; resta en la ganancia | |
-| GA5 | Resumen económico | Cotización, gastos ligados y ganancia (estimada antes de la devolución, neta después) | |
-| GA6 | Editar o borrar gasto | Recalcula cotización y ganancia | |
-| GA7 | Gasto en cirugía En hospital, Devuelta, Cerrada o Cancelada | 409; sin botones | |
-| GA8 | Pantalla Gastos | Total del periodo, por cirugía, listado con búsqueda y filtros (periodo, categoría, cobrable) | |
-| GA9 | Registrar gasto desde la pantalla Gastos | Elegir cirugía (solo Programadas o En entrega) | |
-| GA10 | Doctor | Ve el cobrable como renglón de su cotización; no ve gastos internos ni ganancia | |
-| GA11 | Admin y Sysadmin | Acceso completo; Doctor 403 en `/gastos` | |
-| GA12 | Móvil | Gastos y resumen en una columna, diálogo a pantalla completa | |
-| CT1 | Catálogos Tipos de material y Categorías de gasto | Alta, edición, búsqueda; nombre repetido entre activos → error | |
-| CT2 | Desactivar tipo o categoría con ligados | Se desactiva; los ligados lo conservan; ya no se elige en registros nuevos | |
+| PV1 | Listado de proveedores | Nombre, surte, contacto, teléfono y registros ligados; búsqueda | ✔ |
+| PV2 | Alta sin nombre o sin "surte" | Error en su campo | ✔ |
+| PV3 | Nombre repetido entre activos | Error en Nombre (409) | ✔ API |
+| PV4 | Teléfono o correo con formato inválido | Error en su campo | ✔ |
+| PV5 | Editar | Se guarda; el diálogo se cierra con aviso | ✔ |
+| PV6 | Desactivar con equipo o insumos ligados | Se desactiva; los ligados lo conservan y ya no se elige en altas nuevas | ✔ |
+| PV7 | Proveedor en alta de equipo e insumo | Opcional; solo lista los que surten ese tipo (o ambos) | ✔ |
+| PV8 | Doctor entra a proveedores | 403 / sin opción en el menú | ✔ API |
+| MV1 | Alta de insumo con stock inicial | Movimiento "Entrada · carga inicial" con saldo | ✔ |
+| MV2 | Editar insumo | El stock es de solo lectura; se cambia con entrada o ajuste | ✔ |
+| MV3 | Registrar entrada (cantidad ≥ 1, nota opcional) | Stock sube; movimiento con fecha y usuario | ✔ |
+| MV4 | Ajuste con motivo | Suma o resta; motivo obligatorio | ✔ |
+| MV5 | Ajuste que deja el stock negativo o debajo de lo apartado | 409 con lo que hay y lo apartado | ✔ |
+| MV6 | Iniciar entrega | Movimiento "Salida a hospital" por insumo con la cirugía | ✔ |
+| MV7 | Confirmar devolución con retornadas | Movimiento "Retorno" (si retornó ≥ 1) | ✔ |
+| MV8 | Ficha de insumo | Datos, stock contra mínimo con barra, movimientos con saldo, paginados | ✔ |
+| MV9 | Mosaicos del inventario | Activos y piezas, bajo mínimo, sin stock, retornados del mes | ✔ |
+| MV10 | Filtros por estado y tipo de material | Filtra; chips de filtro activos | ✔ API |
+| MV11 | Últimos movimientos | Los más recientes de todos los insumos, con cirugía y usuario | ✔ |
+| MV12 | Stock = suma de movimientos | Coincide para cada insumo tras un flujo completo | ✔ |
+| GA1 | Registrar gasto desde la ficha de la cirugía | Concepto, categoría, monto > 0, fecha, cobrable | ✔ |
+| GA2 | Monto 0, negativo o con más de 2 decimales | Error en Monto | ✔ |
+| GA3 | Gasto cobrable | Se suma a la cotización inicial y a la final como renglón | ✔ |
+| GA4 | Gasto interno | No cambia la cotización; resta en la ganancia | ✔ |
+| GA5 | Resumen económico | Cotización, gastos ligados y ganancia (estimada antes de la devolución, neta después) | ✔ |
+| GA6 | Editar o borrar gasto | Recalcula cotización y ganancia | ✔ API |
+| GA7 | Gasto en cirugía En hospital, Devuelta, Cerrada o Cancelada | 409; sin botones | ✔ |
+| GA8 | Pantalla Gastos | Total del periodo, por cirugía, listado con búsqueda y filtros (periodo, categoría, cobrable) | ✔ |
+| GA9 | Registrar gasto desde la pantalla Gastos | Elegir cirugía (solo Programadas o En entrega) | ✔ |
+| GA10 | Doctor | Ve el cobrable como renglón de su cotización; no ve gastos internos ni ganancia | ✔ API |
+| GA11 | Admin y Sysadmin | Acceso completo; Doctor 403 en `/gastos` | ✔ API |
+| GA12 | Móvil | Gastos y resumen en una columna, diálogo a pantalla completa | Pendiente |
+| CT1 | Catálogos Tipos de material y Categorías de gasto | Alta, edición, búsqueda; nombre repetido entre activos → error | ✔ |
+| CT2 | Desactivar tipo o categoría con ligados | Se desactiva; los ligados lo conservan; ya no se elige en registros nuevos | ✔ API |
+
+## 8.1–8.4 Lector de códigos y QR
+
+La cámara del celular requiere HTTPS (o `localhost`): en pruebas desde otro dispositivo se usa producción local (`https://…:8443`) o un túnel; en la PC, `localhost`. El lector USB funciona como teclado (escribe el código y Enter).
+
+| # | Caso | Esperado | Resultado |
+|---|---|---|---|
+| ES1 | Escanear el QR o la clave de una unidad de la revisión | Se marca revisada "por escaneo" con la hora | ✔ |
+| ES2 | Escanear la serie de una unidad de la revisión | Igual que ES1 | ✔ API |
+| ES3 | Escanear el código de barras o la clave de un insumo de la revisión | Se marca revisado por escaneo | ✔ |
+| ES4 | Código que no pertenece a la revisión | Aviso "no pertenece a esta entrega/devolución"; nada cambia | ✔ |
+| ES5 | Código ya revisado | Aviso "ya estaba revisado"; nada cambia | ✔ |
+| ES6 | Revisión ya confirmada | 409; el lector no se ofrece | ✔ API |
+| ES7 | Lector USB en web | Escribe y Enter marcan; el campo queda listo para el siguiente | ✔ |
+| ES8 | Cámara en móvil | Pantalla completa, aviso del resultado en hoja inferior, "Seguir escaneando" | Pendiente (celular) |
+| ES9 | Sin permiso de cámara o sin cámara | Aviso amigable y opción de escribir el código | ✔ |
+| ES10 | Personal | Solo check manual (no tiene código) | ✔ API |
+| EB1 | Registrar entrada con código de barras conocido | Muestra el insumo y su stock; piezas +/−; registra la entrada (método escaneo) | ✔ |
+| EB2 | Código de barras desconocido | Aviso; opción de escribirlo o elegir el insumo | ✔ API |
+| EB3 | Leer la serie de una unidad nueva en el formulario de equipo | Llena el campo serie | Pendiente (celular) |
+| EB4 | Serie leída repetida | Error en el campo (como al teclearla) | Pendiente |
+| EB5 | Movimientos | La entrada guardada muestra si fue por escaneo | ✔ |
+| QR1 | Imprimir QR de una unidad | Etiqueta con QR, clave, nombre del modelo y serie | ✔ API |
+| QR2 | Imprimir QR de todas las unidades | Hoja con una etiqueta por unidad activa | ✔ |
+| QR3 | El QR impreso, escaneado en la revisión | Marca la unidad (ES1) | Pendiente (celular) |
+| QR4 | Modo oscuro | La hoja de impresión sale en blanco y negro | Pendiente |
+
+Recorrido 2026-11-28 (Fases 7 y 8) con `qa-admin`, web y móvil: entrada por código (clave del insumo con Enter) que queda "por escaneo", ajuste que rechaza dejar el stock negativo y ajuste con motivo, ficha con saldo, proveedor con validaciones y "surte" de ambos, tipo de material y proveedor en la edición del insumo (el stock no cambia), proveedor desactivado que el insumo conserva y se puede seguir guardando, tipo de material repetido sin importar mayúsculas; cirugía CIR-001-26 con gasto cobrable ($800, renglón "Gasto cobrable" en la cotización) e interno desde la pantalla Gastos (resumen del periodo y cirugías con más gasto), entrega revisada con el campo del lector (correcto, repetido, ajeno), salida de stock con folio, gastos congelados tras confirmar la entrega (409 y sin botones), devolución con 2 retornadas: cotización final $5,300 y ganancia neta $2,000; inventario con retornadas 2 de 6 y stock = suma de movimientos; QR de todas las unidades (una etiqueta por unidad). Corregido al probar: Enter en el campo del lector USB no registraba (ahora `@keydown.enter`); textos que tuteaban (reglas de formato, "Revise los campos marcados", estados vacíos). Pendiente: cámara real en un celular por HTTPS (ES8, EB3, QR3), impresión en modo oscuro (QR4), serie repetida leída (EB4) y revisión móvil de Gastos (GA12).

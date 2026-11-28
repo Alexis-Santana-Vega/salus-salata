@@ -2,7 +2,7 @@
   Ficha de equipo (mock: Equipo / EquipoMovil; docs/09 › Mantenimiento y
   semáforo). Resumen por estado, unidades con su ciclo (semáforo), usos y
   próxima reserva; al elegir una unidad, su vida (historial de uso y de
-  mantenimiento) y sus acciones de servicio. QR de la unidad: Fase 8.
+  mantenimiento), sus acciones de servicio y su etiqueta QR (una o todas).
 -->
 <template>
   <error-pagina v-if="noEncontrado" codigo="404" />
@@ -30,6 +30,18 @@
         <page-header :subtitulo="`Modelo ${f.equipo.clave} · ${f.equipo.marcaModelo} · ${unidades(f.equipo.numUnidades)}`" :titulo="f.equipo.nombre">
           <template #acciones>
             <v-btn :block="mobile" prepend-icon="$editar" :to="`/equipos/${f.equipo.id}/editar`">Editar modelo</v-btn>
+
+            <v-btn
+              v-if="f.unidades.length > 0"
+              :block="mobile"
+              :disabled="!!imprimiendo"
+              :loading="imprimiendo === 'todas'"
+              prepend-icon="$imprimir"
+              @click="imprimirQr(f.unidades, 'todas')"
+            >
+              {{ imprimiendo === 'todas' ? 'Cargando' : 'Imprimir QR de todas' }}
+            </v-btn>
+
             <btn-primario :block="mobile" prepend-icon="$agregar" :to="`/equipos/${f.equipo.id}/editar?agregar`">Agregar unidades</btn-primario>
           </template>
         </page-header>
@@ -193,6 +205,15 @@
                 >
                   {{ regresando ? 'Cargando' : 'Regresar a servicio' }}
                 </v-btn>
+
+                <v-btn
+                  :disabled="!!imprimiendo"
+                  :loading="imprimiendo === 'una'"
+                  prepend-icon="$qr"
+                  @click="imprimirQr([u], 'una')"
+                >
+                  {{ imprimiendo === 'una' ? 'Cargando' : 'Imprimir QR' }}
+                </v-btn>
               </v-card-actions>
 
               <v-divider />
@@ -273,6 +294,8 @@
           :unidad="u"
           @hecho="recargar"
         />
+
+        <etiquetas-qr ref="etiquetas" />
       </div>
     </v-fade-transition>
   </template>
@@ -287,6 +310,7 @@
   import DialogoUnidad from '@/components/DialogoUnidad.vue'
   import ErrorPagina from '@/components/ErrorPagina.vue'
   import EstadoVacio from '@/components/EstadoVacio.vue'
+  import EtiquetasQr from '@/components/EtiquetasQr.vue'
   import PageHeader from '@/components/PageHeader.vue'
   import TarjetaMetrica from '@/components/TarjetaMetrica.vue'
   import { ApiError } from '@/services/api'
@@ -498,6 +522,24 @@
   async function recargar () {
     await cargar()
     await cargarHistoriales()
+  }
+
+  // Etiquetas QR (contenido: la clave) de una unidad o de todas, listas para imprimir.
+  const etiquetas = ref<InstanceType<typeof EtiquetasQr>>()
+  const imprimiendo = ref<'una' | 'todas' | null>(null)
+
+  async function imprimirQr (lista: UnidadFicha[], cuales: 'una' | 'todas') {
+    if (!f.value || imprimiendo.value) {
+      return
+    }
+    imprimiendo.value = cuales
+    try {
+      await etiquetas.value?.imprimir(lista.map(x => ({ clave: x.clave, nombre: f.value!.equipo.nombre, serie: x.numSerie })))
+    } catch {
+      avisos.error('No se pudieron generar las etiquetas. Reintente.')
+    } finally {
+      imprimiendo.value = null
+    }
   }
 
   const regresando = ref(false)

@@ -1,0 +1,120 @@
+// Lector de códigos (LectorCodigos.vue) y etiquetas QR para imprimir
+// (EtiquetasQr.vue). Vuetify no trae utilidades para el video a pantalla
+// completa, el marco de lectura ni la hoja de impresión: viven aquí.
+
+// Lector: el video ocupa todo el diálogo; la capa con los controles va encima.
+.lector {
+  position: relative;
+  overflow: hidden;
+}
+
+.lector__video {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.lector__capa {
+  position: relative;
+  z-index: 1;
+}
+
+// Ocupa el lugar del botón de linterna para que el título quede centrado.
+.lector__hueco {
+  width: 48px;
+  flex: none;
+}
+
+// Marco de lectura: el resto de la imagen se oscurece.
+.lector__marco {
+  width: min(70vw, 280px);
+  aspect-ratio: 1;
+  border: 4px solid rgb(var(--v-theme-primary));
+  border-radius: 24px;
+  box-shadow: 0 0 0 100vmax rgb(0 0 0 / 45%);
+}
+
+.lector__manual {
+  width: min(100%, 420px);
+}
+
+.lector__hoja {
+  position: absolute;
+  inset: auto 0 0;
+  z-index: 2;
+}
+
+// Etiquetas QR: solo existen al imprimir, siempre en blanco y negro (aunque
+// la app esté en modo oscuro). Mientras se imprime, la app se oculta.
+.hoja-etiquetas {
+  display: none;
+}
+
+@media print {
+  @page {
+    margin: 10mm;
+  }
+
+  html:has(> body.imprimiendo-etiquetas),
+  body.imprimiendo-etiquetas {
+    background: #fff !important;
+  }
+
+  body.imprimiendo-etiquetas > :not(.hoja-etiquetas) {
+    display: none !important;
+  }
+
+  .hoja-etiquetas {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, 64mm);
+    gap: 4mm;
+    color: #000;
+    background: #fff;
+    font-family: 'Inter', system-ui, sans-serif;
+  }
+
+  .etiqueta {
+    display: flex;
+    align-items: center;
+    gap: 3mm;
+    box-sizing: border-box;
+    width: 64mm;
+    height: 32mm;
+    padding: 2mm 3mm;
+    border: .3mm solid #000;
+    border-radius: 2mm;
+    break-inside: avoid;
+    overflow: hidden;
+  }
+
+  .etiqueta__qr {
+    flex: none;
+    width: 27mm;
+    height: 27mm;
+    shape-rendering: crispEdges;
+  }
+
+  .etiqueta__texto {
+    display: flex;
+    flex-direction: column;
+    gap: 1mm;
+    min-width: 0;
+  }
+
+  .etiqueta__clave {
+    font-family: 'Poppins', system-ui, sans-serif;
+    font-size: 12pt;
+    font-weight: 700;
+  }
+
+  .etiqueta__nombre {
+    font-size: 8pt;
+    line-height: 1.2;
+  }
+
+  .etiqueta__serie {
+    font-size: 7pt;
+  }
+}

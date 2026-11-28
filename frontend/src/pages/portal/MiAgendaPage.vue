@@ -41,7 +41,7 @@
             v-else-if="visibles.length === 0"
             key="vacio"
             icon="$vacio"
-            text="Cambia de periodo para ver otras fechas."
+            text="Cambie de periodo para ver otras fechas."
             :title="`Sin cirugías ${VACIO_PERIODO[vista]}`"
           />
 

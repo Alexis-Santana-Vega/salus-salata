@@ -93,6 +93,8 @@ export default createVuetify({
     BtnCheck: VBtn, // check grande de la revisión (entregas y devoluciones)
     BloqueAgenda: VCard, // cirugía en la cuadrícula de la agenda (Día / Semana)
     CeldaMes: VSheet, // día en la vista Mes de la agenda
+    CampoEscaneo: VTextField, // código leído con el lector USB o tecleado (Enter lo registra)
+    BtnEscanear: VBtn, // abre el lector con la cámara (móvil)
   },
 
   // Estilo por defecto de cada componente. Aquí viven las decisiones de diseño.
@@ -104,6 +106,7 @@ export default createVuetify({
     VBtn: { variant: 'text', color: 'primary', rounded: 'xl', size: 'x-large' },
     BtnPrimario: { variant: 'elevated', color: 'primary', elevation: 0, rounded: 'xl', size: 'x-large' },
     BtnIcono: { variant: 'text', icon: true, color: 'text-secondary', rounded: 'xl', size: 'large' },
+    BtnEscanear: { variant: 'tonal', color: 'primary', rounded: 'xl', size: 'x-large', block: true, prependIcon: '$escanear' },
     BtnPeligro: { variant: 'elevated', color: 'error', elevation: 2, rounded: 'xl', size: 'x-large' },
     // Check de revisión: contorno sin marcar; la página pone variant 'flat' al marcarlo.
     BtnCheck: { variant: 'outlined', icon: '$revisado', color: 'secondary', size: 'large', rounded: 'xl' },
@@ -128,6 +131,7 @@ export default createVuetify({
     // Contador de caracteres en todo campo de texto: el tope lo da `maxlength` de
     // cada campo (que además impide escribir de más). Se ve al enfocar.
     VTextarea: { variant: 'outlined', color: 'primary', rounded: 'xl', counter: true },
+    CampoEscaneo: { variant: 'outlined', color: 'primary', rounded: 'xl', prependInnerIcon: '$escanear', autocomplete: 'off', spellcheck: false },
     CampoBusqueda: {
       variant: 'outlined', rounded: 'xl', hideDetails: true, singleLine: true,
       prependInnerIcon: '$buscar', placeholder: 'Buscar', color: 'primary', counter: false,

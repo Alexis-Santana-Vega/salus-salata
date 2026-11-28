@@ -1066,6 +1066,45 @@ paths:
       responses:
         '200': { $ref: '#/components/responses/Revision' }
         '404': { $ref: '#/components/responses/Error' }
+  /cirugias/{id}/revision/{etapa}/escaneo:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+      - $ref: '#/components/parameters/Etapa'
+    post:
+      tags: [Entregas y devoluciones]
+      summary: Marcar un elemento por escaneo
+      description: |
+        Normaliza el código (sin espacios alrededor, en mayúsculas) y lo busca entre los elementos de esa revisión:
+        unidad por su clave (también es el contenido del QR) o su serie; insumo por su clave o su código de barras. El personal no tiene código.
+        Si no estaba revisado lo marca con método `ESCANEO`, hora y usuario; si ya lo estaba no cambia nada (`yaRevisado: true`).
+        Mismas reglas de etapa abierta que el check manual (409).
+      operationId: escanearElemento
+      security: [{ bearer: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [codigo]
+              properties:
+                codigo: { type: string, maxLength: 200, example: EQ-001-01 }
+      responses:
+        '200':
+          description: Elemento encontrado
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    properties:
+                      item: { $ref: '#/components/schemas/ItemRevision' }
+                      yaRevisado: { type: boolean }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '422': { description: 'CODIGO_AJENO: el código no pertenece a esta revisión (details en codigo)', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
   /cirugias/{id}/revision/{etapa}/items/{itemId}:
     parameters:
       - $ref: '#/components/parameters/Id'
@@ -1076,7 +1115,7 @@ paths:
       summary: Marcar o desmarcar un elemento
       description: |
         Solo con la etapa abierta (entrega: `EN_ENTREGA`; devolución: `EN_HOSPITAL` iniciada), si no 409.
-        `retornados` solo en insumos de la devolución, de 0 a las piezas llevadas (si no 422 en `retornados`). Método MANUAL.
+        `retornados` solo en insumos de la devolución, de 0 a las piezas llevadas (si no 422 en `retornados`). Método MANUAL (marcar de nuevo uno escaneado lo deja MANUAL).
       operationId: marcarElemento
       security: [{ bearer: [] }]
       requestBody:
@@ -1422,6 +1461,17 @@ paths:
     get: { tags: [Catálogos simples], summary: Consultar, operationId: obtenerCategoriaGasto, security: [{ bearer: [] }], responses: { '200': { $ref: '#/components/responses/CatalogoSimple' }, '404': { $ref: '#/components/responses/Error' } } }
     put: { tags: [Catálogos simples], summary: Editar, operationId: actualizarCategoriaGasto, security: [{ bearer: [] }], requestBody: { $ref: '#/components/requestBodies/CatalogoSimple' }, responses: { '200': { $ref: '#/components/responses/CatalogoSimple' }, '404': { $ref: '#/components/responses/Error' }, '409': { $ref: '#/components/responses/Error' } } }
     delete: { tags: [Catálogos simples], summary: 'Baja lógica (también con ligados: lo conservan)', operationId: bajaCategoriaGasto, security: [{ bearer: [] }], responses: { '204': { description: Dada de baja }, '404': { $ref: '#/components/responses/Error' } } }
+  /insumos/por-codigo/{codigo}:
+    parameters: [{ name: codigo, in: path, required: true, schema: { type: string, maxLength: 64 } }]
+    get:
+      tags: [Inventario]
+      summary: Insumo activo por código de barras o clave
+      description: El código se normaliza (sin espacios alrededor, en mayúsculas). 404 si ningún insumo activo lo tiene.
+      operationId: insumoPorCodigo
+      security: [{ bearer: [] }]
+      responses:
+        '200': { $ref: '#/components/responses/Insumo' }
+        '404': { $ref: '#/components/responses/Error' }
   /insumos/{id}/entradas:
     parameters: [{ $ref: '#/components/parameters/Id' }]
     post:
@@ -1429,7 +1479,7 @@ paths:
       summary: Registrar una entrada (suma al stock)
       operationId: entradaInsumo
       security: [{ bearer: [] }]
-      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [cantidad], properties: { cantidad: { type: integer, minimum: 1, maximum: 1000000 }, nota: { type: string, maxLength: 200 } } } } } }
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [cantidad], properties: { cantidad: { type: integer, minimum: 1, maximum: 1000000 }, nota: { type: string, maxLength: 200 }, metodo: { type: string, enum: [MANUAL, ESCANEO], default: MANUAL, description: Tecleada o leída con el lector } } } } } }
       responses:
         '201': { $ref: '#/components/responses/Insumo' }
         '404': { $ref: '#/components/responses/Error' }
@@ -1924,6 +1974,7 @@ components:
         retornados: { type: [integer, 'null'], description: Solo insumos en la devolución }
         revisado: { type: boolean }
         revisadoEn: { type: [string, 'null'], format: date-time }
+        metodo: { type: [string, 'null'], enum: [MANUAL, ESCANEO, null], description: Cómo se revisó (null sin revisar) }
     Revision:
       type: object
       properties:
@@ -2579,6 +2630,7 @@ components:
         nota: { type: [string, 'null'], description: 'Nota de la entrada, motivo del ajuste o "Carga inicial"' }
         fecha: { type: string, format: date-time }
         usuario: { type: string, description: 'Nombre del usuario, o "Sistema" en la carga inicial' }
+        metodo: { type: [string, 'null'], enum: [MANUAL, ESCANEO, null], description: 'Solo entradas registradas desde la Fase 8; null en las anteriores, la carga inicial y los demás tipos' }
     ResumenInventario:
       type: object
       properties:
@@ -2647,8 +2699,8 @@ components:
                 [BAD_REQUEST, VALIDATION_ERROR, UNAUTHORIZED, INVALID_CREDENTIALS, PASSWORD_CHANGE_REQUIRED,
                  FORBIDDEN, NOT_FOUND, METHOD_NOT_ALLOWED, CONFLICT, PAYLOAD_TOO_LARGE,
                  UNSUPPORTED_MEDIA_TYPE, TOO_MANY_REQUESTS, INTERNAL_ERROR, SERVICE_UNAVAILABLE, CHOQUE, FALTAN_REVISAR,
-                 STOCK_INSUFICIENTE, GASTOS_CERRADOS]
-              description: "`CHOQUE` (409): al programar o reprogramar hay unidades o técnicos ocupados; `details` trae un aviso por elemento (`equipos.N` / `personal.N`) y no se guarda nada; también al enviar una unidad a mantenimiento o fuera de servicio, alguna cirugía programada no tiene otra unidad libre (`details` por folio). `FALTAN_REVISAR` (409): se quiso confirmar una entrega o devolución con elementos sin revisar. `STOCK_INSUFICIENTE` (409): un ajuste dejaría el stock negativo o bajo lo apartado. `GASTOS_CERRADOS` (409): la cirugía ya no acepta gastos (desde En hospital)."
+                 STOCK_INSUFICIENTE, GASTOS_CERRADOS, CODIGO_AJENO]
+              description: "`CHOQUE` (409): al programar o reprogramar hay unidades o técnicos ocupados; `details` trae un aviso por elemento (`equipos.N` / `personal.N`) y no se guarda nada; también al enviar una unidad a mantenimiento o fuera de servicio, alguna cirugía programada no tiene otra unidad libre (`details` por folio). `FALTAN_REVISAR` (409): se quiso confirmar una entrega o devolución con elementos sin revisar. `STOCK_INSUFICIENTE` (409): un ajuste dejaría el stock negativo o bajo lo apartado. `GASTOS_CERRADOS` (409): la cirugía ya no acepta gastos (desde En hospital). `CODIGO_AJENO` (422): el código escaneado no pertenece a esa entrega o devolución (`details` en `codigo`)."
             message: { type: string }
             details:
               type: array

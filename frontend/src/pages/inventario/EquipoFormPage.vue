@@ -1,6 +1,7 @@
 <!--
   Alta y edición de equipo con sus unidades (mock: AltaEquipo, secciones 1 a 3).
-  Escanear series: Fase 8. Accesorios: Fase 9. Al editar,
+  Serie de cada unidad: tecleada, con el lector USB o (móvil) con la cámara.
+  Accesorios: Fase 9. Al editar,
   guardar o cancelar vuelve a la ficha del equipo.
 -->
 <template>
@@ -147,7 +148,12 @@
             maxlength="60"
             :rules="[maximo(60), serie]"
             @update:model-value="limpiarError(`unidades[${i}].numSerie`)"
-          />
+          >
+            <!-- Móvil: leer la serie con la cámara (en web el lector USB escribe en el campo) -->
+            <template v-if="mobile" #append-inner>
+              <btn-icono :aria-label="`Leer la serie de la unidad ${u.clave || i + 1} con la cámara`" icon="$escanear" @click="leerSerie(i)" />
+            </template>
+          </v-text-field>
         </v-col>
 
         <v-col cols="6" md="3">
@@ -216,10 +222,18 @@
     titulo="¿Eliminar el equipo?"
     @confirmar="confirmarBaja"
   />
+
+  <lector-codigos
+    v-if="mobile"
+    v-model="lectorAbierto"
+    indicacion="Apunte al código del número de serie en la placa del equipo."
+    titulo="Leer serie"
+    @leido="ponerSerie"
+  />
 </template>
 
 <script lang="ts" setup>
-  import { computed, watch } from 'vue'
+  import { computed, defineAsyncComponent, ref, watch } from 'vue'
   import { useRoute, useRouter } from 'vue-router'
   import { useDisplay } from 'vuetify'
   import CampoGenerado from '@/components/CampoGenerado.vue'
@@ -234,6 +248,9 @@
   import { proveedores } from '@/services/proveedores'
   import { entero, fecha, hoyISO, moneda, unidades } from '@/utils/formato'
   import { dinero, enLista, enteroMayorACero, enteroPositivo, fechaNoFutura, maximo, requerido, serie, textoGeneral } from '@/utils/rules'
+
+  // El lector de la cámara solo se carga en móvil.
+  const LectorCodigos = defineAsyncComponent(() => import('@/components/LectorCodigos.vue'))
 
   const route = useRoute()
   const router = useRouter()
@@ -276,6 +293,24 @@
 
   function agregarUnidad () {
     datos.unidades.push({ clave: '', numSerie: '', fechaAlta: hoy, usosPrevios: '0' })
+  }
+
+  // Serie leída con la cámara: llena el campo de esa unidad (mismas reglas y errores).
+  const lectorAbierto = ref(false)
+  let unidadLeida = -1
+
+  function leerSerie (i: number) {
+    unidadLeida = i
+    lectorAbierto.value = true
+  }
+
+  function ponerSerie (c: string) {
+    const u = datos.unidades[unidadLeida]
+    if (u) {
+      u.numSerie = c.slice(0, 60)
+      limpiarError(`unidades[${unidadLeida}].numSerie`)
+    }
+    lectorAbierto.value = false
   }
 
   // Al editar se vuelve a la ficha; el alta vuelve al listado.

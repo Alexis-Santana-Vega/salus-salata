@@ -1,4 +1,4 @@
-# 12 · Contexto para continuar (corte 2026-11-27: Fase 7 en curso)
+# 12 · Contexto para continuar (corte 2026-11-28: Fase 8 construida)
 
 Léelo completo al abrir una sesión nueva, junto con `CLAUDE.md`, `docs/06-plan-de-trabajo.md` y `docs/09-decisiones-tecnicas.md` (fuente de verdad técnica). La memoria de Claude de la otra máquina no viaja con el repo: todo lo importante está aquí.
 
@@ -21,7 +21,7 @@ Léelo completo al abrir una sesión nueva, junto con `CLAUDE.md`, `docs/06-plan
 - **Fase 4 · Mantenimiento y semáforo** cerrada (4.1–4.5): historial de mantenimiento, ciclo y semáforo proporcional, purga, servicio por unidad (mantenimiento con regreso estimado, fuera de servicio) que reasigna reservas, ficha de equipo, avisos al programar y **apartado de stock** de insumos (idea del usuario). Decisiones en `docs/09` §12. Con esto el sistema ya reemplaza al Excel en la operación diaria.
 - **Fase 5 · Dashboard y agenda** cerrada (5.1–5.4): dashboard con equipos por estado, cirugías de la semana, ciclo, stock, próximas y alertas; agenda Día/Semana/Mes con filtros. Decisiones en `docs/09` §13.
 - **Fase 6 · Usuarios y portal Doctor** cerrada (6.1–6.5): usuarios con contraseña temporal (sin SMTP), vínculo usuario → doctor, portal del doctor (agenda, detalle, seguimiento, perfil) sin costos internos ni claves de unidad, correo del técnico. Decisiones en `docs/09` §14. Diseño global: campos, cards y botones `rounded xl`, botones grandes, páginas en `v-container`.
-- **En curso: Fase 7 · Inventario, gastos y proveedores** (pasos 7.1–7.6 en `docs/06`, matriz PV/MV/GA en `docs/11`). Para probar Usuarios hace falta un Sysadmin: subir `qa-admin` por SQL y regresarlo a Admin (no usar la cuenta del admin).
+- **Fase 7 · Inventario, gastos y proveedores** cerrada (7.1–7.6) y **Fase 8 · Lector de códigos y QR** construida (8.1–8.4; falta probar la cámara en un celular por HTTPS). Decisiones en `docs/09` §16 y §17. Migración siguiente: `0031`. **Siguiente: Fase 9 · Detalles y pulido.** Para probar Usuarios hace falta un Sysadmin: subir `qa-admin` por SQL y regresarlo a Admin (no usar la cuenta del admin).
 - El avance fecha por fecha está en la **§8 Bitácora** (al final). Actualízala al cerrar cada paso o fase.
 
 ## 2. Arranque en una máquina nueva
@@ -154,3 +154,6 @@ Una entrada por paso o fase cerrada (fecha, qué quedó, pruebas, commit) y por 
 | 2026-11-27 | **Usuario:** lottie nuevo; campos, cards y botones `rounded xl`; botones grandes; páginas en `v-container`; solo se cobran las horas entrega → devolución en el hospital (el traslado no) | `88401ad` |
 | 2026-11-27 | Fase 6 cerrada: usuarios con contraseña temporal, portal del doctor, baja del doctor da de baja su usuario | 530/530 · `017ffa7` |
 | 2026-11-27 | Fase 7 iniciada: plan 7.1–7.6 en `docs/06`, matriz PV/MV/GA en `docs/11`. **Usuario:** el consumo se calcula (salida − retorno, opción A); tipos de material y categorías de gasto como catálogos con CRUD; proveedores, tipos y categorías nunca se borran, se desactivan aunque tengan ligados; gastos solo con la cirugía Programada o En entrega (al confirmar la entrega la cotización queda congelada). Pendiente heredado: caso de tiempos de `prueba-seguridad.sh` intermitente | — |
+| 2026-11-27 | Fase 7 construida: proveedores, catálogos de tipos de material y categorías de gasto, movimientos de insumo con saldo (migraciones 0024–0029), gastos con cobrables en la cotización y resumen económico; inventario, ficha de insumo, proveedores y gastos en pantalla. Pendiente: recorrido en vista | 638/638 · `0a01187` |
+| 2026-11-28 | Fase 8 iniciada en paralelo al recorrido de la 7 (pedido del usuario): plan 8.1–8.5 en `docs/06`, matriz ES/EB/QR en `docs/11`; QR = clave de la unidad | — |
+| 2026-11-28 | Fase 7 cerrada tras su recorrido en vista (ver `docs/11`). Fase 8 construida: escaneo en la revisión (`.../escaneo`, `CODIGO_AJENO`), insumo por código, entradas con método (migración 0030), lector con cámara (`@zxing/browser`, carga perezosa) y lector USB, serie por cámara, QR imprimible. Corregido al probar: Enter del lector USB, textos que tuteaban. Pendiente: cámara real en celular por HTTPS | 668/668 · seguridad 43/43 |

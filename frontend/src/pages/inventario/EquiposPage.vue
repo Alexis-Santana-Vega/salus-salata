@@ -28,7 +28,7 @@
         :nuevo="{ texto: 'Nuevo equipo', to: '/equipos/alta' }"
         placeholder="Buscar por clave, nombre o marca"
         :subtitulo="e => `${e.clave} · ${e.marcaModelo} · ${moneda(e.costoHora)} por hora · ${unidades(e.numUnidades)}`"
-        texto-vacio="Da de alta los modelos de equipo que se rentan (torres, láseres, morceladores…)."
+        texto-vacio="Dé de alta los modelos de equipo que se rentan (torres, láseres, morceladores…)."
         titulo-vacio="Aún no hay equipos"
         :total="total"
         @abrir="e => router.push(`/equipos/${e.id}`)"

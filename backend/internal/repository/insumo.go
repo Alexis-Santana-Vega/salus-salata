@@ -116,6 +116,14 @@ func (r *Insumos) PorID(ctx context.Context, id model.ID) (*model.Insumo, error)
 	return scanInsumo(r.db.QueryRowContext(ctx, selectInsumo+` WHERE ID = ? AND ACTIVO = TRUE`, id))
 }
 
+// PorCodigo busca un insumo activo por código de barras o clave (código ya
+// normalizado). Ambos son únicos; si uno coincidiera con la clave de otro,
+// gana el código de barras.
+func (r *Insumos) PorCodigo(ctx context.Context, codigo string) (*model.Insumo, error) {
+	return scanInsumo(r.db.QueryRowContext(ctx, selectInsumo+` WHERE ACTIVO = TRUE AND (CODIGO_BARRAS = ? OR CLAVE = ?)
+		ORDER BY CASE WHEN CODIGO_BARRAS = ? THEN 0 ELSE 1 END FETCH FIRST 1 ROWS ONLY`, codigo, codigo, codigo))
+}
+
 // ReservarClave registra la clave en CLAVE_CATALOGO (falla si ya la usa un
 // equipo o un insumo, aunque esté dado de baja).
 func (r *Insumos) ReservarClave(ctx context.Context, clave string) error {
@@ -177,6 +185,7 @@ type Movimiento struct {
 	Cantidad  int
 	CirugiaID model.ID
 	Nota      string
+	Metodo    string // solo entradas: MANUAL o ESCANEO; vacío = NULL
 	UsuarioID model.ID
 	Fecha     time.Time
 }
@@ -221,9 +230,9 @@ func (r *Insumos) Mover(ctx context.Context, m Movimiento) (int, error) {
 		return 0, conflictoBloqueo(err)
 	}
 	_, err = r.db.ExecContext(ctx, `
-		INSERT INTO MOVIMIENTO_INSUMO (ID, INSUMO_ID, TIPO, CANTIDAD, SALDO, CIRUGIA_ID, NOTA, FECHA, USUARIO_ID)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-		model.NuevoID(), m.InsumoID, m.Tipo, m.Cantidad, saldo, m.CirugiaID, nulo(m.Nota), m.Fecha, m.UsuarioID)
+		INSERT INTO MOVIMIENTO_INSUMO (ID, INSUMO_ID, TIPO, CANTIDAD, SALDO, CIRUGIA_ID, NOTA, FECHA, USUARIO_ID, METODO)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		model.NuevoID(), m.InsumoID, m.Tipo, m.Cantidad, saldo, m.CirugiaID, nulo(m.Nota), m.Fecha, m.UsuarioID, nulo(m.Metodo))
 	return saldo, conflictoBloqueo(err)
 }
 
@@ -263,7 +272,7 @@ func (r *Insumos) Movimientos(ctx context.Context, f FiltroMovimientos) ([]model
 	}
 	rows, err := r.db.QueryContext(ctx, `
 		SELECT M.ID, M.INSUMO_ID, I.CLAVE, I.DESCRIPCION, M.TIPO, M.CANTIDAD, M.SALDO, M.CIRUGIA_ID, C.FOLIO, M.NOTA, M.FECHA,
-		       COALESCE(U.NOMBRE, 'Sistema')
+		       COALESCE(U.NOMBRE, 'Sistema'), M.METODO
 		FROM MOVIMIENTO_INSUMO M
 		JOIN INSUMO I ON I.ID = M.INSUMO_ID
 		LEFT JOIN CIRUGIA C ON C.ID = M.CIRUGIA_ID
@@ -284,14 +293,14 @@ func (r *Insumos) Movimientos(ctx context.Context, f FiltroMovimientos) ([]model
 		}
 		var m model.MovimientoInsumo
 		var cirugia model.ID
-		var folio, nota sql.NullString
-		if err := rows.Scan(&m.ID, &m.InsumoID, &m.Clave, &m.Descripcion, &m.Tipo, &m.Cantidad, &m.Saldo, &cirugia, &folio, &nota, &m.Fecha, &m.Usuario); err != nil {
+		var folio, nota, metodo sql.NullString
+		if err := rows.Scan(&m.ID, &m.InsumoID, &m.Clave, &m.Descripcion, &m.Tipo, &m.Cantidad, &m.Saldo, &cirugia, &folio, &nota, &m.Fecha, &m.Usuario, &metodo); err != nil {
 			return nil, nil, err
 		}
 		if !cirugia.IsZero() {
 			m.CirugiaID = &cirugia
 		}
-		m.Folio, m.Nota = textoPtr(folio), textoPtr(nota)
+		m.Folio, m.Nota, m.Metodo = textoPtr(folio), textoPtr(nota), textoPtr(metodo)
 		m.Fecha = m.Fecha.UTC()
 		out = append(out, m)
 		ultimo = Cursor{Entrega: m.Fecha, ID: m.ID}

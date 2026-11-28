@@ -16,6 +16,8 @@
   "dependencies": {
     "@fontsource/inter": "^5.3.0",
     "@fontsource/poppins": "^5.3.0",
+    "@zxing/browser": "^0.2.1",
+    "@zxing/library": "^0.23.0",
     "lottie-web": "^5.13.0",
     "lucide-vue-next": "^1.0.0",
     "pinia": "^3.0.4",

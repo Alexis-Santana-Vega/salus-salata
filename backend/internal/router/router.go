@@ -76,6 +76,8 @@ func Setup(app *fiber.App, d Deps) {
 	crud(v1, "/doctores", admin, handler.DoctoresHandler{Svc: d.Doctores})
 	crud(v1, "/hospitales", admin, handler.HospitalesHandler{Svc: d.Hospitales})
 	ins := handler.InsumosHandler{Svc: d.Insumos}
+	// Antes del crud: /por-codigo/:codigo no debe caer en /:id/... .
+	v1.Group("/insumos/por-codigo", admin...).Get("/:codigo", ins.PorCodigo)
 	ig := crud(v1, "/insumos", admin, ins)
 	eg := crud(v1, "/equipos", admin, handler.EquiposHandler{Svc: d.Equipos})
 	crud(v1, "/proveedores", admin, handler.ProveedoresHandler{Svc: d.Proveedores})
@@ -127,6 +129,7 @@ func Setup(app *fiber.App, d Deps) {
 	cg.Post("/:id/cierre", cir.Cerrar)
 	cg.Get("/:id/revision/:etapa", cir.Revision)
 	cg.Put("/:id/revision/:etapa/items/:itemId", cir.MarcarItem)
+	cg.Post("/:id/revision/:etapa/escaneo", cir.Escanear)
 	v1.Group("/entregas-devoluciones", admin...).Get("", cir.Dia)
 
 	// --- Disponibilidad y tablero de unidades (Sysadmin y Admin) ---

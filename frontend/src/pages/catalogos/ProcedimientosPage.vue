@@ -15,7 +15,7 @@
     :nuevo="{ texto: 'Nuevo procedimiento', to: '/catalogos/procedimientos/alta' }"
     placeholder="Buscar procedimiento"
     :subtitulo="p => p.duracionHoras ? `Duración típica: ${p.duracionHoras} h` : 'Sin duración típica'"
-    texto-vacio="Da de alta los tipos de cirugía (Holep, Artroscopia…) para usarlos al programar."
+    texto-vacio="Dé de alta los tipos de cirugía (Holep, Artroscopia…) para usarlos al programar."
     titulo-vacio="Aún no hay procedimientos"
     :total="total"
     @editar="p => router.push(`/catalogos/procedimientos/${p.id}`)"

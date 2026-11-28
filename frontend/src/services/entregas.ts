@@ -1,12 +1,13 @@
 /**
  * Entregas y devoluciones (docs/09 › Entregas y devoluciones): lista del día,
- * revisión por elemento (check manual), confirmaciones y cierre.
+ * revisión por elemento (check manual o por escaneo), confirmaciones y cierre.
  */
 import { api } from './api'
 import { type Cirugia, normalizarCirugia } from './cirugias'
 
 export type Etapa = 'entrega' | 'devolucion'
 export type Situacion = 'PENDIENTE' | 'EN_CURSO' | 'CONFIRMADA'
+export type MetodoRevision = 'MANUAL' | 'ESCANEO'
 
 export interface MovimientoDia {
   tipo: 'ENTREGA' | 'DEVOLUCION'
@@ -33,6 +34,7 @@ export interface ItemRevision {
   retornados: number | null
   revisado: boolean
   revisadoEn: string | null
+  metodo: MetodoRevision | null
 }
 
 export interface Revision {
@@ -60,6 +62,11 @@ const lista = <T>(x: T[] | null | undefined): T[] => x ?? []
 // sugerir quién recibe solo interesa el nombre.
 type ContactoCrudo = string | { nombre?: string | null } | null
 
+const normalizarItem = (i: ItemRevision): ItemRevision => ({ ...i, llevados: i.llevados ?? 0, metodo: i.metodo ?? null })
+
+// Lectura de un código en la revisión: el elemento marcado y si ya lo estaba.
+export interface Escaneo { item: ItemRevision, yaRevisado: boolean }
+
 function normalizarRevision (r: Revision): Revision {
   const contactos = lista(r.hospital?.contactos as ContactoCrudo[] | null)
     .map(k => (typeof k === 'string' ? k : k?.nombre ?? ''))
@@ -67,7 +74,7 @@ function normalizarRevision (r: Revision): Revision {
   return {
     ...r,
     hospital: { ...r.hospital, contactos: [...new Set(contactos)] },
-    items: lista(r.items).map(i => ({ ...i, llevados: i.llevados ?? 0 })),
+    items: lista(r.items).map(i => normalizarItem(i)),
   }
 }
 
@@ -82,7 +89,12 @@ export const entregas = {
   revision: (id: string, etapa: Etapa) =>
     api<Revision>(`${cir(id)}/revision/${etapa}`).then(r => normalizarRevision(r)),
   marcar: (id: string, etapa: Etapa, itemId: string, cambios: { revisado: boolean, retornados?: number }) =>
-    api<ItemRevision>(`${cir(id)}/revision/${etapa}/items/${enc(itemId)}`, { metodo: 'PUT', cuerpo: cambios }),
+    api<ItemRevision>(`${cir(id)}/revision/${etapa}/items/${enc(itemId)}`, { metodo: 'PUT', cuerpo: cambios })
+      .then(i => (i ? normalizarItem(i) : i)),
+  // Clave, serie o QR de una unidad; clave o código de barras de un insumo.
+  escanear: (id: string, etapa: Etapa, codigo: string) =>
+    api<Escaneo>(`${cir(id)}/revision/${etapa}/escaneo`, { metodo: 'POST', cuerpo: { codigo } })
+      .then(r => ({ item: normalizarItem(r.item), yaRevisado: !!r.yaRevisado })),
   confirmar: (id: string, etapa: Etapa, persona: string) =>
     api<Cirugia>(`${cir(id)}/${etapa}/confirmacion`, {
       metodo: 'POST',

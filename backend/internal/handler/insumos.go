@@ -1,6 +1,9 @@
 package handler
 
 import (
+	"errors"
+	"net/url"
+
 	"github.com/gofiber/fiber/v3"
 
 	"salus/backend/internal/middleware"
@@ -39,6 +42,7 @@ func (r insumoReq) datos() service.DatosInsumo {
 type entradaReq struct {
 	Cantidad *int   `json:"cantidad" validate:"required,gte=1,lte=1000000"`
 	Nota     string `json:"nota" validate:"omitempty,max=200,textogeneral"`
+	Metodo   string `json:"metodo" validate:"omitempty,oneof=MANUAL ESCANEO"`
 }
 
 type ajusteReq struct {
@@ -75,6 +79,26 @@ func (h InsumosHandler) Obtener(c fiber.Ctx) error {
 		return err
 	}
 	p, err := h.Svc.Obtener(c.Context(), id)
+	if err != nil {
+		return errorCatalogo(err)
+	}
+	return response.OK(c, p)
+}
+
+// PorCodigo: GET /api/v1/insumos/por-codigo/{codigo} (código de barras o clave, activos).
+func (h InsumosHandler) PorCodigo(c fiber.Ctx) error {
+	crudo, err := url.PathUnescape(c.Params("codigo"))
+	if err != nil {
+		return response.NotFound("No hay un insumo con ese código")
+	}
+	codigo := service.NormalizarCodigo(crudo)
+	if codigo == "" || len(codigo) > 64 {
+		return response.NotFound("No hay un insumo con ese código")
+	}
+	p, err := h.Svc.PorCodigo(c.Context(), codigo)
+	if errors.Is(err, repository.ErrNoEncontrado) {
+		return response.NotFound("No hay un insumo con ese código")
+	}
 	if err != nil {
 		return errorCatalogo(err)
 	}
@@ -126,7 +150,7 @@ func (h InsumosHandler) Baja(c fiber.Ctx) error {
 	return response.NoContent(c)
 }
 
-// Entrada: POST /api/v1/insumos/{id}/entradas {cantidad, nota?} → el insumo.
+// Entrada: POST /api/v1/insumos/{id}/entradas {cantidad, nota?, metodo?} → el insumo.
 func (h InsumosHandler) Entrada(c fiber.Ctx) error {
 	id, err := idParam(c)
 	if err != nil {
@@ -136,7 +160,7 @@ func (h InsumosHandler) Entrada(c fiber.Ctx) error {
 	if err := bind(c, &req); err != nil {
 		return err
 	}
-	p, err := h.Svc.Entrada(c.Context(), id, *req.Cantidad, req.Nota, middleware.Sesion(c).UsuarioID)
+	p, err := h.Svc.Entrada(c.Context(), id, *req.Cantidad, req.Nota, req.Metodo, middleware.Sesion(c).UsuarioID)
 	if err != nil {
 		return errorCatalogo(err)
 	}

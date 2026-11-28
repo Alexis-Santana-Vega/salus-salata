@@ -64,7 +64,7 @@ export function useFormulario<T, D extends object> (recurso: Recurso<T, D>, op: 
         for (const d of error_.detalles) {
           errores[d.field] = [d.message]
         }
-        error.value = 'Revisa los campos marcados.'
+        error.value = 'Revise los campos marcados.'
       } else {
         error.value = error_ instanceof ApiError ? error_.mensaje : 'Algo salió mal. Intenta de nuevo.'
       }

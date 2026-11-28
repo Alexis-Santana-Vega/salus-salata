@@ -168,17 +168,27 @@ Cada paso se entrega y se revisa antes de seguir.
 
 | Paso | Qué entrega | Listo cuando |
 |---|---|---|
-| **7.1 Back de proveedores e insumo** | Migración 0024: `PROVEEDOR` (nombre, surte equipo/insumos/ambos, contacto, teléfono, correo), proveedor opcional en equipo e insumo, catálogos de tipos de material y categorías de gasto, tipo y notas del insumo; CRUD `/proveedores`, `/tipos-material` y `/categorias-gasto` con registros ligados | Matriz PV1–PV8 y CT1–CT2 por API |
-| **7.2 Back de movimientos** | Migración 0025: `MOVIMIENTO_INSUMO` (entrada, salida, retorno, ajuste) con fecha, usuario, cirugía y saldo; carga inicial de lo que ya hay; el stock solo cambia con un movimiento (alta, entrada, ajuste, iniciar entrega, confirmar devolución) en la misma transacción; listado por cursor, ficha y resumen del inventario | Matriz MV1–MV12 por API |
-| **7.3 Back de gastos** | Migración 0026: `GASTO` por cirugía (concepto, categoría, monto, fecha, cobrable); se capturan con la cirugía Programada o En entrega (al confirmar la entrega quedan congelados); los cobrables se suman a la cotización inicial y final (y los ve el doctor como renglón); ganancia = cotización − gastos; listado `/gastos` con resumen del periodo | Matriz GA1–GA12 por API |
-| **7.4 Pantallas de inventario y proveedores** | Inventario según el mock (mosaicos, filtros, registrar entrada, últimos movimientos), ficha de insumo con movimientos y saldo, alta/edición con tipo, notas y proveedor (stock de solo lectura al editar), proveedor en el alta de equipo, pantalla de proveedores, pestañas Tipos de material y Categorías de gasto en Catálogos | Matriz PV, MV en vista |
-| **7.5 Pantallas de gastos** | Pantalla Gastos (resumen del periodo, listado, registrar/editar), gastos ligados y resumen económico en la ficha de la cirugía, cotización con los cobrables | Matriz GA en vista |
-| **7.6 Cierre** | Criterio de la fase, integración, seguridad y docs | Criterio de la fase |
+| **7.1 Back de proveedores e insumo** ✅ | Migraciones 0024–0025: `PROVEEDOR` (nombre, surte equipo/insumos/ambos, contacto, teléfono, correo), proveedor opcional en equipo e insumo, catálogos de tipos de material y categorías de gasto, tipo y notas del insumo; CRUD `/proveedores`, `/tipos-material` y `/categorias-gasto` con registros ligados | Matriz PV1–PV8 y CT1–CT2 por API |
+| **7.2 Back de movimientos** ✅ | Migraciones 0026–0027: `MOVIMIENTO_INSUMO` (entrada, salida, retorno, ajuste) con fecha, usuario, cirugía y saldo; carga inicial de lo que ya hay; el stock solo cambia con un movimiento (alta, entrada, ajuste, iniciar entrega, confirmar devolución) en la misma transacción; listado por cursor, ficha y resumen del inventario | Matriz MV1–MV12 por API |
+| **7.3 Back de gastos** ✅ | Migraciones 0028–0029: `GASTO` por cirugía (concepto, categoría, monto, fecha, cobrable); se capturan con la cirugía Programada o En entrega (al confirmar la entrega quedan congelados); los cobrables se suman a la cotización inicial y final (y los ve el doctor como renglón); ganancia = cotización − gastos; listado `/gastos` con resumen del periodo | Matriz GA1–GA12 por API |
+| **7.4 Pantallas de inventario y proveedores** ✅ | Inventario según el mock (mosaicos, filtros, registrar entrada, últimos movimientos), ficha de insumo con movimientos y saldo, alta/edición con tipo, notas y proveedor (stock de solo lectura al editar), proveedor en el alta de equipo, pantalla de proveedores, pestañas Tipos de material y Categorías de gasto en Catálogos | Matriz PV, MV en vista |
+| **7.5 Pantallas de gastos** ✅ | Pantalla Gastos (resumen del periodo, listado, registrar/editar), gastos ligados y resumen económico en la ficha de la cirugía, cotización con los cobrables | Matriz GA en vista |
+| **7.6 Cierre** ✅ | Criterio de la fase, integración, seguridad y docs | Criterio de la fase |
 
 ### Fase 8 · Lector de códigos y QR
 - Escaneo con cámara (móvil) y lector USB (web) en el checklist; rechaza códigos ajenos y avisa repetidos; guarda manual vs. escaneo.
 - Entradas de insumo por código de barras; alta de unidades leyendo la serie.
 - QR imprimible por unidad.
+
+**Listo cuando:** en el celular escaneo el QR de una unidad y el código de barras de un insumo en la entrega y quedan revisados "por escaneo"; un código ajeno se rechaza y uno repetido avisa; registro una entrada de insumo leyendo su código de barras e imprimo el QR de una unidad.
+
+| Paso | Qué entrega | Listo cuando |
+|---|---|---|
+| **8.1 Back de escaneo** ✅ | Migración 0030 (método de la entrada). `POST /cirugias/{id}/revision/{etapa}/escaneo` `{codigo}`: busca el elemento de esa revisión por clave de unidad, serie o QR, y por clave o código de barras del insumo; lo marca con método `ESCANEO`; código ajeno → 422, ya revisado → aviso; `GET /insumos/por-codigo/{codigo}`; entradas con método manual/escaneo; contenido del QR = clave de la unidad | Matriz ES1–ES10 por API |
+| **8.2 Lector en la revisión** ✅ | Componente lector: cámara a pantalla completa (móvil, según el mock) y campo para lector USB o teclado (web); en la revisión marca el elemento, avisa ajeno o repetido y muestra "escaneado h:mm" | Matriz ES en vista, web y móvil |
+| **8.3 Entradas y series por código** ✅ | Registrar entrada leyendo el código de barras (con piezas +/−); en el alta o edición de equipo, leer la serie de una unidad nueva | Matriz EB1–EB5 |
+| **8.4 QR imprimible** ✅ | Desde la ficha de equipo: etiqueta con QR, clave, nombre y serie, de una unidad o de todas, lista para imprimir | Matriz QR1–QR4 |
+| **8.5 Cierre** | Criterio de la fase, integración y docs | Criterio de la fase |
 
 ### Fase 9 · Detalles y pulido
 - Cotización a PDF con formato de la ficha (logo, folio, hospital).

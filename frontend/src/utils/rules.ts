@@ -28,11 +28,11 @@ export const correo: Regla = v =>
 
 // Usuario: letras, números, punto, guion y guion bajo (o un correo en el login).
 export const usuarioOCorreo: Regla = v =>
-  texto(v).length === 0 || /^[\w.@+-]+$/.test(texto(v).trim()) || 'Usa solo letras, números, punto, guion o @'
+  texto(v).length === 0 || /^[\w.@+-]+$/.test(texto(v).trim()) || 'Solo letras, números, punto, guion o @'
 
 // Nombre de usuario nuevo: minúsculas, números, punto, guion y guion bajo; sin espacios.
 export const nombreUsuario: Regla = v =>
-  texto(v).length === 0 || /^[a-z0-9][a-z0-9._-]*$/.test(texto(v)) || 'Usa solo minúsculas, números, punto, guion o guion bajo, sin espacios'
+  texto(v).length === 0 || /^[a-z0-9][a-z0-9._-]*$/.test(texto(v)) || 'Solo minúsculas, números, punto, guion o guion bajo, sin espacios'
 
 // Texto libre: sin etiquetas HTML.
 export const textoSeguro: Regla = v =>
@@ -72,16 +72,16 @@ function formato (re: RegExp, msg: string): Regla {
 }
 
 // Nombres de personas: letras (con acentos y ñ), espacios, punto, apóstrofo y guion.
-export const nombrePersona = formato(/^[\p{L}\p{M}][\p{L}\p{M} .'-]*$/u, 'Usa solo letras, espacios, punto, apóstrofo o guion')
+export const nombrePersona = formato(/^[\p{L}\p{M}][\p{L}\p{M} .'-]*$/u, 'Solo letras, espacios, punto, apóstrofo o guion')
 
 // Texto general (procedimientos, calles, puestos, nombres de hospital).
-export const textoGeneral = formato(/^[\p{L}\p{M}\p{N}][\p{L}\p{M}\p{N} .,#/()'&+°-]*$/u, 'Usa solo letras, números, espacios y . , # / ( ) \' & + - °')
+export const textoGeneral = formato(/^[\p{L}\p{M}\p{N}][\p{L}\p{M}\p{N} .,#/()'&+°-]*$/u, 'Solo letras, números, espacios y . , # / ( ) \' & + - °')
 
 // Número exterior o interior ("120-B", "S/N").
-export const numDomicilio = formato(/^[\p{L}\p{N}][\p{L}\p{N} #/.-]*$/u, 'Usa solo letras, números, espacios y # / . -')
+export const numDomicilio = formato(/^[\p{L}\p{N}][\p{L}\p{N} #/.-]*$/u, 'Solo letras, números, espacios y # / . -')
 
 // Códigos y claves (DOC-001, GTO-001).
-export const codigo = formato(/^[A-Z0-9][A-Z0-9-]*$/i, 'Usa solo letras sin acento, números y guion')
+export const codigo = formato(/^[A-Z0-9][A-Z0-9-]*$/i, 'Solo letras sin acento, números y guion')
 
 // Número decimal opcional dentro de un rango (latitud, longitud).
 export function rango (min: number, max: number, nombre: string): Regla {
@@ -127,7 +127,7 @@ export const enteroMayorACero: Regla = v => {
 }
 
 // Número de serie opcional: letras sin acento, números y . / - (misma regla del back).
-export const serie = formato(/^[A-Z0-9][A-Z0-9./-]*$/i, 'Usa solo letras sin acento, números y . / -')
+export const serie = formato(/^[A-Z0-9][A-Z0-9./-]*$/i, 'Solo letras sin acento, números y . / -')
 
 // Fecha "AAAA-MM-DD" que no sea posterior a hoy (las ISO se comparan como texto).
 export function fechaNoFutura (hoy: string): Regla {

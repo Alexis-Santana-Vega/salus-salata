@@ -97,7 +97,7 @@ probar "cambio de contraseña comparte el bloqueo de la cuenta → 429" 429 "$(c
 # convertiría algunas respuestas en 429 rápidos) y se toma la mediana de 4
 # intentos por caso, alternados (8 en total: el límite de login es 10/min);
 # solo cuentan respuestas 401.
-esperar
+esperar; esperar # ventana deslizante: el minuto anterior aún pesa
 echo "DELETE FROM AUDITORIA_ACCESO WHERE EVENTO IN ('LOGIN_FALLIDO', 'LOGIN_BLOQUEADO'); COMMIT;" | sql >/dev/null
 for i in 1 2 3 4; do
   for u in no-existe-xyz admin; do

@@ -48,7 +48,7 @@
         :nuevo="{ texto: 'Nuevo insumo', to: '/insumos/alta' }"
         placeholder="Buscar insumo"
         :subtitulo="subtitulo"
-        texto-vacio="Da de alta los consumibles que se llevan a las cirugías."
+        texto-vacio="Dé de alta los consumibles que se llevan a las cirugías."
         titulo-vacio="Aún no hay insumos"
         :total="total"
         @abrir="i => router.push(`/insumos/${i.id}`)"

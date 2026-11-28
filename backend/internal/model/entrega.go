@@ -14,6 +14,10 @@ const (
 	SituacionPendiente  = "PENDIENTE"
 	SituacionEnCurso    = "EN_CURSO"
 	SituacionConfirmada = "CONFIRMADA"
+
+	// Método de captura: check en pantalla o lector (CHECKLIST_ITEM y entradas de insumo).
+	MetodoManual  = "MANUAL"
+	MetodoEscaneo = "ESCANEO"
 )
 
 // MovimientoDia es un renglón de la lista de entregas y devoluciones.
@@ -75,4 +79,12 @@ type ItemRevision struct {
 	Retornados *int       `json:"retornados"` // solo insumos en la devolución
 	Revisado   bool       `json:"revisado"`
 	RevisadoEn *time.Time `json:"revisadoEn"`
+	Metodo     *string    `json:"metodo"` // MANUAL o ESCANEO; null sin revisar
+}
+
+// Escaneo: resultado de leer un código en la revisión. YaRevisado indica
+// que el elemento ya estaba revisado y no se cambió.
+type Escaneo struct {
+	Item       ItemRevision `json:"item"`
+	YaRevisado bool         `json:"yaRevisado"`
 }

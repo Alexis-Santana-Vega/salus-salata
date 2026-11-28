@@ -1,8 +1,9 @@
 <!--
   Revisión de una entrega o devolución a pantalla completa (mock: Entrega /
-  EntregaMovil, vista de revisión). Check manual por elemento (el escaneo es
-  Fase 8): cada cambio se guarda al momento, así se retoma en otro
-  dispositivo. Devolución: piezas que retornan por insumo (0…llevadas).
+  EntregaMovil, vista de revisión). Check manual por elemento o por escaneo
+  (web: campo para el lector USB; móvil: la cámara con LectorCodigos); el
+  personal solo con check. Cada cambio se guarda al momento, así se retoma en
+  otro dispositivo. Devolución: piezas que retornan por insumo (0…llevadas).
   Confirma con todo revisado y quién recibe / entrega en el hospital.
   Ya confirmada: solo lectura. Móvil: acción fija abajo.
 -->
@@ -77,6 +78,47 @@
                 :text="r.persona ? `${esDevolucion ? 'Entregó' : 'Recibió'} ${r.persona} en el hospital.` : undefined"
                 :title="`${nombreEtapa} confirmada · ${r.confirmadaEn ? horaDe(r.confirmadaEn) : ''}`"
               />
+            </v-card-text>
+          </v-expand-transition>
+
+          <!-- Escaneo: lector USB o teclado (web) o cámara (móvil); no si ya se confirmó -->
+          <v-expand-transition>
+            <v-card-text v-if="abierta && hayCodigos">
+              <v-row>
+                <v-col v-if="mobile" cols="12">
+                  <btn-escanear @click="lectorAbierto = true">Escanear códigos</btn-escanear>
+                </v-col>
+
+                <v-col v-else cols="12">
+                  <v-form ref="formCodigo" class="d-flex align-start ga-2" @submit.prevent="registrarCodigo">
+                    <campo-escaneo
+                      ref="campoCodigo"
+                      v-model="codigo"
+                      label="Código"
+                      maxlength="64"
+                      placeholder="Escanee con el lector USB o escriba el código"
+                      :rules="[maximo(64), serie]"
+                      @keydown.enter.prevent="registrarCodigo"
+                    />
+
+                    <btn-primario type="submit">Registrar</btn-primario>
+                  </v-form>
+                </v-col>
+
+                <v-expand-transition>
+                  <v-col v-if="aviso && !mobile" cols="12">
+                    <v-alert
+                      :key="aviso.n"
+                      closable
+                      :color="colorAviso(aviso.r.tipo)"
+                      :icon="`$${colorAviso(aviso.r.tipo)}`"
+                      role="status"
+                      :text="aviso.texto"
+                      @click:close="aviso = null"
+                    />
+                  </v-col>
+                </v-expand-transition>
+              </v-row>
             </v-card-text>
           </v-expand-transition>
 
@@ -198,12 +240,22 @@
         <v-btn v-else block @click="volver">Volver</v-btn>
       </div>
     </v-footer>
+
+    <lector-codigos
+      v-if="mobile && abierta && hayCodigos"
+      v-model="lectorAbierto"
+      v-model:resultado="resultadoLector"
+      :indicacion="`Apunte al código de la unidad o del insumo para marcarlo en la ${nombreEtapa.toLowerCase()} de ${r.folio}.`"
+      :procesando="leyendo"
+      @leido="leerConCamara"
+    />
   </template>
 </template>
 
 <script lang="ts" setup>
-  import type { VForm } from 'vuetify/components'
-  import { computed, ref, watch } from 'vue'
+  import type { ResultadoLector } from '@/components/LectorCodigos.vue'
+  import type { VForm, VTextField } from 'vuetify/components'
+  import { computed, defineAsyncComponent, nextTick, ref, watch } from 'vue'
   import { useRoute, useRouter } from 'vue-router'
   import { useDisplay } from 'vuetify'
   import EstadoVacio from '@/components/EstadoVacio.vue'
@@ -212,7 +264,10 @@
   import { nombrePuesto } from '@/services/tecnicos'
   import { useAvisosStore } from '@/stores/avisos'
   import { fechaLarga, hora, horaDe } from '@/utils/formato'
-  import { maximo, nombrePersona, requerido } from '@/utils/rules'
+  import { maximo, nombrePersona, requerido, serie } from '@/utils/rules'
+
+  // El lector de la cámara solo se carga en móvil.
+  const LectorCodigos = defineAsyncComponent(() => import('@/components/LectorCodigos.vue'))
 
   const route = useRoute()
   const router = useRouter()
@@ -302,11 +357,89 @@
     if (i.tipo === 'INSUMO' && esDevolucion.value) {
       partes.push(`llevadas ${i.llevados}`)
     }
-    if (i.tipo === 'EQUIPO') {
-      const hecho = esDevolucion.value ? 'regresó' : 'revisado'
-      partes.push(i.revisado ? [hecho, i.revisadoEn ? horaDe(i.revisadoEn) : ''].filter(Boolean).join(' ') : 'pendiente')
+    // Revisado: "escaneado h:mm" o "revisado h:mm" (unidad que regresó: "regresó h:mm").
+    if (i.revisado) {
+      const hecho = i.metodo === 'ESCANEO' ? 'escaneado' : (esDevolucion.value && i.tipo === 'EQUIPO' ? 'regresó' : 'revisado')
+      partes.push([hecho, i.revisadoEn ? horaDe(i.revisadoEn) : ''].filter(Boolean).join(' '))
+    } else if (i.tipo === 'EQUIPO') {
+      partes.push('pendiente')
     }
     return partes.join(' · ')
+  }
+
+  // Escaneo (docs/09 › Lector de códigos): unidades e insumos; el personal no tiene código.
+  const hayCodigos = computed(() => items.value.some(i => i.tipo !== 'PERSONAL'))
+
+  // Marca el elemento del código leído y devuelve el resultado para el aviso.
+  async function escanear (c: string): Promise<ResultadoLector> {
+    const etapaTexto = nombreEtapa.value.toLowerCase()
+    try {
+      const { item, yaRevisado } = await entregas.escanear(cirugiaId.value, etapa.value, c)
+      const i = items.value.find(x => x.id === item.id)
+      if (i) {
+        i.revisado = item.revisado
+        i.revisadoEn = item.revisadoEn
+        i.metodo = item.metodo
+        confirmado.set(i.id, { revisado: item.revisado, retornados: i.retornados })
+      }
+      const titulo = item.nombre
+      if (yaRevisado) {
+        return { tipo: 'aviso', codigo: c, titulo, detalle: `${c} ya estaba revisado.` }
+      }
+      const cuando = item.revisadoEn ? ` a las ${horaDe(item.revisadoEn)}` : ''
+      return { tipo: 'exito', codigo: c, titulo, detalle: `Pertenece a ${r.value?.folio ?? ''}. Revisado por escaneo${cuando}.` }
+    } catch (error_) {
+      if (error_ instanceof ApiError && error_.code === 'CODIGO_AJENO') {
+        return {
+          tipo: 'error',
+          codigo: c,
+          titulo: 'Código ajeno',
+          detalle: `El código ${c} no pertenece a esta ${etapaTexto}. Revise la etiqueta o escríbalo de nuevo.`,
+        }
+      }
+      if (error_ instanceof ApiError && error_.status === 409) {
+        cargar() // se confirmó en otro dispositivo: se ve lo vigente (sin lector)
+      }
+      return { tipo: 'error', codigo: c, titulo: 'No se registró', detalle: error_ instanceof ApiError ? error_.mensaje : 'Algo salió mal. Reintente.' }
+    }
+  }
+
+  const colorAviso = (t: ResultadoLector['tipo']) => (t === 'exito' ? 'success' : (t === 'aviso' ? 'warning' : 'error'))
+
+  // Web: lector USB o teclado. Enter registra; el campo se limpia y conserva el foco.
+  const codigo = ref('')
+  const formCodigo = ref<VForm>()
+  const campoCodigo = ref<VTextField>()
+  const aviso = ref<{ n: number, r: ResultadoLector, texto: string } | null>(null)
+  let nAviso = 0
+
+  async function registrarCodigo () {
+    const c = codigo.value.trim()
+    const { valid } = await formCodigo.value!.validate()
+    if (!c || !valid) {
+      return
+    }
+    codigo.value = ''
+    formCodigo.value?.resetValidation()
+    await nextTick()
+    campoCodigo.value?.focus()
+    const x = await escanear(c)
+    const texto = x.tipo === 'exito' ? `${c} · ${x.titulo}: revisado por escaneo.` : (x.detalle ?? x.titulo)
+    aviso.value = { n: ++nAviso, r: x, texto }
+  }
+
+  // Móvil: cámara a pantalla completa con el resultado en la hoja inferior.
+  const lectorAbierto = ref(false)
+  const resultadoLector = ref<ResultadoLector | null>(null)
+  const leyendo = ref(false)
+
+  async function leerConCamara (c: string) {
+    leyendo.value = true
+    try {
+      resultadoLector.value = await escanear(c)
+    } finally {
+      leyendo.value = false
+    }
   }
 
   // Guardado al momento, optimista: se pinta el cambio y, si el servidor lo
@@ -327,6 +460,7 @@
       if (pendientes.get(i.id) === n && x) {
         i.revisado = x.revisado
         i.revisadoEn = x.revisadoEn
+        i.metodo = x.metodo
         i.retornados = x.retornados
       }
     } catch (error_) {

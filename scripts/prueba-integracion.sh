@@ -3,7 +3,8 @@
 # paso 0.6, los catálogos de la Fase 1, las cirugías de la Fase 2 y las
 # entregas y devoluciones de la Fase 3, el mantenimiento de la Fase 4 y el
 # dashboard y la agenda de la Fase 5, los usuarios y el portal Doctor de
-# la Fase 6, y proveedores, movimientos de insumo y gastos de la Fase 7.
+# la Fase 6, proveedores, movimientos de insumo y gastos de la Fase 7, y el
+# lector de códigos de la Fase 8.
 # Uso: bash scripts/prueba-integracion.sh   (con docker compose arriba)
 # Lee la contraseña inicial de .env sin imprimirla. Usa su propio Sysadmin y
 # al final borra solo los usuarios, sesiones y auditoría que creó: los usuarios
@@ -437,7 +438,7 @@ probar "etapa inexistente → 404" 404 "$(cod -H "$AU" $CI/$XID/revision/otra)"
 probar "ED5 iniciar entrega sin stock → 409 con insumo y piezas" 1 "$(cod -H "$AU" -H "$J" -d '{}' $CI/$YID/entrega/inicio >/dev/null; grep -c '"code":"CONFLICT","message":"Stock insuficiente de Sutura Vicryl: hay 5, se llevan 6","details":\[{"field":"insumos.0"' $T/r)"
 probar "ED5 no cambió nada (stock 5, sigue Programada, sin revisión)" "5 1 0" "$(stock) $(cod -H "$AU" $CI/$YID >/dev/null; grep -c '"estado":"PROGRAMADA"' $T/r) $(sel "SELECT COUNT(*) FROM CHECKLIST_ITEM;")"
 probar "ED4 iniciar entrega → 200 con la revisión (3 elementos, 0 revisados)" 1 "$(cod -H "$AU" -H "$J" -d '{}' $CI/$XID/entrega/inicio >/dev/null; grep -c "\"cirugiaId\":\"$XID\",\"folio\":\"$XF\",\"etapa\":\"ENTREGA\",\"estado\":\"EN_ENTREGA\",\"procedimiento\":\"Colecistectomia\",\"hospital\":{\"id\":\"$CHID\",\"nombre\":\"Hospital Cirugias Pachuca\",\"contactos\":\[{\"nombre\":\"Juan Perez\",\"telefono\":\"771 000 1111\"},{\"nombre\":\"Ana Lopez\",\"telefono\":null}\]},\"hora\":\"06:00\",\"fecha\":\"$HOY\",\"iniciadaEn\":\"[^\"]*\",\"confirmadaEn\":null,\"persona\":null,\"confirmable\":false,\"revisados\":0,\"total\":3" $T/r)"
-probar "ED4 elementos por tipo: unidad, insumo (llevados 3) y técnico" 1 "$(grep -cE '"tipo":"EQUIPO","nombre":"Monitor Signos","clave":"EQ-[0-9]+-01","detalle":"Mindray","llevados":null,"retornados":null,"revisado":false,"revisadoEn":null\},\{"id":"[^"]+","tipo":"INSUMO","nombre":"Sutura Vicryl","clave":"INS-[0-9]+","detalle":"PIEZA","llevados":3,"retornados":null,"revisado":false,"revisadoEn":null\},\{"id":"[^"]+","tipo":"PERSONAL","nombre":"Tecnico Uno","clave":null,"detalle":"AYUDANTE"' $T/r)"
+probar "ED4 elementos por tipo: unidad, insumo (llevados 3) y técnico" 1 "$(grep -cE '"tipo":"EQUIPO","nombre":"Monitor Signos","clave":"EQ-[0-9]+-01","detalle":"Mindray","llevados":null,"retornados":null,"revisado":false,"revisadoEn":null,"metodo":null\},\{"id":"[^"]+","tipo":"INSUMO","nombre":"Sutura Vicryl","clave":"INS-[0-9]+","detalle":"PIEZA","llevados":3,"retornados":null,"revisado":false,"revisadoEn":null,"metodo":null\},\{"id":"[^"]+","tipo":"PERSONAL","nombre":"Tecnico Uno","clave":null,"detalle":"AYUDANTE"' $T/r)"
 IT=$(grep -oE '"id":"[^"]+","tipo":"(EQUIPO|INSUMO|PERSONAL)"' $T/r | cut -d'"' -f4)
 IE1=$(echo "$IT" | sed -n 1p); IE2=$(echo "$IT" | sed -n 2p); IE3=$(echo "$IT" | sed -n 3p)
 probar "ED4 el stock bajó 3 (5 → 2)" 2 "$(stock)"
@@ -516,7 +517,7 @@ EQB=$(id1); BCL=$(grep -oE '"clave":"EQ-[0-9]+"' $T/r | head -1 | cut -d'"' -f4)
 B1=$(uid $BCL-01); B2=$(uid $BCL-02); B3=$(uid $BCL-03)
 probar "FE4 notas con < → 422" 422 "$(cod -X PUT -H "$AU" -H "$J" -d '{"nombre":"Bisturi Armonico","marcaModelo":"Ethicon","cicloMax":50,"requierePurga":true,"purgaCada":5,"costoHora":400,"notas":"<b>x</b>"}' $EC/$EQB)"
 usos $BCL-01 41; usos $BCL-02 20; usos $BCL-03 21
-probar "FE1 ficha → 200 con el modelo y sus notas" 1 "$(cod -H "$AU" $EC/$EQB/ficha >/dev/null; grep -c "^{\"data\":{\"equipo\":{\"id\":\"$EQB\",\"clave\":\"$BCL\",\"nombre\":\"Bisturi Armonico\",\"marcaModelo\":\"Ethicon\",\"costoHora\":400,\"cicloMax\":50,\"requierePurga\":true,\"purgaCada\":5,\"notas\":\"Revisar cable\",\"numUnidades\":3},\"resumen\":{\"disponibles\":3,\"enUso\":0,\"mantenimiento\":0,\"fuera\":0}" $T/r)"
+probar "FE1 ficha → 200 con el modelo y sus notas" 1 "$(cod -H "$AU" $EC/$EQB/ficha >/dev/null; grep -c "^{\"data\":{\"equipo\":{\"id\":\"$EQB\",\"clave\":\"$BCL\",\"nombre\":\"Bisturi Armonico\",\"marcaModelo\":\"Ethicon\",\"costoHora\":400,\"cicloMax\":50,\"requierePurga\":true,\"purgaCada\":5,\"notas\":\"Revisar cable\",\"numUnidades\":3,\"proveedor\":null},\"resumen\":{\"disponibles\":3,\"enUso\":0,\"mantenimiento\":0,\"fuera\":0}" $T/r)"
 probar "MT1 41 usos (ciclo 50) → rojo · 41/50, purga pendiente" 1 "$(fu $BCL-01 $EQB | grep -c '"usosPrevios":41,"usos":41,"ciclo":{"usos":41,"max":50,"semaforo":"ROJO"},"purga":{"cada":5,"desde":41,"pendiente":true},"servicio":{"estado":"ACTIVA","desde":null,"regresoEstimado":null,"motivo":null},"estado":"DISPONIBLE"')"
 probar "MT2 20 usos → verde" 1 "$(fu $BCL-02 $EQB | grep -c '"ciclo":{"usos":20,"max":50,"semaforo":"VERDE"}')"
 probar "MT2 21 usos → amarillo" 1 "$(fu $BCL-03 $EQB | grep -c '"ciclo":{"usos":21,"max":50,"semaforo":"AMARILLO"}')"
@@ -863,7 +864,7 @@ SONDA="\"descripcion\":\"Sonda Nelaton 12 fr\",\"unidad\":\"PIEZA\",\"precio\":5
 probar "MV1 alta con stock 8, tipo y notas → 201" 201 "$(cod -H "$AU" -H "$J" -d "{$SONDA,\"stockActual\":8}" $IC)"
 MI1=$(id1); MCL=$(grep -oE '"clave":"INS-[0-9]+"' $T/r | cut -d'"' -f4)
 probar "MV1 trae tipo, notas, proveedor nulo, entradas 8, usadas 0 y estado OK" 1 "$(grep -c "\"tipoMaterial\":{\"id\":\"$TMS\",\"nombre\":\"Sondas\"},\"notas\":\"Uso urologico\",\"proveedor\":null,\"entradas\":8,\"usadas\":0,\"estado\":\"OK\"" $T/r)"
-probar "MV1 un movimiento: Entrada «Carga inicial», saldo 8, sin cirugía, con usuario" 1 "$(movs $MI1; grep -cE "^\{\"data\":\[\{\"id\":\"[^\"]+\",\"insumoId\":\"$MI1\",\"clave\":\"$MCL\",\"descripcion\":\"Sonda Nelaton 12 fr\",\"tipo\":\"ENTRADA\",\"cantidad\":8,\"saldo\":8,\"cirugiaId\":null,\"folio\":null,\"nota\":\"Carga inicial\",\"fecha\":\"[^\"]+\",\"usuario\":\"[^\"]+\"\}\],\"meta\":\{\"pageSize\":20,\"nextCursor\":null\}\}$" $T/r)"
+probar "MV1 un movimiento: Entrada «Carga inicial», saldo 8, sin cirugía, con usuario" 1 "$(movs $MI1; grep -cE "^\{\"data\":\[\{\"id\":\"[^\"]+\",\"insumoId\":\"$MI1\",\"clave\":\"$MCL\",\"descripcion\":\"Sonda Nelaton 12 fr\",\"tipo\":\"ENTRADA\",\"cantidad\":8,\"saldo\":8,\"cirugiaId\":null,\"folio\":null,\"nota\":\"Carga inicial\",\"fecha\":\"[^\"]+\",\"usuario\":\"[^\"]+\",\"metodo\":null\}\],\"meta\":\{\"pageSize\":20,\"nextCursor\":null\}\}$" $T/r)"
 probar "MV1 el usuario no es «Sistema» (eso es solo la carga de la migración)" 0 "$(grep -c '"usuario":"Sistema"' $T/r)"
 probar "alta sin stockActual → 422 en stockActual" 1 "$(cod -H "$AU" -H "$J" -d '{"descripcion":"X","unidad":"PIEZA","precio":1,"stockMinimo":0}' $IC >/dev/null; grep -c '"field":"stockActual"' $T/r)"
 cod -H "$AU" -H "$J" -d "{\"descripcion\":\"Bolsa colectora 2 l\",\"unidad\":\"PIEZA\",\"precio\":30,\"stockActual\":0,\"stockMinimo\":2,\"tipoMaterialId\":\"$TMB\"}" $IC >/dev/null; MB=$(id1); MBC=$(grep -oE '"clave":"INS-[0-9]+"' $T/r | cut -d'"' -f4)
@@ -872,7 +873,7 @@ NOTAS=$(printf 'a%.0s' $(seq 1 501))
 probar "tipo de material inexistente y notas de 501 → 422 en cada uno" "1 1" "$(cod -H "$AU" -H "$J" -d "{\"descripcion\":\"X\",\"unidad\":\"PIEZA\",\"precio\":1,\"stockActual\":0,\"stockMinimo\":0,\"tipoMaterialId\":\"0193f1c2-0000-7000-8000-000000000000\"}" $IC >/dev/null; grep -c '"field":"tipoMaterialId"' $T/r) $(cod -H "$AU" -H "$J" -d "{\"descripcion\":\"X\",\"unidad\":\"PIEZA\",\"precio\":1,\"stockActual\":0,\"stockMinimo\":0,\"notas\":\"$NOTAS\"}" $IC >/dev/null; grep -c '"field":"notas"' $T/r)"
 probar "MV2 editar con stockActual 99 → 200, el stock sigue en 8 y sin movimiento nuevo" "200 1 1" "$(cod -X PUT -H "$AU" -H "$J" -d "{$SONDA,\"stockActual\":99}" $IC/$MI1) $(grep -c '"stockActual":8,' $T/r) $(movs $MI1; grep -o '"tipo":' $T/r | wc -l | tr -d ' ')"
 probar "MV3 entrada de 5 con nota → 201, stock 13 y entradas 13" "201 1" "$(cod -H "$AU" -H "$J" -d '{"cantidad":5,"nota":"Compra factura 123"}' $IC/$MI1/entradas) $(grep -c '"stockActual":13,.*"entradas":13,"usadas":0' $T/r)"
-probar "MV3 el movimiento lleva cantidad, saldo, nota, fecha y usuario" 1 "$(movs $MI1; grep -cE '^\{"data":\[\{"id":"[^"]+","insumoId":"[^"]+","clave":"[^"]+","descripcion":"[^"]+","tipo":"ENTRADA","cantidad":5,"saldo":13,"cirugiaId":null,"folio":null,"nota":"Compra factura 123","fecha":"[^"]+","usuario":"[^"]+"\}' $T/r)"
+probar "MV3 el movimiento lleva cantidad, saldo, nota, fecha y usuario" 1 "$(movs $MI1; grep -cE '^\{"data":\[\{"id":"[^"]+","insumoId":"[^"]+","clave":"[^"]+","descripcion":"[^"]+","tipo":"ENTRADA","cantidad":5,"saldo":13,"cirugiaId":null,"folio":null,"nota":"Compra factura 123","fecha":"[^"]+","usuario":"[^"]+","metodo":"MANUAL"\}' $T/r)"
 probar "entrada de 0, sin cantidad o con nota con < → 422" "1 1 1" "$(cod -H "$AU" -H "$J" -d '{"cantidad":0}' $IC/$MI1/entradas >/dev/null; grep -c '"field":"cantidad"' $T/r) $(cod -H "$AU" -H "$J" -d '{}' $IC/$MI1/entradas >/dev/null; grep -c '"field":"cantidad"' $T/r) $(cod -H "$AU" -H "$J" -d '{"cantidad":1,"nota":"<b>"}' $IC/$MI1/entradas >/dev/null; grep -c '"field":"nota"' $T/r)"
 probar "MV4 ajuste −2 con motivo → 201 y stock 11" "201 1" "$(cod -H "$AU" -H "$J" -d '{"cantidad":-2,"motivo":"Merma por caducidad"}' $IC/$MI1/ajustes) $(grep -c '"stockActual":11,' $T/r)"
 probar "MV4 ajuste +1 → 201 y stock 12" "201 1" "$(cod -H "$AU" -H "$J" -d '{"cantidad":1,"motivo":"Conteo fisico"}' $IC/$MI1/ajustes) $(grep -c '"stockActual":12,' $T/r)"
@@ -897,7 +898,7 @@ probar "MV8 la ficha: stock 6, entradas 13, usadas 6 (10 − 4), estado OK" 1 "$
 movs $MI1 "?pageSize=2"; N1=$(grep -o '"tipo":' $T/r | wc -l | tr -d ' '); P1=$(grep -c '^{"data":\[{[^}]*"tipo":"RETORNO"' $T/r); C1=$(grep -oE '"nextCursor":"[^"]+"' $T/r | cut -d'"' -f4)
 movs $MI1 "?pageSize=2&cursor=$C1"; N2=$(grep -o '"tipo":' $T/r | wc -l | tr -d ' '); C2=$(grep -oE '"nextCursor":"[^"]+"' $T/r | cut -d'"' -f4)
 movs $MI1 "?pageSize=2&cursor=$C2"; N3=$(grep -o '"tipo":' $T/r | wc -l | tr -d ' ')
-probar "MV8 paginado de 2 en 2: 6 movimientos (el retorno primero, la carga al final) y la última página sin cursor" "2 1 2 2 1 1" "$N1 $P1 $N2 $N3 $(grep -c '"nota":"Carga inicial","fecha":"[^"]*","usuario":"[^"]*"}\],"meta":{"pageSize":2,"nextCursor":null}' $T/r) $([ -n "$C1" ] && [ -n "$C2" ] && [ "$C1" != "$C2" ] && echo 1)"
+probar "MV8 paginado de 2 en 2: 6 movimientos (el retorno primero, la carga al final) y la última página sin cursor" "2 1 2 2 1 1" "$N1 $P1 $N2 $N3 $(grep -c '"nota":"Carga inicial","fecha":"[^"]*","usuario":"[^"]*","metodo":null}],"meta":{"pageSize":2,"nextCursor":null}' $T/r) $([ -n "$C1" ] && [ -n "$C2" ] && [ "$C1" != "$C2" ] && echo 1)"
 probar "cursor inválido y pageSize 0 → 422 en cada uno" "1 1" "$(movs $MI1 "?cursor=xyz"; grep -c '"field":"cursor"' $T/r) $(movs $MI1 "?pageSize=0"; grep -c '"field":"pageSize"' $T/r)"
 probar "movimientos de un insumo inexistente → 404" 404 "$(cod -H "$AU" $IC/0193f1c2-0000-7000-8000-000000000000/movimientos)"
 reiniciar_limites
@@ -1004,6 +1005,52 @@ probar "PD12 ya no entra" 401 "$(entrar dr.semana "$ND")"
 probar "PD12 el doctor queda sin acceso al portal" 1 "$(cod -H "$AU" $DC/$DS >/dev/null; grep -c '"usuario":null' $T/r)"
 probar "al doctor sin usuario activo se le puede dar otro → 201" 201 "$(cod -H "$AU" -H "$J" -d "{\"usuario\":\"dr.semana.nuevo\",\"nombre\":\"Dr Semana\",\"correo\":\"dr.semana.nuevo@mail.com\",\"rol\":\"DOCTOR\",\"doctorId\":\"$DS\"}" $US)"
 
+reiniciar_limites
+echo "Lector de códigos (ES1–ES6, ES10, EB1, EB2, EB5)"
+# Modelo con 2 unidades (una con serie), insumo con código de barras y otro ajeno a la cirugía.
+cod -H "$AU" -H "$J" -d '{"nombre":"Arco en C","marcaModelo":"Siemens","cicloMax":50,"costoHora":700,"unidades":[{"numSerie":"arc-77","fechaAlta":"2026-01-15","usosPrevios":0},{"fechaAlta":"2026-01-15","usosPrevios":0}]}' $EC >/dev/null; EQC=$(id1)
+UCLAVE=$(sel "SELECT CLAVE FROM EQUIPO_UNIDAD WHERE EQUIPO_ID = CHAR_TO_UUID('$EQC') AND NUM_SERIE IS NULL;")
+cod -H "$AU" -H "$J" -d '{"descripcion":"Gasa esteril","unidad":"PIEZA","precio":10,"codigoBarras":"7502222222222","stockActual":10,"stockMinimo":0}' $IC >/dev/null; GAS=$(id1); GCL=$(grep -oE '"clave":"INS-[0-9]+"' $T/r | cut -d'"' -f4)
+cod -H "$AU" -H "$J" -d '{"descripcion":"Guante ajeno","unidad":"PIEZA","precio":5,"codigoBarras":"7509999999999","stockActual":3,"stockMinimo":0}' $IC >/dev/null; GAJ=$(id1)
+probar "código de barras ya usado por otro insumo → 409 en codigoBarras" 1 "$(cod -H "$AU" -H "$J" -d '{"descripcion":"Otra gasa","unidad":"PIEZA","precio":1,"codigoBarras":"7502222222222","stockActual":0,"stockMinimo":0}' $IC >/dev/null; grep -c '"code":"CONFLICT".*"field":"codigoBarras"' $T/r)"
+cod -H "$AU" -H "$J" -d '{"nombre":"Tecnico Lector","puesto":"AYUDANTE"}' $TC >/dev/null; TLE=$(id1)
+cod -H "$AU" -H "$J" -d "$(cir $(dia 70) 09:00 10:00 11:00 12:00 "{\"equipoId\":\"$EQC\",\"cantidad\":2}" "{\"insumoId\":\"$GAS\",\"piezas\":2}" "\"$TLE\"")" $CI >/dev/null; LX=$(id1)
+probar "iniciar la entrega → 200 con 4 elementos" 1 "$(cod -H "$AU" -H "$J" -d '{}' $CI/$LX/entrega/inicio >/dev/null; grep -c '"revisados":0,"total":4' $T/r)"
+LP=$(grep -oE '"id":"[^"]+","tipo":"PERSONAL"' $T/r | cut -d'"' -f4)
+ESC=$CI/$LX/revision/entrega/escaneo
+esc() { cod -H "$AU" -H "$J" -d "{\"codigo\":\"$1\"}" ${2:-$ESC}; }
+probar "ES1 clave de la unidad (minúsculas y espacios) → 200, revisada por escaneo con hora" "200 1" "$(esc "  $(echo $UCLAVE | tr 'A-Z' 'a-z') ") $(grep -cE "^\{\"data\":\{\"item\":\{\"id\":\"[^\"]+\",\"tipo\":\"EQUIPO\",\"nombre\":\"Arco en C\",\"clave\":\"$UCLAVE\",\"detalle\":\"Siemens\",\"llevados\":null,\"retornados\":null,\"revisado\":true,\"revisadoEn\":\"[^\"]+\",\"metodo\":\"ESCANEO\"\},\"yaRevisado\":false\}\}$" $T/r)"
+probar "ES2 serie de la otra unidad → 200, revisada por escaneo" "200 1" "$(esc ARC-77) $(grep -c '"tipo":"EQUIPO".*"revisado":true,"revisadoEn":"[^"]*","metodo":"ESCANEO"},"yaRevisado":false' $T/r)"
+probar "ES3 código de barras del insumo → 200, revisado por escaneo" "200 1" "$(esc 7502222222222) $(grep -c "\"tipo\":\"INSUMO\",\"nombre\":\"Gasa esteril\",\"clave\":\"$GCL\",.*\"revisado\":true,\"revisadoEn\":\"[^\"]*\",\"metodo\":\"ESCANEO\"},\"yaRevisado\":false" $T/r)"
+H1=$(grep -oE '"revisadoEn":"[^"]+"' $T/r)
+probar "ES5 el mismo código otra vez → 200 yaRevisado sin cambiar la hora" "200 1 1" "$(esc 7502222222222) $(grep -c '"yaRevisado":true' $T/r) $(grep -c "$H1" $T/r)"
+probar "ES5 la clave del insumo ya revisado → yaRevisado" 1 "$(esc $GCL >/dev/null; grep -c '"yaRevisado":true' $T/r)"
+probar "ES4 código de otro insumo → 422 CODIGO_AJENO en codigo" 1 "$(esc 7509999999999 >/dev/null; grep -c '"code":"CODIGO_AJENO","message":"El c[^"]*digo 7509999999999 no pertenece a esta entrega","details":\[{"field":"codigo","message":"El c[^"]*digo 7509999999999 no pertenece a esta entrega"}\]' $T/r)"
+probar "ES4 unidad de otra cirugía o código inexistente → 422" "422 422" "$(esc $(sel "SELECT FIRST 1 CLAVE FROM EQUIPO_UNIDAD WHERE EQUIPO_ID <> CHAR_TO_UUID('$EQC');")) $(esc 'NO-EXISTE')"
+probar "ES10 el nombre del técnico no es un código → 422 CODIGO_AJENO" 1 "$(esc 'Tecnico Lector' >/dev/null; grep -c '"code":"CODIGO_AJENO"' $T/r)"
+probar "ES4 nada cambió: 3 de 4 revisados" 1 "$(cod -H "$AU" $CI/$LX/revision/entrega >/dev/null; grep -c '"revisados":3,"total":4' $T/r)"
+probar "código vacío o sin campo → 422 en codigo" "1 1" "$(esc '   ' >/dev/null; grep -c '"field":"codigo"' $T/r) $(cod -H "$AU" -H "$J" -d '{}' $ESC >/dev/null; grep -c '"field":"codigo"' $T/r)"
+probar "ES10 el personal se marca a mano: método MANUAL" 1 "$(cod -X PUT -H "$AU" -H "$J" -d '{"revisado":true}' $CI/$LX/revision/entrega/items/$LP >/dev/null; grep -c '"tipo":"PERSONAL".*"revisado":true,"revisadoEn":"[^"]*","metodo":"MANUAL"}' $T/r)"
+probar "la revisión expone el método: 3 por escaneo y 1 manual" "3 1" "$(cod -H "$AU" $CI/$LX/revision/entrega >/dev/null; grep -o '"metodo":"ESCANEO"' $T/r | wc -l | tr -d ' ') $(grep -o '"metodo":"MANUAL"' $T/r | wc -l | tr -d ' ')"
+probar "escaneo en una devolución sin iniciar → 404" 404 "$(esc ARC-77 $CI/$LX/revision/devolucion/escaneo)"
+reiniciar_limites
+probar "confirmar la entrega → 200" 200 "$(cod -H "$AU" -H "$J" -d '{"recibe":"Ana Lopez"}' $CI/$LX/entrega/confirmacion)"
+probar "ES6 escanear en la entrega ya confirmada → 409" 409 "$(esc ARC-77)"
+cod -H "$AU" -H "$J" -d '{}' $CI/$LX/devolucion/inicio >/dev/null
+probar "devolución: la serie marca la unidad por escaneo" 1 "$(esc arc-77 $CI/$LX/revision/devolucion/escaneo >/dev/null; grep -c '"tipo":"EQUIPO".*"metodo":"ESCANEO"},"yaRevisado":false' $T/r)"
+probar "ES4 devolución: código ajeno dice «esta devolución»" 1 "$(esc 7509999999999 $CI/$LX/revision/devolucion/escaneo >/dev/null; grep -c 'no pertenece a esta devoluci' $T/r)"
+probar "etapa inexistente → 404" 404 "$(esc ARC-77 $CI/$LX/revision/otra/escaneo)"
+probar "EB1 insumo por código de barras → 200 con la forma de la ficha" 1 "$(cod -H "$AU" $IC/por-codigo/7502222222222 >/dev/null; grep -c "^{\"data\":{\"id\":\"$GAS\",\"clave\":\"$GCL\",\"descripcion\":\"Gasa esteril\".*\"codigoBarras\":\"7502222222222\"" $T/r)"
+probar "EB1 por clave en minúsculas → el mismo insumo" 1 "$(cod -H "$AU" $IC/por-codigo/$(echo $GCL | tr 'A-Z' 'a-z') >/dev/null; grep -c "\"id\":\"$GAS\"" $T/r)"
+probar "EB1 entrada por escaneo → 201 y stock 13 (10 − 2 + 5)" "201 1" "$(cod -H "$AU" -H "$J" -d '{"cantidad":5,"metodo":"ESCANEO"}' $IC/$GAS/entradas) $(grep -c '"stockActual":13,' $T/r)"
+probar "EB5 el movimiento guarda el método ESCANEO" 1 "$(movs $GAS; grep -cE '^\{"data":\[\{[^}]*"tipo":"ENTRADA","cantidad":5,[^}]*"metodo":"ESCANEO"\}' $T/r)"
+probar "EB5 la salida de la cirugía no lleva método" 1 "$(grep -cE '"tipo":"SALIDA",[^}]*"metodo":null\}' $T/r)"
+probar "EB5 en los últimos movimientos también" 1 "$(cod -H "$AU" "$MO?tipo=ENTRADA" >/dev/null; grep -cE "^\{\"data\":\[\{[^}]*\"insumoId\":\"$GAS\",[^}]*\"metodo\":\"ESCANEO\"\}" $T/r)"
+probar "entrada con método inválido → 422 en metodo" 1 "$(cod -H "$AU" -H "$J" -d '{"cantidad":1,"metodo":"OTRO"}' $IC/$GAS/entradas >/dev/null; grep -c '"field":"metodo"' $T/r)"
+probar "EB2 código desconocido → 404" 404 "$(cod -H "$AU" $IC/por-codigo/0000000000000)"
+cod -X DELETE -H "$AU" $IC/$GAJ >/dev/null
+probar "EB2 código de un insumo dado de baja → 404" 404 "$(cod -H "$AU" $IC/por-codigo/7509999999999)"
+
 echo "Formatos de texto"
 probar "nombre de procedimiento con ; → 422" 422 "$(cod -H "$AU" -H "$J" -d '{"nombre":"Holep; DROP TABLE X"}' $P)"
 probar "nombre de técnico con llaves → 422" 422 "$(cod -H "$AU" -H "$J" -d '{"nombre":"{{x}}","puesto":"OTRO"}' $TC)"
@@ -1028,6 +1075,7 @@ probar "rol Doctor no consulta disponibilidad → 403" 403 "$(cod -H "Authorizat
 probar "ED18 rol Doctor no ve entregas y devoluciones → 403" 403 "$(cod -H "Authorization: Bearer $AD" $ED)"
 probar "ED18 rol Doctor no inicia entregas → 403" 403 "$(cod -H "Authorization: Bearer $AD" -H "$J" -d "{}" $CI/$YID/entrega/inicio)"
 probar "ED18 rol Doctor no ve revisiones → 403" 403 "$(cod -H "Authorization: Bearer $AD" $CI/$XID/revision/entrega)"
+probar "ES rol Doctor no escanea ni busca insumos por código → 403" "403 403" "$(cod -H "Authorization: Bearer $AD" -H "$J" -d '{"codigo":"X"}' $CI/$XID/revision/entrega/escaneo) $(cod -H "Authorization: Bearer $AD" $IC/por-codigo/X)"
 probar "MT13 rol Doctor no ve la ficha de equipo → 403" 403 "$(cod -H "Authorization: Bearer $AD" $EC/$EQB/ficha)"
 probar "MT13 rol Doctor no ve el historial de mantenimiento → 403" 403 "$(cod -H "Authorization: Bearer $AD" $UN/$B1/mantenimientos)"
 probar "MT13 rol Doctor no registra mantenimientos → 403" 403 "$(cod -H "Authorization: Bearer $AD" -H "$J" -d "{\"tipo\":\"PREVENTIVO\",\"fecha\":\"$HOY\",\"responsable\":\"Taller Medico\"}" $UN/$B1/mantenimientos)"

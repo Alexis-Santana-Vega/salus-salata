@@ -314,15 +314,39 @@ func (r *Cirugias) ItemDe(ctx context.Context, cirugia model.ID, etapa string, i
 	return x, err
 }
 
-// MarcarItem guarda el check (método MANUAL) y, si viene, los retornados.
-// Al desmarcar se borran la hora, el usuario y el método.
-func (r *Cirugias) MarcarItem(ctx context.Context, item model.ID, revisado bool, retornados *int, usuario model.ID, ahora time.Time) error {
-	var en, por, metodo any
+// ItemPorCodigo busca en la revisión el elemento con ese código (ya
+// normalizado): unidad por clave (es también el QR) o serie; insumo por
+// clave o código de barras. El personal no tiene código. Si hubiera más de
+// uno, primero el pendiente. Devuelve su id y si ya estaba revisado.
+func (r *Cirugias) ItemPorCodigo(ctx context.Context, cirugia model.ID, etapa, codigo string) (model.ID, bool, error) {
+	var id model.ID
+	var revisado bool
+	err := r.db.QueryRowContext(ctx, `
+		SELECT K.ID, K.REVISADO FROM CHECKLIST_ITEM K
+		LEFT JOIN CIRUGIA_EQUIPO CE ON CE.ID = K.CIRUGIA_EQUIPO_ID
+		LEFT JOIN EQUIPO_UNIDAD U ON U.ID = CE.UNIDAD_ID
+		LEFT JOIN CIRUGIA_INSUMO CI ON CI.ID = K.CIRUGIA_INSUMO_ID
+		LEFT JOIN INSUMO I ON I.ID = CI.INSUMO_ID
+		WHERE K.CIRUGIA_ID = ? AND K.ETAPA = ?
+		  AND ((K.TIPO = 'EQUIPO' AND (UPPER(U.CLAVE) = ? OR UPPER(U.NUM_SERIE) = ?))
+		    OR (K.TIPO = 'INSUMO' AND (UPPER(I.CLAVE) = ? OR UPPER(I.CODIGO_BARRAS) = ?)))
+		ORDER BY K.REVISADO, K.ORDEN
+		FETCH FIRST 1 ROWS ONLY`, cirugia, etapa, codigo, codigo, codigo, codigo).Scan(&id, &revisado)
+	if errors.Is(err, sql.ErrNoRows) {
+		return id, false, ErrNoEncontrado
+	}
+	return id, revisado, err
+}
+
+// MarcarItem guarda el check con su método (MANUAL o ESCANEO) y, si viene,
+// los retornados. Al desmarcar se borran la hora, el usuario y el método.
+func (r *Cirugias) MarcarItem(ctx context.Context, item model.ID, revisado bool, retornados *int, metodo string, usuario model.ID, ahora time.Time) error {
+	var en, por, met any
 	if revisado {
-		en, por, metodo = ahora, usuario, "MANUAL"
+		en, por, met = ahora, usuario, metodo
 	}
 	q := `UPDATE CHECKLIST_ITEM SET REVISADO = ?, REVISADO_EN = ?, REVISADO_POR = ?, METODO = ?`
-	args := []any{revisado, en, por, metodo}
+	args := []any{revisado, en, por, met}
 	if retornados != nil {
 		q += `, RETORNADOS = ?`
 		args = append(args, *retornados)
@@ -395,7 +419,7 @@ func (r *Cirugias) Revision(ctx context.Context, id model.ID, etapa string) (*mo
 // es cero, solo ese. Una consulta con LEFT JOIN a cada tipo de renglón.
 func (r *Cirugias) Items(ctx context.Context, cirugia model.ID, etapa string, item model.ID) ([]model.ItemRevision, error) {
 	q := `
-		SELECT K.ID, K.TIPO, K.REVISADO, K.REVISADO_EN, K.RETORNADOS,
+		SELECT K.ID, K.TIPO, K.REVISADO, K.REVISADO_EN, K.METODO, K.RETORNADOS,
 		       E.NOMBRE, E.MARCA_MODELO, U.CLAVE,
 		       I.DESCRIPCION, I.CLAVE, I.UNIDAD, CI.LLEVADOS,
 		       T.NOMBRE, T.PUESTO
@@ -423,12 +447,12 @@ func (r *Cirugias) Items(ctx context.Context, cirugia model.ID, etapa string, it
 		var x model.ItemRevision
 		var en sql.NullTime
 		var ret, llevados sql.NullInt64
-		var eNombre, eModelo, uClave, iDesc, iClave, iUnidad, tNombre, tPuesto sql.NullString
-		if err := rows.Scan(&x.ID, &x.Tipo, &x.Revisado, &en, &ret, &eNombre, &eModelo, &uClave,
+		var metodo, eNombre, eModelo, uClave, iDesc, iClave, iUnidad, tNombre, tPuesto sql.NullString
+		if err := rows.Scan(&x.ID, &x.Tipo, &x.Revisado, &en, &metodo, &ret, &eNombre, &eModelo, &uClave,
 			&iDesc, &iClave, &iUnidad, &llevados, &tNombre, &tPuesto); err != nil {
 			return nil, err
 		}
-		x.RevisadoEn = utcPtr(en)
+		x.RevisadoEn, x.Metodo = utcPtr(en), textoPtr(metodo)
 		switch x.Tipo {
 		case model.ItemEquipo:
 			x.Nombre, x.Detalle = eNombre.String, eModelo.String

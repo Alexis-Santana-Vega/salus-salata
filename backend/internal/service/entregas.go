@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"sort"
+	"strings"
 	"time"
 
 	"salus/backend/internal/model"
@@ -301,29 +302,50 @@ func (s *Cirugias) IniciarDevolucion(ctx context.Context, id, usuario model.ID) 
 	return s.Revision(ctx, id, model.EtapaDevolucion)
 }
 
+// abrirRevision bloquea la cirugía y valida que la etapa esté iniciada y
+// abierta (404 si no se inició; 409 con el estado si ya no se puede cambiar).
+func abrirRevision(ctx context.Context, repo *repository.Cirugias, id model.ID, etapa string) error {
+	f, err := repo.LeerFlujo(ctx, id, true)
+	if err != nil {
+		return err
+	}
+	iniciada := f.EntregaIniciada
+	if etapa == model.EtapaDevolucion {
+		iniciada = f.DevolucionIniciada
+	}
+	if !iniciada {
+		return ErrEtapaNoIniciada
+	}
+	if !etapaAbierta(f, etapa) {
+		accion := "cambiar la revisión de la entrega"
+		if etapa == model.EtapaDevolucion {
+			accion = "cambiar la revisión de la devolución"
+		}
+		return errEstado(f.Estado, accion)
+	}
+	return nil
+}
+
+// itemRevision relee un elemento con la forma del GET de la revisión.
+func itemRevision(ctx context.Context, repo *repository.Cirugias, id model.ID, etapa string, item model.ID) (*model.ItemRevision, error) {
+	items, err := repo.Items(ctx, id, etapa, item)
+	if err != nil {
+		return nil, err
+	}
+	if len(items) == 0 {
+		return nil, ErrItemNoEncontrado
+	}
+	return &items[0], nil
+}
+
 // MarcarItem guarda el check de un elemento (y los retornados de un insumo
 // en la devolución) mientras la etapa está abierta.
 func (s *Cirugias) MarcarItem(ctx context.Context, id model.ID, etapa string, item model.ID, revisado bool, retornados *int, usuario model.ID) (*model.ItemRevision, error) {
 	var out *model.ItemRevision
 	err := enTx(ctx, s.db, func(tx *sql.Tx) error {
 		repo := repository.NewCirugias(tx)
-		f, err := repo.LeerFlujo(ctx, id, true)
-		if err != nil {
+		if err := abrirRevision(ctx, repo, id, etapa); err != nil {
 			return err
-		}
-		iniciada := f.EntregaIniciada
-		if etapa == model.EtapaDevolucion {
-			iniciada = f.DevolucionIniciada
-		}
-		if !iniciada {
-			return ErrEtapaNoIniciada
-		}
-		if !etapaAbierta(f, etapa) {
-			accion := "cambiar la revisión de la entrega"
-			if etapa == model.EtapaDevolucion {
-				accion = "cambiar la revisión de la devolución"
-			}
-			return errEstado(f.Estado, accion)
 		}
 		x, err := repo.ItemDe(ctx, id, etapa, item)
 		if errors.Is(err, repository.ErrNoEncontrado) {
@@ -340,20 +362,63 @@ func (s *Cirugias) MarcarItem(ctx context.Context, id model.ID, etapa string, it
 				return ErrCampo{"retornados", fmt.Sprintf("Debe estar entre 0 y %d", x.Llevados)}
 			}
 		}
-		if err := repo.MarcarItem(ctx, item, revisado, retornados, usuario, time.Now().UTC()); err != nil {
+		if err := repo.MarcarItem(ctx, item, revisado, retornados, model.MetodoManual, usuario, time.Now().UTC()); err != nil {
 			return err
 		}
-		items, err := repo.Items(ctx, id, etapa, item)
+		out, err = itemRevision(ctx, repo, id, etapa, item)
+		return err
+	})
+	return out, err
+}
+
+// ErrCodigoAjeno: el código leído no es de ningún elemento de la revisión.
+type ErrCodigoAjeno struct{ Codigo, Etapa string }
+
+func (e ErrCodigoAjeno) Error() string {
+	if e.Etapa == model.EtapaDevolucion {
+		return fmt.Sprintf("El código %s no pertenece a esta devolución", e.Codigo)
+	}
+	return fmt.Sprintf("El código %s no pertenece a esta entrega", e.Codigo)
+}
+
+// NormalizarCodigo: el código leído sin espacios alrededor y en mayúsculas.
+func NormalizarCodigo(codigo string) string { return strings.ToUpper(strings.TrimSpace(codigo)) }
+
+// Escanear marca por escaneo el elemento de la revisión con ese código
+// (docs/09 §17). Si ya estaba revisado no cambia nada y lo avisa. Misma
+// transacción y validaciones que el check manual.
+func (s *Cirugias) Escanear(ctx context.Context, id model.ID, etapa, codigo string, usuario model.ID) (*model.Escaneo, error) {
+	codigo = NormalizarCodigo(codigo)
+	out := &model.Escaneo{}
+	err := enTx(ctx, s.db, func(tx *sql.Tx) error {
+		repo := repository.NewCirugias(tx)
+		if err := abrirRevision(ctx, repo, id, etapa); err != nil {
+			return err
+		}
+		item, revisado, err := repo.ItemPorCodigo(ctx, id, etapa, codigo)
+		if errors.Is(err, repository.ErrNoEncontrado) {
+			return ErrCodigoAjeno{codigo, etapa}
+		}
 		if err != nil {
 			return err
 		}
-		if len(items) == 0 {
-			return ErrItemNoEncontrado
+		out.YaRevisado = revisado
+		if !revisado {
+			if err := repo.MarcarItem(ctx, item, true, nil, model.MetodoEscaneo, usuario, time.Now().UTC()); err != nil {
+				return err
+			}
 		}
-		out = &items[0]
+		x, err := itemRevision(ctx, repo, id, etapa, item)
+		if err != nil {
+			return err
+		}
+		out.Item = *x
 		return nil
 	})
-	return out, err
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
 }
 
 // ConfirmarEntrega: solo En entrega y con todo revisado. Marca las unidades

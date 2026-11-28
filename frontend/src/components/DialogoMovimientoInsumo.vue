@@ -1,7 +1,9 @@
 <!--
   Movimiento manual de stock (docs/09 › Stock y movimientos): registrar
   entrada (cantidad ≥ 1, nota opcional) o ajuste (suma o resta, motivo
-  obligatorio). Sin insumo fijo (desde el listado) se elige en el diálogo.
+  obligatorio). Sin insumo fijo (desde el listado) se elige en el diálogo o,
+  en la entrada, leyendo su código de barras (lector USB, teclado o la
+  cámara en móvil); así la entrada se guarda "por escaneo".
   En móvil, a pantalla completa. Avisa con un toast y emite `hecho`.
 -->
 <template>
@@ -21,6 +23,33 @@
           <alerta-formulario v-if="error" :text="error" />
 
           <v-row>
+            <!-- Entrada por código de barras: lector USB o teclado (Enter) o la cámara en móvil -->
+            <v-col v-if="porCodigo" cols="12">
+              <campo-escaneo
+                ref="campoCodigo"
+                v-model="datos.codigo"
+                autofocus
+                :error-messages="errores.codigo"
+                label="Código de barras"
+                :loading="buscando"
+                maxlength="64"
+                placeholder="Escanee con el lector USB o escriba el código"
+                :rules="[maximo(64), codigo]"
+                @keydown.enter.prevent="buscarCodigo(datos.codigo)"
+                @update:model-value="limpiar('codigo')"
+              >
+                <template v-if="mobile" #append-inner>
+                  <btn-icono aria-label="Leer con la cámara" icon="$escanear" @click="lectorAbierto = true" />
+                </template>
+              </campo-escaneo>
+            </v-col>
+
+            <v-expand-transition>
+              <v-col v-if="escaneado && escaneado.id === datos.insumoId" cols="12">
+                <v-alert color="success" icon="$success" :text="stock(escaneado)" :title="`${escaneado.clave} · ${escaneado.descripcion}`" />
+              </v-col>
+            </v-expand-transition>
+
             <v-col v-if="!insumo" cols="12">
               <v-autocomplete
                 v-model="datos.insumoId"
@@ -43,13 +72,14 @@
             </v-col>
 
             <v-col cols="12">
-              <v-text-field
+              <v-number-input
+                ref="campoCantidad"
                 v-model="datos.cantidad"
-                autofocus
+                :autofocus="!porCodigo"
                 :error-messages="errores.cantidad"
-                inputmode="numeric"
                 label="Cantidad *"
-                maxlength="7"
+                :max="1_000_000"
+                :min="1"
                 :rules="[requerido, enteroEntre(1, 1_000_000)]"
                 :suffix="unidadElegida"
                 @update:model-value="limpiar('cantidad')"
@@ -89,19 +119,37 @@
         </btn-primario>
       </v-card-actions>
     </v-card>
+
+    <lector-codigos
+      v-if="porCodigo && mobile"
+      v-model="lectorAbierto"
+      v-model:resultado="resultadoLector"
+      indicacion="Escanee el código de barras de la caja o pieza para sumar al inventario."
+      :procesando="buscando"
+      titulo="Entrada de insumos"
+      @leido="buscarCodigo"
+    >
+      <template #accion>
+        <btn-primario class="flex-1-1" @click="lectorAbierto = false">Elegir a mano</btn-primario>
+      </template>
+    </lector-codigos>
   </v-dialog>
 </template>
 
 <script lang="ts" setup>
-  import type { VForm } from 'vuetify/components'
-  import { computed, reactive, ref, useId, watch } from 'vue'
+  import type { ResultadoLector } from '@/components/LectorCodigos.vue'
+  import type { VForm, VNumberInput, VTextField } from 'vuetify/components'
+  import { computed, defineAsyncComponent, nextTick, reactive, ref, useId, watch } from 'vue'
   import { useDisplay } from 'vuetify'
   import { useOpciones } from '@/composables/useOpciones'
   import { ApiError } from '@/services/api'
-  import { type Insumo, insumos, nombreUnidad } from '@/services/insumos'
+  import { type Insumo, insumos, type MetodoMovimiento, nombreUnidad } from '@/services/insumos'
   import { useAvisosStore } from '@/stores/avisos'
   import { entero } from '@/utils/formato'
-  import { enLista, enteroEntre, maximo, requerido, textoGeneral } from '@/utils/rules'
+  import { codigo, enLista, enteroEntre, maximo, requerido, textoGeneral } from '@/utils/rules'
+
+  // El lector de la cámara solo se carga en móvil.
+  const LectorCodigos = defineAsyncComponent(() => import('@/components/LectorCodigos.vue'))
 
   type InsumoDialogo = Pick<Insumo, 'id' | 'clave' | 'descripcion' | 'unidad' | 'stockActual' | 'apartado'>
 
@@ -129,7 +177,16 @@
     return i.apartado > 0 ? `${base} · ${entero(i.apartado)} apartadas` : base
   }
 
-  const vacio = () => ({ insumoId: null as string | null, sentido: 'suma' as 'suma' | 'resta', cantidad: '', nota: '' })
+  function vacio () {
+    return {
+      insumoId: null as string | null,
+      sentido: 'suma' as 'suma' | 'resta',
+      cantidad: null as number | null,
+      nota: '',
+      codigo: '',
+      metodo: 'MANUAL' as MetodoMovimiento,
+    }
+  }
   const datos = reactive(vacio())
   const errores = reactive<Record<string, string[]>>({})
   const error = ref('')
@@ -144,11 +201,65 @@
     delete errores[campo]
   }
 
+  // Entrada por código de barras (docs/09 › Lector de códigos): solo desde el
+  // inventario, sin insumo fijo. El código encontrado elige el insumo y la
+  // entrada se registra "por escaneo"; elegir otro a mano la vuelve manual.
+  const porCodigo = computed(() => props.modo === 'entrada' && !props.insumo)
+  const campoCodigo = ref<VTextField>()
+  const campoCantidad = ref<VNumberInput>()
+  const buscando = ref(false)
+  const escaneado = ref<Insumo | null>(null)
+  const lectorAbierto = ref(false)
+  const resultadoLector = ref<ResultadoLector | null>(null)
+
+  async function buscarCodigo (crudo: string) {
+    const c = crudo.trim()
+    if (!c || buscando.value) {
+      return
+    }
+    if (codigo(c) !== true) {
+      errores.codigo = [codigo(c) as string]
+      return
+    }
+    buscando.value = true
+    limpiar('codigo')
+    try {
+      const i = await insumos.porCodigo(c)
+      unidadDe.set(i.id, i.unidad)
+      opciones.asegurar({ value: i.id, title: `${i.clave} · ${i.descripcion}`, subtitle: stock(i) })
+      escaneado.value = i
+      datos.insumoId = i.id
+      datos.metodo = 'ESCANEO'
+      datos.codigo = ''
+      datos.cantidad ??= 1
+      limpiar('insumoId')
+      lectorAbierto.value = false
+      await nextTick()
+      campoCantidad.value?.focus()
+    } catch (error_) {
+      const texto = error_ instanceof ApiError && error_.status === 404
+        ? `No hay un insumo con el código ${c}. Elíjalo de la lista.`
+        : (error_ instanceof ApiError ? error_.mensaje : 'Algo salió mal. Reintente.')
+      errores.codigo = [texto]
+      resultadoLector.value = { tipo: 'error', codigo: `Código de barras · ${c}`, titulo: 'Código desconocido', detalle: texto }
+    } finally {
+      buscando.value = false
+    }
+  }
+
+  // Elegido a mano (otro insumo): la entrada ya no es por escaneo.
+  watch(() => datos.insumoId, id => {
+    if (!escaneado.value || id !== escaneado.value.id) {
+      datos.metodo = 'MANUAL'
+    }
+  })
+
   // Cada vez que se abre empieza limpio.
   watch(abierto, a => {
     if (!a) {
       return
     }
+    escaneado.value = null
     Object.assign(datos, vacio())
     for (const k of Object.keys(errores)) {
       delete errores[k]
@@ -173,7 +284,7 @@
     try {
       let r: Insumo
       if (props.modo === 'entrada') {
-        r = await insumos.entrada(id, { cantidad, nota: nota || undefined })
+        r = await insumos.entrada(id, { cantidad, nota: nota || undefined, metodo: datos.metodo })
         avisos.exito(`Entrada registrada: ${r.clave} queda con ${entero(r.stockActual)} en stock`)
       } else {
         r = await insumos.ajuste(id, { cantidad: datos.sentido === 'resta' ? -cantidad : cantidad, motivo: nota })

@@ -60,7 +60,7 @@
               v-if="visibles.length === 0"
               key="vacio"
               :icon="unidades.length > 0 ? '$sinResultados' : '$vacio'"
-              :text="unidades.length > 0 ? 'Prueba con otro estado o con otra palabra.' : 'Da de alta las unidades de cada equipo para verlas aquí.'"
+              :text="unidades.length > 0 ? 'Pruebe con otro estado o con otra palabra.' : 'Dé de alta las unidades de cada equipo para verlas aquí.'"
               :title="unidades.length > 0 ? 'Sin unidades con ese filtro' : 'Aún no hay unidades de equipo'"
             >
               <template #actions>

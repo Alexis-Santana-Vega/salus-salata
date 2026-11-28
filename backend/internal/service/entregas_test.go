@@ -120,3 +120,21 @@ func TestCotizacionFinal(t *testing.T) {
 		t.Error("modificó la cotización inicial")
 	}
 }
+
+func TestNormalizarCodigo(t *testing.T) {
+	casos := map[string]string{" eq-001-01 \n": "EQ-001-01", "ins-0001": "INS-0001", "  ": ""}
+	for in, want := range casos {
+		if got := NormalizarCodigo(in); got != want {
+			t.Errorf("%q: %q, se esperaba %q", in, got, want)
+		}
+	}
+}
+
+func TestErrCodigoAjeno(t *testing.T) {
+	if got := (ErrCodigoAjeno{"X1", model.EtapaEntrega}).Error(); got != "El código X1 no pertenece a esta entrega" {
+		t.Errorf("entrega: %q", got)
+	}
+	if got := (ErrCodigoAjeno{"X1", model.EtapaDevolucion}).Error(); got != "El código X1 no pertenece a esta devolución" {
+		t.Errorf("devolución: %q", got)
+	}
+}
