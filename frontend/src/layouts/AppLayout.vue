@@ -4,7 +4,7 @@
   <app-avisos />
 
   <v-main>
-    <v-container class="fill-height align-start" fluid>
+    <v-container class="fill-height align-start">
       <div class="w-100 h-100">
         <router-view />
       </div>

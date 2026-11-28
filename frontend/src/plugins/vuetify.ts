@@ -100,40 +100,40 @@ export default createVuetify({
     global: { ripple: true, density: 'comfortable' },
 
     // Botón secundario por defecto: solo texto.
-    VBtn: { variant: 'text', color: 'primary', rounded: 'lg' },
-    BtnPrimario: { variant: 'elevated', color: 'primary', elevation: 2, rounded: 'lg' },
-    BtnIcono: { variant: 'text', icon: true, color: 'text-secondary', rounded: 'lg' },
-    BtnPeligro: { variant: 'elevated', color: 'error', elevation: 2, rounded: 'lg' },
+    VBtn: { variant: 'text', color: 'primary', rounded: 'xl', size: 'large' },
+    BtnPrimario: { variant: 'elevated', color: 'primary', elevation: 2, rounded: 'xl', size: 'large' },
+    BtnIcono: { variant: 'text', icon: true, color: 'text-secondary', rounded: 'xl' },
+    BtnPeligro: { variant: 'elevated', color: 'error', elevation: 2, rounded: 'xl', size: 'large' },
     // Check de revisión: contorno sin marcar; la página pone variant 'flat' al marcarlo.
-    BtnCheck: { variant: 'outlined', icon: '$revisado', color: 'secondary', size: 'large', rounded: 'lg' },
+    BtnCheck: { variant: 'outlined', icon: '$revisado', color: 'secondary', size: 'large', rounded: 'xl' },
     // Avance (revisado N de M).
     VProgressLinear: { color: 'brand', height: 8, rounded: true },
 
     // Agenda: bloque compacto por cirugía (color por estado lo pone la página),
     // celda del mes y selector Día / Semana / Mes.
-    BloqueAgenda: { variant: 'tonal', rounded: 'lg', border: false, VCardText: { class: 'pa-2 text-body-small' } },
+    BloqueAgenda: { variant: 'tonal', rounded: 'xl', border: false, VCardText: { class: 'pa-2 text-body-small' } },
     CeldaMes: { minHeight: 112, class: 'd-flex flex-column ga-1 pa-2 border-e border-b' },
-    VBtnToggle: { color: 'primary', variant: 'outlined', divided: true, rounded: 'lg', mandatory: true },
+    VBtnToggle: { color: 'primary', variant: 'outlined', divided: true, rounded: 'xl', mandatory: true },
 
     // Campos: siempre outlined con la etiqueta en el borde.
-    VTextField: { variant: 'outlined', color: 'primary', rounded: 'lg', counter: true },
-    VSelect: { variant: 'outlined', color: 'primary', rounded: 'lg' },
-    VAutocomplete: { variant: 'outlined', color: 'primary', rounded: 'lg' },
-    VCombobox: { variant: 'outlined', color: 'primary', rounded: 'lg' },
+    VTextField: { variant: 'outlined', color: 'primary', rounded: 'xl', counter: true },
+    VSelect: { variant: 'outlined', color: 'primary', rounded: 'xl' },
+    VAutocomplete: { variant: 'outlined', color: 'primary', rounded: 'xl' },
+    VCombobox: { variant: 'outlined', color: 'primary', rounded: 'xl' },
     // Cantidades con botones − / + a los lados (piezas, unidades).
-    VNumberInput: { variant: 'outlined', color: 'primary', rounded: 'lg', controlVariant: 'split', inset: true },
+    VNumberInput: { variant: 'outlined', color: 'primary', rounded: 'xl', controlVariant: 'split', inset: true },
     // Contador de caracteres en todo campo de texto: el tope lo da `maxlength` de
     // cada campo (que además impide escribir de más). Se ve al enfocar.
-    VTextarea: { variant: 'outlined', color: 'primary', rounded: 'lg', counter: true },
+    VTextarea: { variant: 'outlined', color: 'primary', rounded: 'xl', counter: true },
     CampoBusqueda: {
-      variant: 'outlined', rounded: 'lg', hideDetails: true, singleLine: true,
+      variant: 'outlined', rounded: 'xl', hideDetails: true, singleLine: true,
       prependInnerIcon: '$buscar', placeholder: 'Buscar', color: 'primary', counter: false,
     },
 
     // Grid: los espacios entre bloques salen de aquí (ver docs/09 › Espaciado).
     VRow: { density: 'comfortable' },
 
-    VCard: { elevation: 0, border: true, rounded: 'lg' },
+    VCard: { elevation: 0, border: true, rounded: 'xl' },
     VAlert: { variant: 'tonal', color: 'info', rounded: 'lg', border: false },
     // Margen inferior = espacio de mensajes que reservan los campos, para que
     // la alerta no quede pegada al primer campo (regla de formularios, docs/09).

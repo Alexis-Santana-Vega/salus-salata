@@ -148,7 +148,7 @@
                     </v-col>
                   </seccion-formulario>
 
-                  <seccion-formulario ayuda="La ventana entrega → devolución define la renta por hora." titulo="3 · Fecha y horario">
+                  <seccion-formulario ayuda="Se cobran las horas que el equipo está en el hospital: de la entrega a la devolución. El traslado no se cobra." titulo="3 · Fecha y horario">
                     <v-col cols="12">
                       <v-text-field
                         v-model="datos.fecha"
@@ -164,7 +164,7 @@
                       <v-text-field
                         v-model="datos.entrega"
                         :error-messages="errores.entrega"
-                        label="Entrega *"
+                        label="Entrega en hospital *"
                         :rules="[requerido]"
                         type="time"
                         @update:model-value="limpiarError('entrega')"
@@ -200,7 +200,7 @@
                         :disabled="minutos(datos.entrega) == null"
                         :error-messages="errores.devolucion"
                         :items="opcionesDevolucion"
-                        label="Devolución *"
+                        label="Devolución en hospital *"
                         no-data-text="No hay horas completas que quepan en el día"
                         :rules="[requerido, horasCompletasDesde(() => datos.entrega), horaDespuesDe(() => datos.fin, 'No puede ser antes del fin')]"
                         @update:model-value="limpiarError('devolucion')"
@@ -236,7 +236,7 @@
                         </div>
 
                         <div class="d-flex justify-space-between ga-2 text-body-medium">
-                          <span class="text-text-muted">Ventana de renta</span>
+                          <span class="text-text-muted">Horas en el hospital</span>
 
                           <strong class="text-primary">
                             {{ duracion(ventana.total) }}<template v-if="previa"> · se cobran {{ previa.horasCobro }} h</template>
