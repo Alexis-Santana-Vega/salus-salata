@@ -1,23 +1,10 @@
 <!--
-  Buscador global: botón en el encabezado (Ctrl K) que abre un modal con
+  Buscador global: botón de icono en el encabezado (atajo Ctrl K) que abre un modal con
   páginas de la app y resultados de cirugías, equipos e insumos. Teclado:
   ↑ ↓ para moverse, Enter para abrir, Esc para cerrar (v-hotkey / useHotkey).
 -->
 <template>
-  <v-btn
-    aria-label="Buscar"
-    block
-    class="justify-start text-text-secondary"
-    max-width="460"
-    prepend-icon="$buscar"
-    variant="outlined"
-    @click="abrir"
-  >
-    Buscar
-    <template #append>
-      <v-hotkey keys="ctrl+k" />
-    </template>
-  </v-btn>
+  <btn-icono aria-label="Buscar" icon="$buscar" @click="abrir" />
 
   <v-dialog v-model="abierto" max-width="640" scrollable>
     <v-card>

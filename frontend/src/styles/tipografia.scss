@@ -7,9 +7,14 @@ input, textarea, select {
   font-family: inherit;
 }
 
-// Botones: Poppins semibold (el peso lo da $button-font-weight).
+// Botones: Poppins semibold (el peso lo da $button-font-weight); texto de 14 px también en los grandes.
 .v-btn {
   font-family: 'Poppins', system-ui, sans-serif;
+}
+
+.v-btn--size-large:not(.v-btn--icon),
+.v-btn--size-x-large:not(.v-btn--icon) {
+  font-size: .875rem;
 }
 
 // Sidebar: un nivel menos que el texto base, peso normal, una sola línea.
