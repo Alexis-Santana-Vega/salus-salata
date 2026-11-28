@@ -1,4 +1,4 @@
-# 12 · Contexto para continuar (corte 2026-11-26: Fase 4 cerrada)
+# 12 · Contexto para continuar (corte 2026-11-27: Fase 5 cerrada)
 
 Léelo completo al abrir una sesión nueva, junto con `CLAUDE.md`, `docs/06-plan-de-trabajo.md` y `docs/09-decisiones-tecnicas.md` (fuente de verdad técnica). La memoria de Claude de la otra máquina no viaja con el repo: todo lo importante está aquí.
 
@@ -19,7 +19,8 @@ Léelo completo al abrir una sesión nueva, junto con `CLAUDE.md`, `docs/06-plan
 - **Fase 2 · Programar cirugías + disponibilidad** cerrada (2.0–2.7): programar, listado, ficha, reprogramar, cancelar, disponibilidad previa en el formulario (equipo y técnicos ocupados no se pueden elegir), ventana de horas completas, duración del procedimiento, hospitales del doctor y tablero de disponibilidad. Decisiones en `docs/09` §10. Provisional: Reservado = sale en los próximos 7 días.
 - **Fase 3 · Entregas y devoluciones** cerrada (3.1–3.4): lista del día con atrasadas, revisión por elemento (check manual que se guarda al momento), stock que sale al iniciar la entrega y regresa con lo retornado, cotización final, ficha según el momento y usos por unidad al cerrar. Decisiones en `docs/09` §11.
 - **Fase 4 · Mantenimiento y semáforo** cerrada (4.1–4.5): historial de mantenimiento, ciclo y semáforo proporcional, purga, servicio por unidad (mantenimiento con regreso estimado, fuera de servicio) que reasigna reservas, ficha de equipo, avisos al programar y **apartado de stock** de insumos (idea del usuario). Decisiones en `docs/09` §12. Con esto el sistema ya reemplaza al Excel en la operación diaria.
-- **Siguiente: Fase 5 · Dashboard y agenda** (dividirla en pasos). Migración siguiente: `0023`. Integración: 400 casos.
+- **Fase 5 · Dashboard y agenda** cerrada (5.1–5.4): dashboard con equipos por estado, cirugías de la semana, ciclo, stock, próximas y alertas; agenda Día/Semana/Mes con filtros. Decisiones en `docs/09` §13.
+- **Siguiente: Fase 6 · Usuarios y portal Doctor** (dividirla en pasos). Migración siguiente: `0023`. Integración: 434 casos.
 - **Primero, en la sesión nueva** (pendiente de la 1.7): recorrer en el navegador con `qa-admin` los casos U4 y U13 de `docs/11` y la revisión móvil de los catálogos. En la sesión anterior no se pudo iniciar sesión en el navegador (la contraseña de `qa-admin` está en `.env` y no se lee desde el chat): **pide al usuario que inicie sesión en el panel del navegador** y sigue.
 
 ## 2. Arranque en una máquina nueva

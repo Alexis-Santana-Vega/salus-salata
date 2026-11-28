@@ -34,6 +34,7 @@ type Deps struct {
 	Cirugias       *service.Cirugias
 	Disponibilidad *service.Disponibilidad
 	Mantenimiento  *service.Mantenimiento
+	Tableros       *service.Tableros
 }
 
 func Setup(app *fiber.App, d Deps) {
@@ -109,6 +110,11 @@ func Setup(app *fiber.App, d Deps) {
 	dg.Get("/equipos", disp.Equipos)
 	dg.Get("/tecnicos", disp.Tecnicos)
 	dg.Get("/unidades", disp.Unidades)
+
+	// --- Dashboard y agenda (Sysadmin y Admin) ---
+	tab := handler.TablerosHandler{Svc: d.Tableros}
+	v1.Group("/dashboard", admin...).Get("", tab.Dashboard)
+	v1.Group("/agenda", admin...).Get("", tab.Agenda)
 
 	// --- Catálogo de direcciones (cualquier sesión) ---
 	direcciones := handler.DireccionesHandler{Svc: d.Direcciones}

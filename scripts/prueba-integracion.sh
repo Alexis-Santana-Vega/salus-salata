@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Pruebas de integración: todo a través de nginx (puerta única). Cubre el
 # paso 0.6, los catálogos de la Fase 1, las cirugías de la Fase 2 y las
-# entregas y devoluciones de la Fase 3 y el mantenimiento de la Fase 4.
+# entregas y devoluciones de la Fase 3, el mantenimiento de la Fase 4 y el
+# dashboard y la agenda de la Fase 5.
 # Uso: bash scripts/prueba-integracion.sh   (con docker compose arriba)
 # Lee la contraseña inicial de .env sin imprimirla. Al final deja la base
 # como estaba: borra usuarios, sesiones y auditoría de prueba para que el
@@ -606,6 +607,75 @@ probar "cancelar la segunda libera su apartado" "200 \"apartado\":6,\"disponible
 probar "iniciar la entrega baja el stock y libera el apartado (disponible igual)" "200 \"apartado\":0,\"disponible\":4" "$(cod -H "$AU" -H "$J" -d '{}' $CI/$G1/entrega/inicio) $(ap)"
 probar "con nada apartado el stock se puede bajar → 200" 200 "$(cod -X PUT -H "$AU" -H "$J" -d "$(GPUT 3)" $IC/$GUA)"
 
+reiniciar_limites
+echo "Dashboard y agenda (DB1–DB6, AG1–AG9)"
+DB=$F/api/v1/dashboard; AG=$F/api/v1/agenda
+LUN=$(date -d "-$(( $(date +%u) - 1 )) days" +%F); DOM=$(date -d "$LUN +6 days" +%F)
+# num 'regex que termina en número': el número del primer acierto en $T/r.
+num() { grep -oE "$1" $T/r | head -1 | grep -oE '[0-9]+$'; }
+dash() { cod -H "$AU" $DB >/dev/null; }
+dia_total() { num "\{\"fecha\":\"$1\",\"total\":[0-9]+"; }
+cuantas() { grep -o '"folio":' $T/r | wc -l | tr -d ' '; }
+probar "DB1 dashboard → 200 con la semana de lunes a domingo" 1 "$(cod -H "$AU" $DB >/dev/null; grep -c "^{\"data\":{\"semana\":{\"desde\":\"$LUN\",\"hasta\":\"$DOM\"},\"equipos\":{\"total\":" $T/r)"
+probar "DB3 trae los 7 días" 7 "$(grep -oE '"porDia":.*,"hospitales"' $T/r | grep -oE '\{"fecha":"[0-9-]+","total"' | wc -l | tr -d ' ')"
+B_TOT=$(num '"cirugiasSemana":\{"total":[0-9]+'); B_LUN=$(dia_total $LUN); B_DOM=$(dia_total $DOM)
+B_ALE=$(num '"ciclo":\{"alerta":[0-9]+'); B_INS=$(num '"insumos":\{"total":[0-9]+'); B_BAJO=$(num '"bajoMinimo":[0-9]+')
+
+# Datos propios: hospital, doctor, modelo (ciclo 10, purga cada 5, 10 usos) e insumo bajo mínimo.
+cod -H "$AU" -H "$J" -d "${CUERPO_H/Angeles/Semana}" $HC >/dev/null; HS=$(id1)
+cod -H "$AU" -H "$J" -d '{"nombre":"Dr. Semana","correo":"semana@mail.com"}' $DC >/dev/null; DS=$(id1)
+cod -H "$AU" -H "$J" -d '{"nombre":"Monitor Semana","marcaModelo":"Mindray","cicloMax":10,"requierePurga":true,"purgaCada":5,"costoHora":100,"unidades":[{"fechaAlta":"2026-01-15","usosPrevios":10}]}' $EC >/dev/null; EQS=$(id1)
+SCL=$(grep -oE '"clave":"EQ-[0-9]+"' $T/r | head -1 | cut -d'"' -f4); SU=$(uid $SCL-01)
+cod -H "$AU" -H "$J" -d '{"descripcion":"Sutura Semana","unidad":"PIEZA","precio":50,"stockActual":1,"stockMinimo":5}' $IC >/dev/null; SID=$(id1)
+# cs hospital doctor fecha equipos personal
+cs() { echo "{\"procedimientoId\":\"$CPID\",\"hospitalId\":\"$1\",\"doctorId\":\"$2\",\"fecha\":\"$3\",\"entrega\":\"06:00\",\"inicio\":\"06:30\",\"fin\":\"07:30\",\"devolucion\":\"08:00\",\"equipos\":[$4],\"insumos\":[],\"personal\":[$5]}"; }
+cod -H "$AU" -H "$J" -d "$(cs $HS $DS $LUN "{\"equipoId\":\"$EQS\",\"cantidad\":1}" "\"$T2\"")" $CI >/dev/null; S1=$(id1); S1F=$(grep -oE '"folio":"[^"]+"' $T/r | head -1 | cut -d'"' -f4)
+cod -H "$AU" -H "$J" -d "$(cs $HS $CDID $DOM "" "")" $CI >/dev/null; S2=$(id1); S2F=$(grep -oE '"folio":"[^"]+"' $T/r | head -1 | cut -d'"' -f4)
+cod -H "$AU" -H "$J" -d "$(cs $CHID $DS $LUN "" "")" $CI >/dev/null; S3=$(id1); S3F=$(grep -oE '"folio":"[^"]+"' $T/r | head -1 | cut -d'"' -f4)
+probar "se programaron las 3 cirugías de la semana" 1 "$([ -n "$S1F" ] && [ -n "$S2F" ] && [ -n "$S3F" ] && echo 1)"
+
+dash
+probar "DB3 con 3 nuevas: total +3, lunes +2, domingo +1" "$((B_TOT+3)) $((B_LUN+2)) $((B_DOM+1))" "$(num '"cirugiasSemana":\{"total":[0-9]+') $(dia_total $LUN) $(dia_total $DOM)"
+probar "DB3 el día trae sus folios" 1 "$(grep -oE "\{\"fecha\":\"$LUN\",\"total\":[0-9]+,\"folios\":\[[^]]*\]" $T/r | grep "\"$S1F\"" | grep -c "\"$S3F\"")"
+probar "DB3 los hospitales de la semana incluyen el nuevo (sin repetir)" 1 "$(grep -oE '"hospitales":\[[^]]*\]' $T/r | grep -o '"Hospital Semana Pachuca"' | wc -l | tr -d ' ')"
+probar "cancelar una → 200" 200 "$(cod -H "$AU" -H "$J" -d '{}' $CI/$S3/cancelacion)"
+dash
+probar "DB3 la cancelada no cuenta: total +2, lunes +1, sin su folio" "$((B_TOT+2)) $((B_LUN+1)) 0" "$(num '"cirugiasSemana":\{"total":[0-9]+') $(dia_total $LUN) $(grep -oE '"porDia":.*,"hospitales"' $T/r | grep -c "\"$S3F\"")"
+
+ESTADOS="DISPONIBLE RESERVADO EN_TRANSITO EN_HOSPITAL MANTENIMIENTO FUERA"
+D_EST=""; for e in $ESTADOS; do D_EST="$D_EST $(num "\"$e\":[0-9]+")"; done; D_TOT=$(num '"equipos":\{"total":[0-9]+')
+T_EST=""; for e in $ESTADOS; do T_EST="$T_EST $(cod -H "$AU" "$DI/unidades?estado=$e" >/dev/null; grep -o '"unidadId":' $T/r | wc -l | tr -d ' ')"; done
+T_TOT=$(cod -H "$AU" $DI/unidades >/dev/null; grep -o '"unidadId":' $T/r | wc -l | tr -d ' ')
+probar "DB2 equipos por estado cuadra con el tablero ($D_EST)" "$T_TOT$T_EST" "$D_TOT$D_EST"
+dash
+probar "DB4 la unidad 10/10 suma a la alerta y va primero, con su purga" 1 "$([ "$(num '"ciclo":\{"alerta":[0-9]+')" = "$((B_ALE+1))" ] && grep -c "\"ciclo\":{\"alerta\":[0-9]*,\"unidades\":\[{\"unidadId\":\"$SU\",\"clave\":\"$SCL-01\",\"equipoId\":\"$EQS\",\"equipo\":\"Monitor Semana\",\"cicloUsos\":10,\"cicloMax\":10,\"semaforo\":\"ROJO\",\"purga\":{\"desde\":10,\"cada\":5,\"pendiente\":true}}" $T/r)"
+probar "DB4 lista a lo más 5 unidades" 1 "$(N=$(grep -oE '"ciclo":\{.*\]\},"purgasPendientes"' $T/r | grep -o '"unidadId":' | wc -l); [ "$N" -ge 1 ] && [ "$N" -le 5 ] && echo 1)"
+probar "DB5 la purga pendiente sale en alertas" 1 "$(grep -oE '"purgasPendientes":\[[^]]*\]' $T/r | grep -c "{\"unidadId\":\"$SU\",\"clave\":\"$SCL-01\",\"equipoId\":\"$EQS\",\"equipo\":\"Monitor Semana\",\"desde\":10,\"cada\":5}")"
+probar "DB6 insumos: total +1, bajo mínimo +1" "$((B_INS+1)) $((B_BAJO+1))" "$(num '"insumos":\{"total":[0-9]+') $(num '"bajoMinimo":[0-9]+')"
+probar "DB6 el bajo mínimo sale primero en la lista con su stock" 1 "$(grep -c "\"lista\":\[{\"insumoId\":\"$SID\",\"clave\":\"[^\"]*\",\"descripcion\":\"Sutura Semana\",\"stockActual\":1,\"stockMinimo\":5,\"disponible\":1}" $T/r)"
+probar "DB6 la lista tiene a lo más 8" 1 "$(N=$(grep -oE '"lista":\[[^]]*\]' $T/r | grep -o '"insumoId":' | wc -l); [ "$N" -le 8 ] && echo 1)"
+PROX=$(grep -oE '"proximas":\[.*\]' $T/r)
+probar "próximas: a lo más 5, solo Programadas o En entrega" "1 0" "$([ "$(echo "$PROX" | grep -o '"folio":' | wc -l)" -le 5 ] && echo 1) $(echo "$PROX" | grep -oE '"estado":"[A-Z_]+"' | grep -vcE 'PROGRAMADA|EN_ENTREGA')"
+probar "próximas: por entrega, desde hoy" 1 "$(L=$(echo "$PROX" | grep -oE '"fecha":"[0-9-]+","entrega":"[0-9:]+"' | sed -E 's/"fecha":"([^"]+)","entrega":"([^"]+)"/\1 \2/'); echo "$L" | sort -c 2>/dev/null && [ -z "$L" -o "$(echo "$L" | head -1 | cut -c1-10)" \> "$AYER" ] && echo 1)"
+
+reiniciar_limites
+AGS="$AG?desde=$LUN&hasta=$DOM"
+probar "AG1 agenda de la semana → 200" 200 "$(cod -H "$AU" "$AGS")"
+probar "AG1 orden por fecha y entrega" 1 "$(grep -oE '"fecha":"[0-9-]+","entrega":"[0-9:]+"' $T/r | sort -c 2>/dev/null && echo 1)"
+probar "AG1/AG9 trae las 2 del hospital nuevo y no la cancelada" "1 1 0" "$(grep -c "\"$S1F\"" $T/r) $(grep -c "\"$S2F\"" $T/r) $(grep -c "\"$S3F\"" $T/r)"
+probar "AG1 cuenta igual que el dashboard" "$((B_TOT+2))" "$(cuantas)"
+probar "AG5 filtro por hospital: solo esas 2, con horario, equipos y personal" "2 1 1" "$(cod -H "$AU" "$AGS&hospitalId=$HS" >/dev/null; cuantas) $(grep -c "^{\"data\":\[{\"id\":\"$S1\",\"folio\":\"$S1F\",\"estado\":\"PROGRAMADA\",\"procedimiento\":\"Colecistectomia\",\"doctor\":\"Dr. Semana\",\"hospital\":\"Hospital Semana Pachuca\",\"fecha\":\"$LUN\",\"entrega\":\"06:00\",\"inicio\":\"06:30\",\"fin\":\"07:30\",\"devolucion\":\"08:00\",\"equipos\":\[{\"clave\":\"$SCL\",\"nombre\":\"Monitor Semana\"}\],\"personal\":\[\"Tecnico Dos\"\]}" $T/r) $(grep -c "{\"id\":\"$S2\",\"folio\":\"$S2F\",[^}]*\"fecha\":\"$DOM\",[^}]*\"equipos\":\[\],\"personal\":\[\]}" $T/r)"
+probar "AG6 filtro por doctor: solo la suya (la cancelada no)" "1 1" "$(cod -H "$AU" "$AGS&doctorId=$DS" >/dev/null; cuantas) $(grep -c "\"$S1F\"" $T/r)"
+probar "AG7 filtro por equipo: solo la que lleva ese modelo" "1 1" "$(cod -H "$AU" "$AGS&equipoId=$EQS" >/dev/null; cuantas) $(grep -c "\"$S1F\"" $T/r)"
+probar "AG3 un solo día (domingo) del hospital: solo esa" "1 1" "$(cod -H "$AU" "$AG?desde=$DOM&hasta=$DOM&hospitalId=$HS" >/dev/null; cuantas) $(grep -c "\"$S2F\"" $T/r)"
+probar "AG4 rango de 42 días → 200" 200 "$(cod -H "$AU" "$AG?desde=2026-11-01&hasta=2026-12-12")"
+probar "rango de 43 días → 422 en hasta" 1 "$(cod -H "$AU" "$AG?desde=2026-11-01&hasta=2026-12-13" >/dev/null; grep -c '"field":"hasta","message":"El rango es de m[^"]*ximo 42 d[^"]*as"' $T/r)"
+probar "desde después de hasta → 422 en hasta" 1 "$(cod -H "$AU" "$AG?desde=2026-12-10&hasta=2026-12-01" >/dev/null; grep -c '"field":"hasta"' $T/r)"
+probar "sin fechas → 422 en desde y hasta" 2 "$(cod -H "$AU" "$AG" >/dev/null; grep -oE '"field":"(desde|hasta)"' $T/r | wc -l | tr -d ' ')"
+probar "fecha mal escrita → 422 en desde" 1 "$(cod -H "$AU" "$AG?desde=2026-13-01&hasta=2026-12-01" >/dev/null; grep -c '"field":"desde"' $T/r)"
+probar "ids mal formados → 422 en hospitalId, doctorId y equipoId" 3 "$(cod -H "$AU" "$AGS&hospitalId=x&doctorId=1&equipoId=abc" >/dev/null; grep -oE '"field":"(hospitalId|doctorId|equipoId)"' $T/r | wc -l | tr -d ' ')"
+probar "agenda sin sesión → 401" 401 "$(cod "$AGS")"
+
 echo "Formatos de texto"
 probar "nombre de procedimiento con ; → 422" 422 "$(cod -H "$AU" -H "$J" -d '{"nombre":"Holep; DROP TABLE X"}' $P)"
 probar "nombre de técnico con llaves → 422" 422 "$(cod -H "$AU" -H "$J" -d '{"nombre":"{{x}}","puesto":"OTRO"}' $TC)"
@@ -634,6 +704,8 @@ probar "MT13 rol Doctor no ve la ficha de equipo → 403" 403 "$(cod -H "Authori
 probar "MT13 rol Doctor no ve el historial de mantenimiento → 403" 403 "$(cod -H "Authorization: Bearer $AD" $UN/$B1/mantenimientos)"
 probar "MT13 rol Doctor no registra mantenimientos → 403" 403 "$(cod -H "Authorization: Bearer $AD" -H "$J" -d "{\"tipo\":\"PREVENTIVO\",\"fecha\":\"$HOY\",\"responsable\":\"Taller Medico\"}" $UN/$B1/mantenimientos)"
 probar "MT13 rol Doctor no envía a mantenimiento → 403" 403 "$(cod -H "Authorization: Bearer $AD" -H "$J" -d "{\"regresoEstimado\":\"$R5\"}" $UN/$B1/envio-mantenimiento)"
+probar "DB rol Doctor no ve el dashboard → 403" 403 "$(cod -H "Authorization: Bearer $AD" $DB)"
+probar "AG rol Doctor no ve la agenda → 403" 403 "$(cod -H "Authorization: Bearer $AD" "$AGS")"
 probar "ruta inexistente de la API sigue en 404" 404 "$(cod -H "$AU" $F/api/v1/no-existe)"
 probar "refresh con la cookie (recarga de página)" 200 "$(curl -s -b $T/c -c $T/c -o $T/r -w '%{http_code}' -X POST $F/api/v1/auth/refresh)"
 probar "logout → 204" 204 "$(curl -s -b $T/c -c $T/c -o /dev/null -w '%{http_code}' -X POST $F/api/v1/auth/logout)"

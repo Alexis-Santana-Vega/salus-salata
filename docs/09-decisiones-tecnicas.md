@@ -196,3 +196,12 @@ Decisiones tomadas el 2026-11-26 sin el usuario (las **(provisional)** conviene 
 | Avisos al asignar | Al asignar se prefieren unidades que no están en rojo ni con purga pendiente. Si la asignada lo está, la vista previa y el formulario avisan (no bloquea, RF-54). |
 | Notas del equipo | `EQUIPO.NOTAS` opcional (texto general, 500). |
 | Apartado de stock | Propuesto por el usuario (2026-11-26). Las piezas de una cirugía **Programada** quedan apartadas: `apartado` = suma de piezas de las cirugías Programadas; `disponible` = stock actual − apartado. Al programar o reprogramar solo se pueden pedir piezas disponibles (la propia cirugía se excluye al reprogramar), bloqueando las filas del insumo en la transacción. Al iniciar la entrega el stock baja y el apartado se libera (el disponible no cambia); cancelar libera el apartado. El stock de un insumo no puede editarse por debajo de lo apartado. Iniciar la entrega sigue validando el stock real como red de seguridad. |
+
+## 13. Dashboard y agenda (Fase 5)
+Decisiones tomadas el 2026-11-27 sin el usuario.
+
+| Decisión | Detalle |
+|---|---|
+| Semana | De lunes a domingo, fechas de México. El dashboard muestra la semana actual. |
+| Dashboard | `GET /api/v1/dashboard`: equipo por estado (mismos estados del tablero), cirugías no canceladas de la semana con conteo por día, unidades activas en amarillo o rojo (peores primero), purgas pendientes, insumos bajo mínimo (la misma regla del inventario) y las próximas 5 cirugías Programadas o En entrega por entrega. Todo calculado con las funciones existentes (estado de unidad, ciclo, purga), sin N+1. Solo Sysadmin y Admin; el Doctor sigue viendo su inicio actual (su agenda llega en la Fase 6). |
+| Agenda | `GET /api/v1/agenda?desde&hasta` (fechas; rango máximo 42 días) con filtros `hospitalId`, `doctorId`, `equipoId`; cirugías no canceladas cuya fecha cae en el rango, con horario, estado, equipos y personal. Cada bloque abarca la ventana entrega → devolución (como en el mock) y marca el horario de la cirugía. Vistas Día, Semana y Mes en el front; en móvil, lista por día. |

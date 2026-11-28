@@ -135,6 +135,13 @@ Cada paso se entrega y se revisa antes de seguir.
 - Dashboard: equipo por estado, cirugías de la semana, semáforos amarillo/rojo, purgas pendientes, insumos bajo mínimo.
 - Agenda semanal por hora, más día y mes; filtros por hospital, doctor y equipo.
 
+| Paso | Qué entrega | Listo cuando |
+|---|---|---|
+| **5.1 Back de dashboard y agenda** ✅ | `GET /dashboard` (equipo por estado, cirugías de la semana por día, unidades en amarillo o rojo, purgas pendientes, insumos bajo mínimo, próximas cirugías) y `GET /agenda` (cirugías de un rango con filtros por hospital, doctor y equipo), sin N+1 | Matriz DB1–DB8 y AG1–AG10 por API |
+| **5.2 Dashboard** ✅ | Pantalla de inicio según el mock: cuatro indicadores (equipos por estado, cirugías de la semana, ciclo de mantenimiento, stock de insumos), próximas cirugías y alertas; cada indicador lleva a su módulo | Matriz DB en vista |
+| **5.3 Agenda** ✅ | Vistas Día, Semana (por hora, según el mock) y Mes, navegación entre periodos, filtros por hospital, doctor y equipo; cada cirugía abre su ficha | Matriz AG en vista |
+| **5.4 Cierre** ✅ | Recorrido completo, integración y docs | Criterio de la fase |
+
 ### Fase 6 · Usuarios y portal Doctor
 - Sysadmin: listado de usuarios, alta con rol, vinculación a doctor, baja que conserva historial.
 - Doctor: su agenda (semana/mes), detalle de su cirugía con material y cotización, y **"Ver seguimiento completo"** (equipo e insumos con estado, avance con hora y quién, contacto del personal, cotización final). Sin costos internos ni unidades.

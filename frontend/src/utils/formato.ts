@@ -64,3 +64,63 @@ export function sumarDias (iso: string, dias: number) {
   d.setUTCDate(d.getUTCDate() + dias)
   return d.toISOString().slice(0, 10)
 }
+
+// Día de la semana de una fecha "AAAA-MM-DD": 0 = lunes … 6 = domingo.
+export const diaSemana = (iso: string) => (new Date(`${iso}T00:00:00Z`).getUTCDay() + 6) % 7
+
+// Lunes de la semana (lunes a domingo) de una fecha.
+export const lunesDe = (iso: string) => sumarDias(iso, -diaSemana(iso))
+
+// Último día del mes de una fecha: "2026-11-14" → "2026-11-30".
+export function finDeMes (iso: string) {
+  const d = new Date(`${iso.slice(0, 7)}-01T00:00:00Z`)
+  d.setUTCMonth(d.getUTCMonth() + 1, 0)
+  return d.toISOString().slice(0, 10)
+}
+
+// Partes de una fecha sin puntos de abreviatura ("jue." → "jue").
+function partesDe (f: Intl.DateTimeFormat, iso: string) {
+  const p: Record<string, string> = {}
+  for (const x of f.formatToParts(new Date(`${iso}T00:00:00Z`))) {
+    p[x.type] = x.value.replace(/\./g, '')
+  }
+  return p
+}
+
+// "2026-11-05" → "jue 5"
+const fmtDiaNum = new Intl.DateTimeFormat('es-MX', { weekday: 'short', day: 'numeric', timeZone: 'UTC' })
+export function diaNumero (iso: string) {
+  const p = partesDe(fmtDiaNum, iso)
+  return `${p.weekday} ${p.day}`
+}
+
+// "2026-11-05" → "jue 5 nov"
+const fmtDiaCorto = new Intl.DateTimeFormat('es-MX', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' })
+export function diaCorto (iso: string) {
+  const p = partesDe(fmtDiaCorto, iso)
+  return `${p.weekday} ${p.day} ${p.month}`
+}
+
+// "2026-11-05" → "noviembre de 2026"
+const fmtMes = new Intl.DateTimeFormat('es-MX', { month: 'long', year: 'numeric', timeZone: 'UTC' })
+export const mesAnio = (iso: string) => fmtMes.format(new Date(`${iso}T00:00:00Z`))
+
+// Periodo legible: "3 al 9 de agosto de 2026", "30 de noviembre al 6 de
+// diciembre de 2026" o "28 de diciembre de 2026 al 3 de enero de 2027".
+const fmtDiaMes = new Intl.DateTimeFormat('es-MX', { day: 'numeric', month: 'long', timeZone: 'UTC' })
+export function periodo (desde: string, hasta: string) {
+  const dm = (iso: string) => fmtDiaMes.format(new Date(`${iso}T00:00:00Z`))
+  const [a1, a2] = [desde.slice(0, 4), hasta.slice(0, 4)]
+  if (a1 !== a2) {
+    return `${dm(desde)} de ${a1} al ${dm(hasta)} de ${a2}`
+  }
+  if (desde.slice(0, 7) === hasta.slice(0, 7)) {
+    return `${Number(desde.slice(8))} al ${dm(hasta)} de ${a2}`
+  }
+  return `${dm(desde)} al ${dm(hasta)} de ${a2}`
+}
+
+// ["a", "b", "c"] → "a, b y c"
+export function unirY (xs: string[]) {
+  return xs.length <= 1 ? (xs[0] ?? '') : `${xs.slice(0, -1).join(', ')} y ${xs.at(-1)}`
+}

@@ -25,10 +25,13 @@ export const menu: SeccionMenu[] = [
       { titulo: 'Dashboard', icono: '$inicio', to: '/' },
       { titulo: 'Disponibilidad', icono: '$disponibilidad', to: '/disponibilidad', roles: ['SYSADMIN', 'ADMIN'] },
       {
-        titulo: 'Cirugías',
+        // Mock: Sidebar › Agenda (agenda semanal y programar); el listado de
+        // cirugías se conserva dentro del mismo grupo.
+        titulo: 'Agenda',
         icono: '$cirugias',
         roles: ['SYSADMIN', 'ADMIN'],
         hijos: [
+          { titulo: 'Agenda semanal', to: '/agenda' },
           { titulo: 'Cirugías', to: '/cirugias' },
           { titulo: 'Programar cirugía', to: '/cirugias/programar' },
         ],

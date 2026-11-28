@@ -316,3 +316,28 @@ Recorrido 2026-11-26 (Fase 3): por API (`prueba-integracion.sh`, 323/323) ED1–
 | AV4 | Unidad en mantenimiento | La lista dice "en mantenimiento hasta …" y no la asigna | ✔ |
 
 Recorrido 2026-11-26 (Fase 4 y apartado de stock): por API (`prueba-integracion.sh`, 400/400) MT1–MT14, AV1–AV4, FE1–FE4 y el apartado. En vista con `qa-admin`: ficha de la Torre (41/50 en rojo, 10/50 en verde), enviar EQ-001-02 a mantenimiento con reserva (CIR-001-26 pasó a EQ-001-01 y se avisó), enviar la única libre (409 con el folio, sin cambios), preventivo (ciclo 41 → 0, uso n.º 41 puesto por el sistema, historial), tablero con Mantenimiento y su "libre a partir", al programar la Torre sin libres "ocupadas en CIR-001-26 · EQ-001-02 en mantenimiento hasta 1 dic" y el Morcelador con "Purga pendiente", purgar ahora (5/5 → 0/5), fuera de servicio y regreso, notas del modelo, correctivo que regresa la unidad a Disponible, ficha en móvil, y el apartado: con 8 de 10 sondas apartadas el formulario dice "stock 10 · disponibles 2" y recorta a 2; el listado de insumos muestra Apartadas y Disponibles.
+
+## 5.1–5.3 Dashboard y agenda
+
+| # | Caso | Esperado | Resultado |
+|---|---|---|---|
+| DB1 | Abrir el inicio | Skeleton → cuatro indicadores, próximas cirugías y alertas | ✔ |
+| DB2 | Equipos por estado | Cuadra con el tablero de disponibilidad | ✔ |
+| DB3 | Cirugías de la semana | Total y barra por día de lunes a domingo; canceladas no cuentan | ✔ |
+| DB4 | Ciclo de mantenimiento | Cuenta las unidades en amarillo o rojo y lista las peores con su barra | ✔ |
+| DB5 | Purga pendiente | Sale en alertas | ✔ |
+| DB6 | Insumo bajo mínimo | Cuenta y sale en alertas con su stock | ✔ |
+| DB7 | Indicadores y "Ver agenda" | Llevan a tablero, agenda, equipo e inventario | ✔ |
+| DB8 | Móvil | Una columna sin scroll horizontal | ✔ |
+| AG1 | Abrir la agenda | Semana actual por hora, bloques entrega → devolución | ✔ |
+| AG2 | Semana anterior / siguiente / hoy | Cambia el periodo | ✔ |
+| AG3 | Vista Día | Solo ese día por hora | ✔ |
+| AG4 | Vista Mes | Cuadrícula del mes con las cirugías de cada día | ✔ |
+| AG5 | Filtro por hospital | Solo las de ese hospital | ✔ |
+| AG6 | Filtro por doctor | Solo las de ese doctor | ✔ |
+| AG7 | Filtro por equipo | Solo las que llevan ese modelo | ✔ |
+| AG8 | Clic en una cirugía | Abre su ficha | ✔ |
+| AG9 | Cancelada | No aparece | ✔ |
+| AG10 | Móvil | Lista por día con hora, folio, procedimiento y hospital | ✔ |
+
+Recorrido 2026-11-27 (Fase 5): por API (`prueba-integracion.sh`, 434/434) DB1–DB6 y AG1–AG9; en vista con `qa-admin`: dashboard con la semana del 23 al 29 de nov (2 cirugías vie y sáb, la cancelada no cuenta), equipos por estado, ciclo con la unidad en rojo 45/50 y la purga pendiente, insumo bajo mínimo, próximas cirugías y alertas; indicadores enlazados; agenda semanal con bloques entrega → devolución, filtro por equipo, vista Día, Mes (diciembre con CIR-004-26), clic a la ficha y móvil (lista por día y dashboard en una columna). Correcciones al probar: el bloque de la agenda pintaba un título grande cortado (`title` del `v-card`), la tabla de próximas cirugías partía doctor y hospital, la alerta de insumos decía solo la clave (ahora descripción, stock y mínimo) y el inicio del Doctor ya no menciona fases.

@@ -6,7 +6,7 @@
  * Si un componente se ve distinto en toda la app, se cambia aquí.
  */
 import { createVuetify } from 'vuetify'
-import { VAlert, VBtn, VTextField } from 'vuetify/components'
+import { VAlert, VBtn, VCard, VSheet, VTextField } from 'vuetify/components'
 import { es } from 'vuetify/locale'
 import { aliases, lucide } from './icons'
 import 'vuetify/styles'
@@ -90,6 +90,8 @@ export default createVuetify({
     AlertaFormulario: VAlert, // alerta arriba de los campos de un formulario
     BtnPeligro: VBtn, // única excepción al primario: confirmar una baja (rojo sólido)
     BtnCheck: VBtn, // check grande de la revisión (entregas y devoluciones)
+    BloqueAgenda: VCard, // cirugía en la cuadrícula de la agenda (Día / Semana)
+    CeldaMes: VSheet, // día en la vista Mes de la agenda
   },
 
   // Estilo por defecto de cada componente. Aquí viven las decisiones de diseño.
@@ -106,6 +108,12 @@ export default createVuetify({
     BtnCheck: { variant: 'outlined', icon: '$revisado', color: 'secondary', size: 'large', rounded: 'lg' },
     // Avance (revisado N de M).
     VProgressLinear: { color: 'brand', height: 8, rounded: true },
+
+    // Agenda: bloque compacto por cirugía (color por estado lo pone la página),
+    // celda del mes y selector Día / Semana / Mes.
+    BloqueAgenda: { variant: 'tonal', rounded: 'lg', border: false, VCardText: { class: 'pa-2 text-body-small' } },
+    CeldaMes: { minHeight: 112, class: 'd-flex flex-column ga-1 pa-2 border-e border-b' },
+    VBtnToggle: { color: 'primary', variant: 'outlined', divided: true, rounded: 'lg', mandatory: true },
 
     // Campos: siempre outlined con la etiqueta en el borde.
     VTextField: { variant: 'outlined', color: 'primary', rounded: 'lg', counter: true },

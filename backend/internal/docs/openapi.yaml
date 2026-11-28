@@ -34,6 +34,8 @@ tags:
     description: Unidades y técnicos libres en una ventana y tablero de unidades (Sysadmin y Admin)
   - name: Mantenimiento
     description: Ficha del equipo, semáforo de uso, purga, historial de mantenimiento y servicio de las unidades (Sysadmin y Admin)
+  - name: Dashboard y agenda
+    description: Resumen de inicio y cirugías de un rango de fechas (Sysadmin y Admin)
 paths:
   /health:
     get:
@@ -1067,6 +1069,55 @@ paths:
         '403': { $ref: '#/components/responses/Error' }
         '422': { $ref: '#/components/responses/Error' }
 
+  /dashboard:
+    get:
+      tags: [Dashboard y agenda]
+      summary: Resumen de inicio
+      description: |
+        Semana actual de lunes a domingo (fechas de México). `equipos`: unidades activas por estado, con las mismas reglas
+        del tablero (`/disponibilidad/unidades`). `cirugiasSemana`: cirugías no canceladas cuya fecha cae en la semana,
+        con los 7 días (aunque estén en 0) y los hospitales distintos. `ciclo.alerta`: unidades en amarillo o rojo;
+        `ciclo.unidades`: las 5 con mayor % de su ciclo máximo (aunque ninguna esté en alerta). `purgasPendientes`: unidades
+        de modelos con purga a las que ya les toca. `insumos`: activos, cuántos bajo mínimo (stock actual menor al mínimo)
+        y hasta 8 para la gráfica, bajo mínimo primero. `proximas`: las 5 siguientes Programadas o En entrega con entrega
+        desde el inicio de hoy, por entrega. Solo Sysadmin y Admin.
+      operationId: dashboard
+      security: [{ bearer: [] }]
+      responses:
+        '200':
+          description: Resumen
+          content:
+            application/json:
+              schema: { type: object, properties: { data: { $ref: '#/components/schemas/Dashboard' } } }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+  /agenda:
+    get:
+      tags: [Dashboard y agenda]
+      summary: Cirugías de un rango de fechas
+      description: |
+        Cirugías no canceladas cuya fecha cae en `desde`…`hasta` (incluidos, máximo 42 días), por fecha y entrega, con
+        su ventana entrega → devolución, el horario de la cirugía (inicio → fin), los modelos de equipo y el personal.
+        `equipoId` deja solo las que llevan ese modelo. Fechas faltantes o inválidas, `desde` > `hasta`, más de 42 días
+        o ids mal formados → 422.
+      operationId: agenda
+      security: [{ bearer: [] }]
+      parameters:
+        - { name: desde, in: query, required: true, description: AAAA-MM-DD, schema: { type: string, format: date } }
+        - { name: hasta, in: query, required: true, description: AAAA-MM-DD (≤ desde + 41 días), schema: { type: string, format: date } }
+        - { name: hospitalId, in: query, schema: { type: string, format: uuid } }
+        - { name: doctorId, in: query, schema: { type: string, format: uuid } }
+        - { name: equipoId, in: query, description: Modelo de equipo, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: Cirugías del rango
+          content:
+            application/json:
+              schema: { type: object, properties: { data: { type: array, items: { $ref: '#/components/schemas/AgendaCirugia' } } } }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+
   /codigos-postales/{cp}:
     get:
       tags: [Direcciones]
@@ -1549,6 +1600,129 @@ components:
         hospitales: { type: array, items: { $ref: "#/components/schemas/HospitalRef" }, description: Hospitales activos del doctor, por nombre (también en el listado) }
         creadoEn: { type: string, format: date-time }
         actualizadoEn: { type: string, format: date-time }
+    Dashboard:
+      type: object
+      properties:
+        semana:
+          type: object
+          properties:
+            desde: { type: string, format: date, description: Lunes }
+            hasta: { type: string, format: date, description: Domingo }
+        equipos:
+          type: object
+          properties:
+            total: { type: integer }
+            porEstado:
+              type: object
+              properties:
+                DISPONIBLE: { type: integer }
+                RESERVADO: { type: integer }
+                EN_TRANSITO: { type: integer }
+                EN_HOSPITAL: { type: integer }
+                MANTENIMIENTO: { type: integer }
+                FUERA: { type: integer }
+        cirugiasSemana:
+          type: object
+          properties:
+            total: { type: integer }
+            porDia:
+              type: array
+              description: Los 7 días de lunes a domingo
+              items:
+                type: object
+                properties:
+                  fecha: { type: string, format: date }
+                  total: { type: integer }
+                  folios: { type: array, items: { type: string } }
+            hospitales: { type: array, items: { type: string }, description: Nombres distintos, en orden alfabético }
+        ciclo:
+          type: object
+          properties:
+            alerta: { type: integer, description: Unidades en amarillo o rojo }
+            unidades: { type: array, items: { $ref: '#/components/schemas/DashCicloUnidad' } }
+        purgasPendientes:
+          type: array
+          items:
+            type: object
+            properties:
+              unidadId: { type: string, format: uuid }
+              clave: { type: string }
+              equipoId: { type: string, format: uuid }
+              equipo: { type: string }
+              desde: { type: integer, description: Usos desde la última purga }
+              cada: { type: integer }
+        insumos:
+          type: object
+          properties:
+            total: { type: integer }
+            bajoMinimo: { type: integer }
+            lista:
+              type: array
+              description: Hasta 8; bajo mínimo primero
+              items:
+                type: object
+                properties:
+                  insumoId: { type: string, format: uuid }
+                  clave: { type: string }
+                  descripcion: { type: string }
+                  stockActual: { type: integer }
+                  stockMinimo: { type: integer }
+                  disponible: { type: integer, description: Stock actual − apartado }
+        proximas:
+          type: array
+          items:
+            type: object
+            properties:
+              id: { type: string, format: uuid }
+              folio: { type: string }
+              procedimiento: { type: string }
+              doctor: { type: string }
+              hospital: { type: string }
+              fecha: { type: string, format: date }
+              entrega: { type: string, example: '07:00' }
+              devolucion: { type: string, example: '13:00' }
+              estado: { $ref: '#/components/schemas/EstadoCirugia' }
+    DashCicloUnidad:
+      type: object
+      properties:
+        unidadId: { type: string, format: uuid }
+        clave: { type: string }
+        equipoId: { type: string, format: uuid }
+        equipo: { type: string }
+        cicloUsos: { type: integer }
+        cicloMax: { type: integer }
+        semaforo: { type: string, enum: [VERDE, AMARILLO, ROJO] }
+        purga:
+          type: object
+          nullable: true
+          description: null si el modelo no requiere purga
+          properties:
+            desde: { type: integer }
+            cada: { type: integer }
+            pendiente: { type: boolean }
+    AgendaCirugia:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        folio: { type: string }
+        estado: { $ref: '#/components/schemas/EstadoCirugia' }
+        procedimiento: { type: string }
+        doctor: { type: string }
+        hospital: { type: string }
+        fecha: { type: string, format: date }
+        entrega: { type: string, example: '07:00' }
+        inicio: { type: string, example: '08:00' }
+        fin: { type: string, example: '11:00' }
+        devolucion: { type: string, example: '13:00' }
+        equipos:
+          type: array
+          description: Modelos que lleva (sin repetir, por clave)
+          items:
+            type: object
+            properties:
+              clave: { type: string }
+              nombre: { type: string }
+        personal: { type: array, items: { type: string } }
     HospitalRef:
       type: object
       properties:

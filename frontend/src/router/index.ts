@@ -37,6 +37,7 @@ const router = createRouter({
             { path: 'procedimientos', component: () => import('@/pages/catalogos/ProcedimientosPage.vue') },
           ],
         },
+        { path: 'agenda', component: () => import('@/pages/agenda/AgendaPage.vue'), meta: { roles: ADMINISTRACION } },
         { path: 'disponibilidad', component: () => import('@/pages/disponibilidad/DisponibilidadPage.vue'), meta: { roles: ADMINISTRACION } },
         // Cirugías: "programar" antes de ":id" para que no se lea como id.
         { path: 'cirugias', component: () => import('@/pages/cirugias/CirugiasPage.vue'), meta: { roles: ADMINISTRACION } },
