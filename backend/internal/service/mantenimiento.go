@@ -162,7 +162,7 @@ func (s *Mantenimiento) Ficha(ctx context.Context, equipo model.ID) (*model.Fich
 	}
 	f := &model.FichaEquipo{
 		Equipo: model.FichaModelo{ID: e.ID, Clave: e.Clave, Nombre: e.Nombre, MarcaModelo: e.MarcaModelo, CostoHora: e.CostoHora,
-			CicloMax: e.CicloMax, RequierePurga: e.RequierePurga, PurgaCada: e.PurgaCada, Notas: e.Notas, NumUnidades: e.NumUnidades},
+			CicloMax: e.CicloMax, RequierePurga: e.RequierePurga, PurgaCada: e.PurgaCada, Notas: e.Notas, NumUnidades: e.NumUnidades, Proveedor: e.Proveedor},
 		Unidades: []model.FichaUnidad{},
 	}
 	for _, u := range unidades[equipo] {

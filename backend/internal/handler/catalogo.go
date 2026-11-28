@@ -2,6 +2,7 @@ package handler
 
 import (
 	"errors"
+	"fmt"
 	"strings"
 	"unicode/utf8"
 
@@ -59,6 +60,7 @@ func errorCatalogo(err error) error {
 	var ref repository.ErrReferencia
 	var regla service.ErrCampo
 	var reservada service.ErrReservada
+	var saldo repository.ErrSaldo
 	switch {
 	case errors.Is(err, repository.ErrNoEncontrado):
 		return response.NotFound("El registro no existe o ya fue dado de baja")
@@ -68,6 +70,11 @@ func errorCatalogo(err error) error {
 		return response.Conflict("Otra persona está usando este equipo o insumo en este momento, intenta de nuevo")
 	case errors.As(err, &reservada):
 		return response.Conflict(reservada.Mensaje)
+	case errors.As(err, &saldo):
+		msg := mensajeSaldo(saldo)
+		e := response.New(fiber.StatusConflict, response.CodeStockInsuficiente, msg)
+		e.Details = []response.FieldError{{Field: "cantidad", Message: msg}}
+		return e
 	case errors.As(err, &regla):
 		return response.Validation(response.FieldError{Field: regla.Campo, Message: regla.Mensaje})
 	case errors.As(err, &ref):
@@ -82,4 +89,16 @@ func errorCatalogo(err error) error {
 		return e
 	}
 	return err
+}
+
+// mensajeSaldo dice lo que hay y lo apartado cuando un movimiento no alcanza.
+func mensajeSaldo(e repository.ErrSaldo) string {
+	msg := fmt.Sprintf("No alcanza el stock de %s: hay %d", e.Descripcion, e.Stock)
+	if e.Apartado > 0 {
+		msg += fmt.Sprintf(" y %d están apartadas en cirugías programadas", e.Apartado)
+	}
+	if e.Cantidad < 0 {
+		msg += fmt.Sprintf("; se quieren restar %d", -e.Cantidad)
+	}
+	return msg
 }

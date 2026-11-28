@@ -20,8 +20,10 @@ const (
 	CodeNotFound           = "NOT_FOUND"
 	CodeMethodNotAllowed   = "METHOD_NOT_ALLOWED"
 	CodeConflict           = "CONFLICT"
-	CodeChoque             = "CHOQUE"         // cirugía con unidades o técnicos ocupados: no se guarda
-	CodeFaltanRevisar      = "FALTAN_REVISAR" // confirmar entrega o devolución con elementos sin revisar
+	CodeChoque             = "CHOQUE"             // cirugía con unidades o técnicos ocupados: no se guarda
+	CodeFaltanRevisar      = "FALTAN_REVISAR"     // confirmar entrega o devolución con elementos sin revisar
+	CodeStockInsuficiente  = "STOCK_INSUFICIENTE" // un movimiento dejaría el stock negativo o bajo lo apartado
+	CodeGastosCerrados     = "GASTOS_CERRADOS"    // gasto en una cirugía cerrada o cancelada
 	CodePayloadTooLarge    = "PAYLOAD_TOO_LARGE"
 	CodeUnsupportedMedia   = "UNSUPPORTED_MEDIA_TYPE"
 	CodeTooManyRequests    = "TOO_MANY_REQUESTS"

@@ -94,18 +94,20 @@ for i in 1 2 3 4 5; do cod -H "$J" -d '{"usuario":"atacante","contrasena":"incor
 probar "6.º intento sobre la cuenta → 429 aunque la contraseña sea correcta" 429 "$(cod -H "$J" -d "{\"usuario\":\"atacante\",\"contrasena\":\"$PASS\"}" $A/auth/login)"
 probar "cambio de contraseña comparte el bloqueo de la cuenta → 429" 429 "$(cod -X PUT -H "$J" -H "Authorization: Bearer $TOK" -d "{\"contrasenaActual\":\"$PASS\",\"contrasenaNueva\":\"Otra-Contrasena-2026\"}" $A/auth/contrasena)"
 # Tiempos: se limpian los intentos fallidos de la prueba (el límite por IP
-# convertiría algunas respuestas en 429 rápidos) y se toma la mediana de 3
-# intentos por caso, alternados; solo cuentan respuestas 401.
+# convertiría algunas respuestas en 429 rápidos) y se toma la mediana de 4
+# intentos por caso, alternados (8 en total: el límite de login es 10/min);
+# solo cuentan respuestas 401.
 esperar
 echo "DELETE FROM AUDITORIA_ACCESO WHERE EVENTO IN ('LOGIN_FALLIDO', 'LOGIN_BLOQUEADO'); COMMIT;" | sql >/dev/null
-for i in 1 2 3; do
+for i in 1 2 3 4; do
   for u in no-existe-xyz admin; do
     curl -s -o /dev/null -w "$u %{http_code} %{time_total}\n" -H "$J" -d "{\"usuario\":\"$u\",\"contrasena\":\"incorrecta-123\"}" $A/auth/login
   done
 done > "$T/tiempos"
-probar "las 6 mediciones responden 401" 6 "$(grep -c ' 401 ' "$T/tiempos")"
-t1=$(grep '^no-existe-xyz ' "$T/tiempos" | cut -d' ' -f3 | sort -n | sed -n 2p)
-t2=$(grep '^admin ' "$T/tiempos" | cut -d' ' -f3 | sort -n | sed -n 2p)
+probar "las 8 mediciones responden 401" 8 "$(grep -c ' 401 ' "$T/tiempos")"
+t1=$(grep '^no-existe-xyz ' "$T/tiempos" | cut -d' ' -f3 | sort -n | sed -n 2,3p | awk '{s+=$1} END{print s/2}')
+t2=$(grep '^admin ' "$T/tiempos" | cut -d' ' -f3 | sort -n | sed -n 2,3p | awk '{s+=$1} END{print s/2}')
+echo "  mediana inexistente ${t1}s · existente ${t2}s"
 probar "tiempos parecidos con usuario existente e inexistente (<2x)" 1 "$(awk -v a="$t1" -v b="$t2" 'BEGIN{r=(a>b)?a/b:b/a; print (r<2)?1:0}')"
 
 esperar

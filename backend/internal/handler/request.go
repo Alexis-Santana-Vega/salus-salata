@@ -75,6 +75,10 @@ func mensaje(fe validator.FieldError) string {
 		return "Debe empezar con " + fe.Param()
 	case "entero":
 		return "Escribe un número entero"
+	case "gt":
+		return "Debe ser mayor a " + fe.Param()
+	case "ne":
+		return "No puede ser " + fe.Param()
 	case "dosdecimales":
 		return "Usa a lo más 2 decimales"
 	case "datetime":

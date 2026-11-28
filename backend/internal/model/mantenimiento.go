@@ -52,16 +52,17 @@ type FichaEquipo struct {
 }
 
 type FichaModelo struct {
-	ID            ID      `json:"id"`
-	Clave         string  `json:"clave"`
-	Nombre        string  `json:"nombre"`
-	MarcaModelo   string  `json:"marcaModelo"`
-	CostoHora     float64 `json:"costoHora"`
-	CicloMax      int     `json:"cicloMax"`
-	RequierePurga bool    `json:"requierePurga"`
-	PurgaCada     *int    `json:"purgaCada"`
-	Notas         *string `json:"notas"`
-	NumUnidades   int     `json:"numUnidades"`
+	ID            ID            `json:"id"`
+	Clave         string        `json:"clave"`
+	Nombre        string        `json:"nombre"`
+	MarcaModelo   string        `json:"marcaModelo"`
+	CostoHora     float64       `json:"costoHora"`
+	CicloMax      int           `json:"cicloMax"`
+	RequierePurga bool          `json:"requierePurga"`
+	PurgaCada     *int          `json:"purgaCada"`
+	Notas         *string       `json:"notas"`
+	NumUnidades   int           `json:"numUnidades"`
+	Proveedor     *ProveedorRef `json:"proveedor"`
 }
 
 // ResumenFicha: en uso = en tránsito + en hospital; reservado cuenta como disponible.

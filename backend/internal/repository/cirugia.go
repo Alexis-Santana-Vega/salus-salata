@@ -601,17 +601,22 @@ func (r *Cirugias) cargarDetalle(ctx context.Context, c *model.Cirugia) error {
 		return err
 	}
 
+	// Los gastos cobrables se suman a las dos cotizaciones al leer (no se guardan).
+	if c.Gastos, err = NewGastos(r.db).DeCirugia(ctx, c.ID); err != nil {
+		return err
+	}
+	cobrables := ConceptosGasto(c.Gastos)
 	ini, err := r.Conceptos(ctx, c.ID, "INICIAL")
 	if err != nil {
 		return err
 	}
-	c.CotizacionInicial = CotizacionDe(ini)
+	c.CotizacionInicial = CotizacionDe(append(ini, cobrables...))
 	if devuelta {
 		fin, err := r.Conceptos(ctx, c.ID, "FINAL")
 		if err != nil {
 			return err
 		}
-		k := CotizacionDe(fin)
+		k := CotizacionDe(append(fin, cobrables...))
 		c.CotizacionFinal = &k
 	}
 	return nil
@@ -692,6 +697,7 @@ func (r *Cirugias) Listar(ctx context.Context, f FiltroCirugias) ([]model.Cirugi
 	rows, err := r.db.QueryContext(ctx, `
 		SELECT C.ID, C.FOLIO, C.ESTADO, C.FECHA, C.ENTREGA, C.DEVOLUCION, P.NOMBRE, H.NOMBRE, D.NOMBRE,
 		       (SELECT COALESCE(SUM(K.IMPORTE), 0) FROM COTIZACION_CONCEPTO K WHERE K.CIRUGIA_ID = C.ID AND K.ETAPA = 'INICIAL')
+		       + (SELECT COALESCE(SUM(G.MONTO), 0) FROM GASTO G WHERE G.CIRUGIA_ID = C.ID AND G.ACTIVO = TRUE AND G.COBRABLE = TRUE)
 		FROM CIRUGIA C
 		JOIN PROCEDIMIENTO P ON P.ID = C.PROCEDIMIENTO_ID
 		JOIN HOSPITAL H ON H.ID = C.HOSPITAL_ID

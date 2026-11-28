@@ -92,12 +92,6 @@ func (r *Cirugias) BloquearStock(ctx context.Context, ids []model.ID) (map[model
 	return out, conflictoBloqueo(rows.Err())
 }
 
-// MoverStock suma (o resta, si n < 0) piezas al stock del insumo.
-func (r *Cirugias) MoverStock(ctx context.Context, insumo model.ID, n int, ahora time.Time) error {
-	_, err := r.db.ExecContext(ctx, `UPDATE INSUMO SET STOCK_ACTUAL = STOCK_ACTUAL + ?, ACTUALIZADO_EN = ? WHERE ID = ?`, n, ahora, insumo)
-	return conflictoBloqueo(err)
-}
-
 // Renglon es un renglón de la cirugía que entra a la revisión.
 type Renglon struct {
 	Tipo string

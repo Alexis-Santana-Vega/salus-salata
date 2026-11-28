@@ -38,6 +38,14 @@ tags:
     description: Resumen de inicio y cirugías de un rango de fechas (Sysadmin y Admin)
   - name: Portal Doctor
     description: Agenda, detalle y seguimiento de las cirugías del doctor y su perfil (solo rol Doctor)
+  - name: Proveedores
+    description: Proveedores de equipo e insumos (Sysadmin y Admin)
+  - name: Catálogos simples
+    description: Tipos de material (/tipos-material) y categorías de gasto (/categorias-gasto) (Sysadmin y Admin)
+  - name: Inventario
+    description: Entradas, ajustes y movimientos de insumo y resumen del inventario (Sysadmin y Admin)
+  - name: Gastos
+    description: Gastos por cirugía y resumen del periodo (Sysadmin y Admin)
 paths:
   /health:
     get:
@@ -586,7 +594,7 @@ paths:
     put:
       tags: [Insumos]
       summary: Editar un insumo
-      description: El stock no puede quedar por debajo de lo apartado en cirugías programadas (422 en `stockActual`).
+      description: "El stock no se edita aquí (stockActual se ignora): cambia con entradas, ajustes y el flujo de la cirugía."
       operationId: actualizarInsumo
       security: [{ bearer: [] }]
       requestBody: { $ref: '#/components/requestBodies/Insumo' }
@@ -1300,6 +1308,242 @@ paths:
         '403': { $ref: '#/components/responses/Error' }
         '404': { $ref: '#/components/responses/Error' }
 
+  /proveedores:
+    get:
+      tags: [Proveedores]
+      summary: Listar proveedores activos (busca por nombre o contacto)
+      operationId: listarProveedores
+      security: [{ bearer: [] }]
+      parameters:
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/PageSize'
+        - $ref: '#/components/parameters/Q'
+        - { name: sort, in: query, description: 'nombre, surte, contacto, creadoEn', schema: { type: string, default: nombre } }
+        - { name: surte, in: query, description: 'EQUIPO o INSUMO incluyen a los que surten AMBOS', schema: { type: string, enum: [EQUIPO, INSUMO, AMBOS] } }
+      responses:
+        '200': { description: Página de proveedores, content: { application/json: { schema: { type: object, properties: { data: { type: array, items: { $ref: '#/components/schemas/Proveedor' } }, meta: { $ref: '#/components/schemas/Meta' } } } } } }
+        '403': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+    post:
+      tags: [Proveedores]
+      summary: Alta de proveedor
+      operationId: crearProveedor
+      security: [{ bearer: [] }]
+      requestBody: { $ref: '#/components/requestBodies/Proveedor' }
+      responses:
+        '201': { description: Proveedor, content: { application/json: { schema: { type: object, properties: { data: { $ref: '#/components/schemas/Proveedor' } } } } } }
+        '409': { description: Nombre repetido entre activos (details en nombre), content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+        '422': { $ref: '#/components/responses/Error' }
+  /proveedores/{id}:
+    parameters: [{ $ref: '#/components/parameters/Id' }]
+    get:
+      tags: [Proveedores]
+      summary: Consultar un proveedor
+      operationId: obtenerProveedor
+      security: [{ bearer: [] }]
+      responses:
+        '200': { description: Proveedor, content: { application/json: { schema: { type: object, properties: { data: { $ref: '#/components/schemas/Proveedor' } } } } } }
+        '404': { $ref: '#/components/responses/Error' }
+    put:
+      tags: [Proveedores]
+      summary: Editar un proveedor
+      description: 'Cambiar `surte` de modo que deje fuera a equipos o insumos ligados → 422 en `surte`.'
+      operationId: actualizarProveedor
+      security: [{ bearer: [] }]
+      requestBody: { $ref: '#/components/requestBodies/Proveedor' }
+      responses:
+        '200': { description: Proveedor, content: { application/json: { schema: { type: object, properties: { data: { $ref: '#/components/schemas/Proveedor' } } } } } }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+    delete:
+      tags: [Proveedores]
+      summary: Baja lógica (también con ligados; estos lo conservan, pero ya no se elige en registros nuevos)
+      operationId: bajaProveedor
+      security: [{ bearer: [] }]
+      responses:
+        '204': { description: Dado de baja }
+        '404': { $ref: '#/components/responses/Error' }
+  /tipos-material:
+    get:
+      tags: [Catálogos simples]
+      summary: Listar tipos de material activos (mismo contrato que /categorias-gasto)
+      operationId: listarTiposMaterial
+      security: [{ bearer: [] }]
+      parameters:
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/PageSize'
+        - $ref: '#/components/parameters/Q'
+        - { name: sort, in: query, description: 'nombre, creadoEn', schema: { type: string, default: nombre } }
+      responses:
+        '200': { description: Página, content: { application/json: { schema: { type: object, properties: { data: { type: array, items: { $ref: '#/components/schemas/CatalogoSimple' } }, meta: { $ref: '#/components/schemas/Meta' } } } } } }
+        '403': { $ref: '#/components/responses/Error' }
+    post:
+      tags: [Catálogos simples]
+      summary: Alta de tipo de material
+      operationId: crearTipoMaterial
+      security: [{ bearer: [] }]
+      requestBody: { $ref: '#/components/requestBodies/CatalogoSimple' }
+      responses:
+        '201': { $ref: '#/components/responses/CatalogoSimple' }
+        '409': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+  /tipos-material/{id}:
+    parameters: [{ $ref: '#/components/parameters/Id' }]
+    get: { tags: [Catálogos simples], summary: Consultar, operationId: obtenerTipoMaterial, security: [{ bearer: [] }], responses: { '200': { $ref: '#/components/responses/CatalogoSimple' }, '404': { $ref: '#/components/responses/Error' } } }
+    put: { tags: [Catálogos simples], summary: Editar, operationId: actualizarTipoMaterial, security: [{ bearer: [] }], requestBody: { $ref: '#/components/requestBodies/CatalogoSimple' }, responses: { '200': { $ref: '#/components/responses/CatalogoSimple' }, '404': { $ref: '#/components/responses/Error' }, '409': { $ref: '#/components/responses/Error' } } }
+    delete: { tags: [Catálogos simples], summary: 'Baja lógica (también con ligados: lo conservan)', operationId: bajaTipoMaterial, security: [{ bearer: [] }], responses: { '204': { description: Dado de baja }, '404': { $ref: '#/components/responses/Error' } } }
+  /categorias-gasto:
+    get:
+      tags: [Catálogos simples]
+      summary: Listar categorías de gasto activas
+      operationId: listarCategoriasGasto
+      security: [{ bearer: [] }]
+      parameters:
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/PageSize'
+        - $ref: '#/components/parameters/Q'
+        - { name: sort, in: query, description: 'nombre, creadoEn', schema: { type: string, default: nombre } }
+      responses:
+        '200': { description: Página, content: { application/json: { schema: { type: object, properties: { data: { type: array, items: { $ref: '#/components/schemas/CatalogoSimple' } }, meta: { $ref: '#/components/schemas/Meta' } } } } } }
+        '403': { $ref: '#/components/responses/Error' }
+    post:
+      tags: [Catálogos simples]
+      summary: Alta de categoría de gasto
+      operationId: crearCategoriaGasto
+      security: [{ bearer: [] }]
+      requestBody: { $ref: '#/components/requestBodies/CatalogoSimple' }
+      responses:
+        '201': { $ref: '#/components/responses/CatalogoSimple' }
+        '409': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+  /categorias-gasto/{id}:
+    parameters: [{ $ref: '#/components/parameters/Id' }]
+    get: { tags: [Catálogos simples], summary: Consultar, operationId: obtenerCategoriaGasto, security: [{ bearer: [] }], responses: { '200': { $ref: '#/components/responses/CatalogoSimple' }, '404': { $ref: '#/components/responses/Error' } } }
+    put: { tags: [Catálogos simples], summary: Editar, operationId: actualizarCategoriaGasto, security: [{ bearer: [] }], requestBody: { $ref: '#/components/requestBodies/CatalogoSimple' }, responses: { '200': { $ref: '#/components/responses/CatalogoSimple' }, '404': { $ref: '#/components/responses/Error' }, '409': { $ref: '#/components/responses/Error' } } }
+    delete: { tags: [Catálogos simples], summary: 'Baja lógica (también con ligados: lo conservan)', operationId: bajaCategoriaGasto, security: [{ bearer: [] }], responses: { '204': { description: Dada de baja }, '404': { $ref: '#/components/responses/Error' } } }
+  /insumos/{id}/entradas:
+    parameters: [{ $ref: '#/components/parameters/Id' }]
+    post:
+      tags: [Inventario]
+      summary: Registrar una entrada (suma al stock)
+      operationId: entradaInsumo
+      security: [{ bearer: [] }]
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [cantidad], properties: { cantidad: { type: integer, minimum: 1, maximum: 1000000 }, nota: { type: string, maxLength: 200 } } } } } }
+      responses:
+        '201': { $ref: '#/components/responses/Insumo' }
+        '404': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+  /insumos/{id}/ajustes:
+    parameters: [{ $ref: '#/components/parameters/Id' }]
+    post:
+      tags: [Inventario]
+      summary: Registrar un ajuste (suma o resta, con motivo)
+      operationId: ajusteInsumo
+      security: [{ bearer: [] }]
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [cantidad, motivo], properties: { cantidad: { type: integer, description: 'Con signo, distinto de 0' }, motivo: { type: string, maxLength: 200 } } } } } }
+      responses:
+        '201': { $ref: '#/components/responses/Insumo' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { description: 'STOCK_INSUFICIENTE: quedaría negativo o por debajo de lo apartado (mensaje y details en cantidad con lo que hay y lo apartado)', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+        '422': { $ref: '#/components/responses/Error' }
+  /insumos/{id}/movimientos:
+    parameters: [{ $ref: '#/components/parameters/Id' }]
+    get:
+      tags: [Inventario]
+      summary: Movimientos del insumo, el más reciente primero (cursor)
+      operationId: movimientosInsumo
+      security: [{ bearer: [] }]
+      parameters: &filtrosMov
+        - { name: pageSize, in: query, schema: { type: integer, minimum: 1, maximum: 100, default: 20 } }
+        - { name: cursor, in: query, schema: { type: string } }
+        - { name: tipo, in: query, schema: { type: string, enum: [ENTRADA, SALIDA, RETORNO, AJUSTE] } }
+        - { name: desde, in: query, schema: { type: string, format: date }, description: Fecha de México }
+        - { name: hasta, in: query, schema: { type: string, format: date }, description: 'Fecha de México (incluida)' }
+      responses:
+        '200': { $ref: '#/components/responses/Movimientos' }
+        '404': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+  /movimientos-insumo:
+    get:
+      tags: [Inventario]
+      summary: Últimos movimientos de todos los insumos (cursor)
+      operationId: ultimosMovimientos
+      security: [{ bearer: [] }]
+      parameters: *filtrosMov
+      responses:
+        '200': { $ref: '#/components/responses/Movimientos' }
+        '422': { $ref: '#/components/responses/Error' }
+  /inventario/resumen:
+    get:
+      tags: [Inventario]
+      summary: Mosaicos del inventario
+      operationId: resumenInventario
+      security: [{ bearer: [] }]
+      responses:
+        '200': { description: Resumen, content: { application/json: { schema: { type: object, properties: { data: { $ref: '#/components/schemas/ResumenInventario' } } } } } }
+  /gastos:
+    get:
+      tags: [Gastos]
+      summary: Gastos activos, fecha más reciente primero (cursor)
+      operationId: listarGastos
+      security: [{ bearer: [] }]
+      parameters:
+        - { name: pageSize, in: query, schema: { type: integer, minimum: 1, maximum: 100, default: 20 } }
+        - { name: cursor, in: query, schema: { type: string } }
+        - { name: q, in: query, description: Folio o concepto, schema: { type: string, maxLength: 100 } }
+        - { name: desde, in: query, schema: { type: string, format: date } }
+        - { name: hasta, in: query, schema: { type: string, format: date } }
+        - { name: categoriaId, in: query, schema: { type: string, format: uuid } }
+        - { name: cobrable, in: query, schema: { type: boolean } }
+        - { name: cirugiaId, in: query, schema: { type: string, format: uuid } }
+      responses:
+        '200': { description: Página, content: { application/json: { schema: { type: object, properties: { data: { type: array, items: { $ref: '#/components/schemas/Gasto' } }, meta: { $ref: '#/components/schemas/CursorMeta' } } } } } }
+        '422': { $ref: '#/components/responses/Error' }
+    post:
+      tags: [Gastos]
+      summary: Registrar un gasto (cirugía Programada o En entrega)
+      operationId: crearGasto
+      security: [{ bearer: [] }]
+      requestBody: { $ref: '#/components/requestBodies/Gasto' }
+      responses:
+        '201': { $ref: '#/components/responses/Gasto' }
+        '409': { description: 'GASTOS_CERRADOS: la cirugía ya está En hospital, Devuelta, Cerrada o Cancelada', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+        '422': { $ref: '#/components/responses/Error' }
+  /gastos/resumen:
+    get:
+      tags: [Gastos]
+      summary: Total del periodo y reparto por cirugía (sin fechas, el mes en curso)
+      operationId: resumenGastos
+      security: [{ bearer: [] }]
+      parameters:
+        - { name: desde, in: query, schema: { type: string, format: date } }
+        - { name: hasta, in: query, schema: { type: string, format: date } }
+      responses:
+        '200': { description: Resumen, content: { application/json: { schema: { type: object, properties: { data: { $ref: '#/components/schemas/ResumenGastos' } } } } } }
+        '422': { $ref: '#/components/responses/Error' }
+  /gastos/{id}:
+    parameters: [{ $ref: '#/components/parameters/Id' }]
+    put:
+      tags: [Gastos]
+      summary: Editar un gasto (no cambia de cirugía; cirugiaId se ignora)
+      operationId: actualizarGasto
+      security: [{ bearer: [] }]
+      requestBody: { $ref: '#/components/requestBodies/Gasto' }
+      responses:
+        '200': { $ref: '#/components/responses/Gasto' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+    delete:
+      tags: [Gastos]
+      summary: Borrar un gasto (baja lógica)
+      operationId: bajaGasto
+      security: [{ bearer: [] }]
+      responses:
+        '204': { description: Borrado }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
   /codigos-postales/{cp}:
     get:
       tags: [Direcciones]
@@ -1335,6 +1579,38 @@ components:
     CirugiaExcluida: { name: cirugiaId, in: query, description: "Cirugía que no cuenta (la que se reprograma)", schema: { type: string, format: uuid } }
     Etapa: { name: etapa, in: path, required: true, schema: { type: string, enum: [entrega, devolucion] } }
   requestBodies:
+    Proveedor:
+      required: true
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [nombre, surte]
+            properties:
+              nombre: { type: string, maxLength: 120, description: "Único entre activos (409 en nombre)" }
+              surte: { type: string, enum: [EQUIPO, INSUMO, AMBOS] }
+              contacto: { type: string, maxLength: 120 }
+              telefono: { type: string }
+              correo: { type: string, maxLength: 254 }
+    CatalogoSimple:
+      required: true
+      content:
+        application/json:
+          schema: { type: object, required: [nombre], properties: { nombre: { type: string, maxLength: 80, description: "Único entre activos (409 en nombre)" } } }
+    Gasto:
+      required: true
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [cirugiaId, concepto, categoriaId, monto, fecha]
+            properties:
+              cirugiaId: { type: string, format: uuid, description: "Solo en el alta; al editar se ignora" }
+              concepto: { type: string, maxLength: 200 }
+              categoriaId: { type: string, format: uuid, description: "Activa (o la que ya tenía)" }
+              monto: { type: number, exclusiveMinimum: 0, multipleOf: 0.01 }
+              fecha: { type: string, format: date }
+              cobrable: { type: boolean, default: false, description: "Se suma a la cotización como renglón GASTO" }
     Cirugia:
       required: true
       content:
@@ -1389,6 +1665,7 @@ components:
               purgaCada: { type: [integer, "null"], minimum: 1, description: "Obligatorio si requierePurga" }
               costoHora: { type: number, minimum: 0, multipleOf: 0.01, description: "Si cambia, se agrega una tarifa vigente desde hoy" }
               notas: { type: string, maxLength: 500, description: "Opcional; vacío = sin notas" }
+              proveedorId: { type: [string, "null"], format: uuid, description: "Opcional; activo, que surta EQUIPO o AMBOS (o el que ya tenía). Sin él se quita" }
               unidades:
                 type: array
                 maxItems: 200
@@ -1407,14 +1684,17 @@ components:
         application/json:
           schema:
             type: object
-            required: [descripcion, unidad, precio, stockActual, stockMinimo]
+            required: [descripcion, unidad, precio, stockMinimo]
             properties:
               descripcion: { type: string, maxLength: 200 }
               unidad: { type: string, enum: [PIEZA, CAJA, PAQUETE] }
               precio: { type: number, minimum: 0, multipleOf: 0.01 }
               codigoBarras: { type: string, maxLength: 64 }
-              stockActual: { type: integer, minimum: 0 }
+              stockActual: { type: integer, minimum: 0, description: "Obligatorio en el alta (entra como movimiento Carga inicial); en la edición se ignora" }
               stockMinimo: { type: integer, minimum: 0 }
+              tipoMaterialId: { type: [string, "null"], format: uuid, description: "Opcional; activo (o el que ya tenía)" }
+              notas: { type: string, maxLength: 500 }
+              proveedorId: { type: [string, "null"], format: uuid, description: "Opcional; activo, que surta INSUMO o AMBOS (o el que ya tenía). Sin él se quita" }
     Hospital:
       required: true
       content:
@@ -1484,11 +1764,11 @@ components:
       type: object
       description: "Equipo: un renglón por modelo, unidad HORA, cantidad = horasCobro × unidades pedidas, importe = cantidad × precioUnitario (tarifa vigente en la fecha de la cirugía). Insumo: unidad PIEZA, cantidad = piezas."
       properties:
-        tipo: { type: string, enum: [EQUIPO, INSUMO] }
+        tipo: { type: string, enum: [EQUIPO, INSUMO, GASTO], description: "GASTO: gasto cobrable sumado al leer (cantidad 1, unidad SERVICIO)" }
         equipoId: { type: [string, 'null'], format: uuid }
         insumoId: { type: [string, 'null'], format: uuid }
         descripcion: { type: string }
-        unidad: { type: string, enum: [HORA, PIEZA] }
+        unidad: { type: string, enum: [HORA, PIEZA, SERVICIO] }
         cantidad: { type: number }
         precioUnitario: { type: number }
         importe: { type: number }
@@ -1607,6 +1887,9 @@ components:
         creadoPor: { type: string, description: Nombre del usuario que la programó }
         creadoEn: { type: string, format: date-time }
         actualizadoEn: { type: string, format: date-time }
+        aceptaGastos: { type: boolean, description: "Programada o En entrega" }
+        gastos: { type: array, items: { $ref: "#/components/schemas/Gasto" } }
+        economico: { $ref: "#/components/schemas/Economico" }
     Momento:
       type: object
       properties:
@@ -1708,6 +1991,7 @@ components:
         unidades: { type: array, items: { $ref: "#/components/schemas/Unidad" }, description: "Activas, por clave (solo en el detalle)" }
         creadoEn: { type: string, format: date-time }
         actualizadoEn: { type: string, format: date-time }
+        proveedor: { oneOf: [{ type: "null" }, { $ref: "#/components/schemas/Ref" }] }
     Insumo:
       type: object
       properties:
@@ -1724,6 +2008,12 @@ components:
         actualizadoEn: { type: string, format: date-time }
         apartado: { type: integer, description: "Piezas pedidas en cirugías PROGRAMADA (al iniciar la entrega salen del stock y dejan de estar apartadas)" }
         disponible: { type: integer, description: "stockActual − apartado" }
+        tipoMaterial: { oneOf: [{ type: "null" }, { $ref: "#/components/schemas/Ref" }] }
+        notas: { type: [string, "null"] }
+        proveedor: { oneOf: [{ type: "null" }, { $ref: "#/components/schemas/Ref" }] }
+        entradas: { type: integer, description: Suma de las entradas }
+        usadas: { type: integer, description: "Salidas − retornos (el consumo no es movimiento)" }
+        estado: { type: string, enum: [SIN, BAJO, OK], description: "SIN si stock 0, BAJO si menor al mínimo" }
     Contacto:
       type: object
       required: [nombre]
@@ -2247,6 +2537,90 @@ components:
               en: { type: [string, 'null'], format: date-time }
               por: { type: [string, 'null'], description: Usuario de SALUS }
               detalle: { type: [string, 'null'], example: Recibió Juan Pérez }
+    Ref:
+      type: object
+      description: Registro de catálogo dentro de otro; si se dio de baja, se conserva con su nombre
+      properties:
+        id: { type: string, format: uuid }
+        nombre: { type: string }
+    Proveedor:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        nombre: { type: string }
+        surte: { type: string, enum: [EQUIPO, INSUMO, AMBOS] }
+        contacto: { type: string }
+        telefono: { type: string }
+        correo: { type: string }
+        equipos: { type: integer, description: Equipos activos ligados }
+        insumos: { type: integer, description: Insumos activos ligados }
+        creadoEn: { type: string, format: date-time }
+        actualizadoEn: { type: string, format: date-time }
+    CatalogoSimple:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        nombre: { type: string }
+        ligados: { type: integer, description: Insumos (tipo de material) o gastos (categoría) activos que lo usan }
+        creadoEn: { type: string, format: date-time }
+        actualizadoEn: { type: string, format: date-time }
+    MovimientoInsumo:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        insumoId: { type: string, format: uuid }
+        clave: { type: string }
+        descripcion: { type: string }
+        tipo: { type: string, enum: [ENTRADA, SALIDA, RETORNO, AJUSTE] }
+        cantidad: { type: integer, description: 'Con signo (la salida es negativa)' }
+        saldo: { type: integer, description: Stock que dejó }
+        cirugiaId: { type: [string, 'null'], format: uuid }
+        folio: { type: [string, 'null'] }
+        nota: { type: [string, 'null'], description: 'Nota de la entrada, motivo del ajuste o "Carga inicial"' }
+        fecha: { type: string, format: date-time }
+        usuario: { type: string, description: 'Nombre del usuario, o "Sistema" en la carga inicial' }
+    ResumenInventario:
+      type: object
+      properties:
+        insumos: { type: integer }
+        piezas: { type: integer }
+        bajoMinimo: { type: object, properties: { total: { type: integer }, claves: { type: array, maxItems: 3, items: { type: string } } } }
+        sinStock: { type: object, properties: { total: { type: integer }, claves: { type: array, maxItems: 3, items: { type: string } } } }
+        mes: { type: object, properties: { desde: { type: string, format: date }, retornadas: { type: integer }, llevadas: { type: integer } } }
+    Gasto:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        cirugiaId: { type: string, format: uuid }
+        folio: { type: string }
+        procedimiento: { type: string }
+        estadoCirugia: { $ref: '#/components/schemas/EstadoCirugia' }
+        concepto: { type: string }
+        categoria: { $ref: '#/components/schemas/Ref' }
+        monto: { type: number }
+        fecha: { type: string, format: date }
+        cobrable: { type: boolean }
+        registradoPor: { type: string }
+        creadoEn: { type: string, format: date-time }
+        actualizadoEn: { type: string, format: date-time }
+    ResumenGastos:
+      type: object
+      properties:
+        desde: { type: string, format: date }
+        hasta: { type: string, format: date }
+        total: { type: number }
+        numero: { type: integer }
+        porCirugia:
+          type: array
+          items: { type: object, properties: { cirugiaId: { type: string, format: uuid }, folio: { type: string }, procedimiento: { type: string }, total: { type: number }, numero: { type: integer }, porcentaje: { type: number, description: '% del total, 1 decimal' } } }
+    Economico:
+      type: object
+      properties:
+        cotizacion: { type: number, description: 'Final si existe, si no inicial (ya con los cobrables)' }
+        gastos: { type: number }
+        cobrables: { type: number }
+        ganancia: { type: number, description: cotización − todos los gastos }
+        tipo: { type: string, enum: [ESTIMADA, NETA] }
     Meta:
       type: object
       properties:
@@ -2272,14 +2646,30 @@ components:
               enum:
                 [BAD_REQUEST, VALIDATION_ERROR, UNAUTHORIZED, INVALID_CREDENTIALS, PASSWORD_CHANGE_REQUIRED,
                  FORBIDDEN, NOT_FOUND, METHOD_NOT_ALLOWED, CONFLICT, PAYLOAD_TOO_LARGE,
-                 UNSUPPORTED_MEDIA_TYPE, TOO_MANY_REQUESTS, INTERNAL_ERROR, SERVICE_UNAVAILABLE, CHOQUE, FALTAN_REVISAR]
-              description: "`CHOQUE` (409): al programar o reprogramar hay unidades o técnicos ocupados; `details` trae un aviso por elemento (`equipos.N` / `personal.N`) y no se guarda nada; también al enviar una unidad a mantenimiento o fuera de servicio, alguna cirugía programada no tiene otra unidad libre (`details` por folio). `FALTAN_REVISAR` (409): se quiso confirmar una entrega o devolución con elementos sin revisar."
+                 UNSUPPORTED_MEDIA_TYPE, TOO_MANY_REQUESTS, INTERNAL_ERROR, SERVICE_UNAVAILABLE, CHOQUE, FALTAN_REVISAR,
+                 STOCK_INSUFICIENTE, GASTOS_CERRADOS]
+              description: "`CHOQUE` (409): al programar o reprogramar hay unidades o técnicos ocupados; `details` trae un aviso por elemento (`equipos.N` / `personal.N`) y no se guarda nada; también al enviar una unidad a mantenimiento o fuera de servicio, alguna cirugía programada no tiene otra unidad libre (`details` por folio). `FALTAN_REVISAR` (409): se quiso confirmar una entrega o devolución con elementos sin revisar. `STOCK_INSUFICIENTE` (409): un ajuste dejaría el stock negativo o bajo lo apartado. `GASTOS_CERRADOS` (409): la cirugía ya no acepta gastos (desde En hospital)."
             message: { type: string }
             details:
               type: array
               items: { $ref: '#/components/schemas/FieldError' }
             requestId: { type: string }
   responses:
+    CatalogoSimple:
+      description: Tipo de material o categoría de gasto
+      content:
+        application/json:
+          schema: { type: object, properties: { data: { $ref: "#/components/schemas/CatalogoSimple" } } }
+    Gasto:
+      description: Gasto
+      content:
+        application/json:
+          schema: { type: object, properties: { data: { $ref: "#/components/schemas/Gasto" } } }
+    Movimientos:
+      description: "Página de movimientos (meta: pageSize, nextCursor)"
+      content:
+        application/json:
+          schema: { type: object, properties: { data: { type: array, items: { $ref: "#/components/schemas/MovimientoInsumo" } }, meta: { $ref: "#/components/schemas/CursorMeta" } } }
     Usuario:
       description: Usuario
       content:

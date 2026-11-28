@@ -41,6 +41,10 @@ type Cirugia struct {
 	CreadoPor          string              `json:"creadoPor"`
 	CreadoEn           time.Time           `json:"creadoEn"`
 	ActualizadoEn      time.Time           `json:"actualizadoEn"`
+	// Fase 7: gastos activos, resumen económico y si acepta gastos (Programada o En entrega).
+	AceptaGastos bool       `json:"aceptaGastos"`
+	Gastos       []Gasto    `json:"gastos"`
+	Economico    *Economico `json:"economico"`
 }
 
 type CirugiaProcedimiento struct {
@@ -121,7 +125,7 @@ type Cotizacion struct {
 // Concepto de cotización. Equipo: unidad HORA, cantidad = horas de cobro ×
 // unidades pedidas. Insumo: unidad PIEZA, cantidad = piezas.
 type Concepto struct {
-	Tipo           string  `json:"tipo"` // EQUIPO o INSUMO
+	Tipo           string  `json:"tipo"` // EQUIPO, INSUMO o GASTO (cobrable, Fase 7)
 	EquipoID       *ID     `json:"equipoId"`
 	InsumoID       *ID     `json:"insumoId"`
 	Descripcion    string  `json:"descripcion"`

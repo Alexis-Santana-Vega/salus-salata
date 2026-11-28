@@ -164,6 +164,17 @@ Cada paso se entrega y se revisa antes de seguir.
 - Gastos por cirugía con categoría y switch **cobrable** (suma a la cotización final); ganancia por cirugía.
 - CRUD de proveedores (opcional en altas de equipo e insumo).
 
+**Listo cuando:** registro una entrada de insumo y una cirugía completa, y la ficha del insumo muestra cada movimiento con su saldo; un gasto cobrable aparece en la cotización y la ficha de la cirugía muestra la ganancia.
+
+| Paso | Qué entrega | Listo cuando |
+|---|---|---|
+| **7.1 Back de proveedores e insumo** | Migración 0024: `PROVEEDOR` (nombre, surte equipo/insumos/ambos, contacto, teléfono, correo), proveedor opcional en equipo e insumo, catálogos de tipos de material y categorías de gasto, tipo y notas del insumo; CRUD `/proveedores`, `/tipos-material` y `/categorias-gasto` con registros ligados | Matriz PV1–PV8 y CT1–CT2 por API |
+| **7.2 Back de movimientos** | Migración 0025: `MOVIMIENTO_INSUMO` (entrada, salida, retorno, ajuste) con fecha, usuario, cirugía y saldo; carga inicial de lo que ya hay; el stock solo cambia con un movimiento (alta, entrada, ajuste, iniciar entrega, confirmar devolución) en la misma transacción; listado por cursor, ficha y resumen del inventario | Matriz MV1–MV12 por API |
+| **7.3 Back de gastos** | Migración 0026: `GASTO` por cirugía (concepto, categoría, monto, fecha, cobrable); se capturan con la cirugía Programada o En entrega (al confirmar la entrega quedan congelados); los cobrables se suman a la cotización inicial y final (y los ve el doctor como renglón); ganancia = cotización − gastos; listado `/gastos` con resumen del periodo | Matriz GA1–GA12 por API |
+| **7.4 Pantallas de inventario y proveedores** | Inventario según el mock (mosaicos, filtros, registrar entrada, últimos movimientos), ficha de insumo con movimientos y saldo, alta/edición con tipo, notas y proveedor (stock de solo lectura al editar), proveedor en el alta de equipo, pantalla de proveedores, pestañas Tipos de material y Categorías de gasto en Catálogos | Matriz PV, MV en vista |
+| **7.5 Pantallas de gastos** | Pantalla Gastos (resumen del periodo, listado, registrar/editar), gastos ligados y resumen económico en la ficha de la cirugía, cotización con los cobrables | Matriz GA en vista |
+| **7.6 Cierre** | Criterio de la fase, integración, seguridad y docs | Criterio de la fase |
+
 ### Fase 8 · Lector de códigos y QR
 - Escaneo con cámara (móvil) y lector USB (web) en el checklist; rechaza códigos ajenos y avisa repetidos; guarda manual vs. escaneo.
 - Entradas de insumo por código de barras; alta de unidades leyendo la serie.

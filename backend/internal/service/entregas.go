@@ -247,8 +247,11 @@ func (s *Cirugias) IniciarEntrega(ctx context.Context, id, usuario model.ID) (*m
 		if faltan := FaltantesStock(llevados, stock); len(faltan) > 0 {
 			return ErrStock{faltan}
 		}
+		// Una SALIDA por insumo, con la cirugía (el stock solo cambia con un movimiento).
+		ins := repository.NewInsumos(tx)
 		for _, l := range llevados {
-			if err := repo.MoverStock(ctx, l.InsumoID, -l.Llevados, ahora); err != nil {
+			if _, err := ins.Mover(ctx, repository.Movimiento{InsumoID: l.InsumoID, Tipo: model.MovSalida, Cantidad: -l.Llevados,
+				CirugiaID: id, UsuarioID: usuario, Fecha: ahora}); err != nil {
 				return err
 			}
 		}
@@ -408,18 +411,19 @@ func (s *Cirugias) ConfirmarDevolucion(ctx context.Context, id model.ID, entrega
 		if err != nil {
 			return err
 		}
+		// Un RETORNO por insumo con piezas retornadas, en orden estable.
 		ids := make([]model.ID, 0, len(retornados))
-		for ins := range retornados {
-			ids = append(ids, ins)
-		}
-		if _, err := repo.BloquearStock(ctx, ids); err != nil {
-			return err
-		}
 		for ins, r := range retornados {
 			if r > 0 {
-				if err := repo.MoverStock(ctx, ins, r, ahora); err != nil {
-					return err
-				}
+				ids = append(ids, ins)
+			}
+		}
+		sort.Slice(ids, func(i, j int) bool { return ids[i].String() < ids[j].String() })
+		insumos := repository.NewInsumos(tx)
+		for _, ins := range ids {
+			if _, err := insumos.Mover(ctx, repository.Movimiento{InsumoID: ins, Tipo: model.MovRetorno, Cantidad: retornados[ins],
+				CirugiaID: id, UsuarioID: usuario, Fecha: ahora}); err != nil {
+				return err
 			}
 		}
 		inicial, err := repo.Conceptos(ctx, id, "INICIAL")

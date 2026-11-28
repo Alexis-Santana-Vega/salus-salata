@@ -36,6 +36,10 @@ type Deps struct {
 	Mantenimiento  *service.Mantenimiento
 	Tableros       *service.Tableros
 	Portal         *service.Portal
+	Proveedores    *service.Proveedores
+	Gastos         *service.Gastos
+	TiposMaterial  *service.Catalogos
+	Categorias     *service.Catalogos
 }
 
 func Setup(app *fiber.App, d Deps) {
@@ -71,8 +75,28 @@ func Setup(app *fiber.App, d Deps) {
 	crud(v1, "/tecnicos", admin, handler.TecnicosHandler{Svc: d.Tecnicos})
 	crud(v1, "/doctores", admin, handler.DoctoresHandler{Svc: d.Doctores})
 	crud(v1, "/hospitales", admin, handler.HospitalesHandler{Svc: d.Hospitales})
-	crud(v1, "/insumos", admin, handler.InsumosHandler{Svc: d.Insumos})
+	ins := handler.InsumosHandler{Svc: d.Insumos}
+	ig := crud(v1, "/insumos", admin, ins)
 	eg := crud(v1, "/equipos", admin, handler.EquiposHandler{Svc: d.Equipos})
+	crud(v1, "/proveedores", admin, handler.ProveedoresHandler{Svc: d.Proveedores})
+	crud(v1, "/tipos-material", admin, handler.CatalogoSimpleHandler{Svc: d.TiposMaterial})
+	crud(v1, "/categorias-gasto", admin, handler.CatalogoSimpleHandler{Svc: d.Categorias})
+
+	// --- Inventario: movimientos de insumo y resumen (Sysadmin y Admin) ---
+	ig.Post("/:id/entradas", ins.Entrada)
+	ig.Post("/:id/ajustes", ins.Ajuste)
+	ig.Get("/:id/movimientos", ins.Movimientos)
+	v1.Group("/movimientos-insumo", admin...).Get("", ins.UltimosMovimientos)
+	v1.Group("/inventario", admin...).Get("/resumen", ins.Resumen)
+
+	// --- Gastos por cirugía (Sysadmin y Admin; /resumen antes de /:id) ---
+	gas := handler.GastosHandler{Svc: d.Gastos}
+	gg := v1.Group("/gastos", admin...)
+	gg.Get("", gas.Listar)
+	gg.Get("/resumen", gas.Resumen)
+	gg.Post("", gas.Crear)
+	gg.Put("/:id", gas.Actualizar)
+	gg.Delete("/:id", gas.Baja)
 
 	// --- Mantenimiento y semáforo (Sysadmin y Admin) ---
 	mant := handler.MantenimientoHandler{Svc: d.Mantenimiento}

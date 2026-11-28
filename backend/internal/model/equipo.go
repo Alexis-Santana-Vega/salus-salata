@@ -22,20 +22,21 @@ func Hoy() time.Time {
 
 // Equipo es el modelo maestro (EQ-001) con sus unidades físicas (EQ-001-01).
 type Equipo struct {
-	ID            ID        `json:"id"`
-	Clave         string    `json:"clave"`
-	Nombre        string    `json:"nombre"`
-	MarcaModelo   string    `json:"marcaModelo"`
-	CicloMax      int       `json:"cicloMax"`
-	RequierePurga bool      `json:"requierePurga"`
-	PurgaCada     *int      `json:"purgaCada"`
-	Notas         *string   `json:"notas"`
-	CostoHora     float64   `json:"costoHora"` // tarifa vigente hoy
-	Tarifas       []Tarifa  `json:"tarifas"`   // historial, la más reciente primero (solo en el detalle)
-	NumUnidades   int       `json:"numUnidades"`
-	Unidades      []Unidad  `json:"unidades"` // activas, por clave (solo en el detalle)
-	CreadoEn      time.Time `json:"creadoEn"`
-	ActualizadoEn time.Time `json:"actualizadoEn"`
+	ID            ID            `json:"id"`
+	Clave         string        `json:"clave"`
+	Nombre        string        `json:"nombre"`
+	MarcaModelo   string        `json:"marcaModelo"`
+	CicloMax      int           `json:"cicloMax"`
+	RequierePurga bool          `json:"requierePurga"`
+	PurgaCada     *int          `json:"purgaCada"`
+	Notas         *string       `json:"notas"`
+	CostoHora     float64       `json:"costoHora"` // tarifa vigente hoy
+	Tarifas       []Tarifa      `json:"tarifas"`   // historial, la más reciente primero (solo en el detalle)
+	NumUnidades   int           `json:"numUnidades"`
+	Unidades      []Unidad      `json:"unidades"` // activas, por clave (solo en el detalle)
+	CreadoEn      time.Time     `json:"creadoEn"`
+	ActualizadoEn time.Time     `json:"actualizadoEn"`
+	Proveedor     *ProveedorRef `json:"proveedor"`
 }
 
 // Unidad es una pieza física del equipo. Estado y hospital actual: Fase 2.

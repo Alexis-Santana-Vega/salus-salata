@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"fmt"
+	"math"
 	"strings"
 	"time"
 
@@ -340,6 +341,17 @@ func (s *Cirugias) Previsualizar(ctx context.Context, d DatosCirugia, cirugia *m
 	if err != nil {
 		return nil, err
 	}
+	// Al reprogramar, los gastos cobrables de la cirugía también suman.
+	if cirugia != nil {
+		gastos, err := repository.NewGastos(s.db).DeCirugia(ctx, *cirugia)
+		if err != nil {
+			return nil, err
+		}
+		for _, k := range repository.CotizacionDe(repository.ConceptosGasto(gastos)).Conceptos {
+			p.prev.Cotizacion.Conceptos = append(p.prev.Cotizacion.Conceptos, k)
+			p.prev.Cotizacion.Total = pesos(int64(math.Round(p.prev.Cotizacion.Total*100)) + int64(math.Round(k.Importe*100)))
+		}
+	}
 	return &p.prev, nil
 }
 
@@ -349,6 +361,9 @@ func (s *Cirugias) Obtener(ctx context.Context, id model.ID) (*model.Cirugia, er
 		return nil, err
 	}
 	c.HorasCobro = HorasCobro(c.MinutosRenta)
+	e := Economico(c)
+	c.Economico = &e
+	c.AceptaGastos = AceptaGastos(c.Estado)
 	return c, nil
 }
 

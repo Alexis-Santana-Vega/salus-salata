@@ -1,4 +1,4 @@
-# 12 · Contexto para continuar (corte 2026-11-27: Fase 6 cerrada)
+# 12 · Contexto para continuar (corte 2026-11-27: Fase 7 en curso)
 
 Léelo completo al abrir una sesión nueva, junto con `CLAUDE.md`, `docs/06-plan-de-trabajo.md` y `docs/09-decisiones-tecnicas.md` (fuente de verdad técnica). La memoria de Claude de la otra máquina no viaja con el repo: todo lo importante está aquí.
 
@@ -21,8 +21,8 @@ Léelo completo al abrir una sesión nueva, junto con `CLAUDE.md`, `docs/06-plan
 - **Fase 4 · Mantenimiento y semáforo** cerrada (4.1–4.5): historial de mantenimiento, ciclo y semáforo proporcional, purga, servicio por unidad (mantenimiento con regreso estimado, fuera de servicio) que reasigna reservas, ficha de equipo, avisos al programar y **apartado de stock** de insumos (idea del usuario). Decisiones en `docs/09` §12. Con esto el sistema ya reemplaza al Excel en la operación diaria.
 - **Fase 5 · Dashboard y agenda** cerrada (5.1–5.4): dashboard con equipos por estado, cirugías de la semana, ciclo, stock, próximas y alertas; agenda Día/Semana/Mes con filtros. Decisiones en `docs/09` §13.
 - **Fase 6 · Usuarios y portal Doctor** cerrada (6.1–6.5): usuarios con contraseña temporal (sin SMTP), vínculo usuario → doctor, portal del doctor (agenda, detalle, seguimiento, perfil) sin costos internos ni claves de unidad, correo del técnico. Decisiones en `docs/09` §14. Diseño global: campos, cards y botones `rounded xl`, botones grandes, páginas en `v-container`.
-- **Siguiente: Fase 7 · Inventario, gastos y proveedores**. Migración siguiente: `0024`. Para probar Usuarios hace falta un Sysadmin: subir `qa-admin` por SQL y regresarlo a Admin (no usar la cuenta del admin).
-- **Primero, en la sesión nueva** (pendiente de la 1.7): recorrer en el navegador con `qa-admin` los casos U4 y U13 de `docs/11` y la revisión móvil de los catálogos. En la sesión anterior no se pudo iniciar sesión en el navegador (la contraseña de `qa-admin` está en `.env` y no se lee desde el chat): **pide al usuario que inicie sesión en el panel del navegador** y sigue.
+- **En curso: Fase 7 · Inventario, gastos y proveedores** (pasos 7.1–7.6 en `docs/06`, matriz PV/MV/GA en `docs/11`). Para probar Usuarios hace falta un Sysadmin: subir `qa-admin` por SQL y regresarlo a Admin (no usar la cuenta del admin).
+- El avance fecha por fecha está en la **§8 Bitácora** (al final). Actualízala al cerrar cada paso o fase.
 
 ## 2. Arranque en una máquina nueva
 
@@ -81,7 +81,8 @@ bash scripts/usuarios-prueba.sh qa  # crea qa-admin para probar vistas (genera Q
   - Una dirección guarda calle, números y `ASENTAMIENTO_ID`. `GET /api/v1/codigos-postales/{cp}` devuelve las colonias.
 - **Tarifas de equipo**: nunca se sobrescriben. Un cambio de costo agrega fila vigente desde hoy; el mismo día corrige la de hoy. "Hoy" = `model.Hoy()` (America/Mexico_City).
 - **Unidades de equipo** (`EQUIPO_UNIDAD`): el `POST`/`PUT` de equipos manda la lista completa `unidades` (sin `id` = nueva, con `id` = se actualiza; las guardadas que falten se dan de baja; si el `PUT` omite `unidades`, no se tocan). Serie opcional, en mayúsculas, única entre activas. Fecha de alta no futura. La baja del equipo da de baja sus unidades. Todo en la transacción del equipo. Sin estado ni hospital actual todavía (Fase 2).
-- Migraciones aplicadas: 0001–0016. **Una migración aplicada no se edita**: se crea otra.
+- Migraciones aplicadas: 0001–0023 hasta la Fase 6 (las de la Fase 7 están en la bitácora). **Una migración aplicada no se edita**: se crea otra. Lección: los índices únicos parciales de Firebird van con `WHERE ACTIVO IS TRUE` (0021), y los datos iniciales de una tabla nueva van en la migración siguiente.
+- Módulos de las Fases 2–6 (cirugías, entregas, mantenimiento, dashboard, agenda, usuarios, portal `mi/…`): sus decisiones están en `docs/09` §10–§14.
 
 ### Frontend (Vue 3 + Vuetify 4)
 - Piezas del patrón CRUD:
@@ -95,11 +96,11 @@ bash scripts/usuarios-prueba.sh qa  # crea qa-admin para probar vistas (genera Q
 - `router.onError` recarga la app si una pestaña vieja pide archivos de un build anterior (corrige el login atorado tras un despliegue).
 
 ### Pruebas
-- `scripts/prueba-integracion.sh` (142 casos):
+- `scripts/prueba-integracion.sh` (530 casos al cierre de la Fase 6):
   - restablece al admin al empezar y parte de catálogos vacíos
   - reinicia el backend entre bloques para no chocar con el límite de 30 escrituras/min por IP
   - al terminar **borra todos los usuarios** (admin vuelve a la contraseña inicial y hay que recrear `qa-admin`)
-- `scripts/prueba-seguridad.sh` (32 casos, ~5 min): correrla si se toca seguridad. Después, reiniciar el backend antes de otra prueba (deja el límite por IP lleno).
+- `scripts/prueba-seguridad.sh` (43 casos, ~5 min): correrla si se toca seguridad. Después, reiniciar el backend antes de otra prueba (deja el límite por IP lleno).
 - En Git Bash el `curl` de Windows altera los acentos de la línea de comandos: los cuerpos con acentos van con `--data-binary @archivo` (función `cuerpo()` del script).
 
 ## 5. Deuda técnica (campos del mock que entran después)
@@ -136,3 +137,20 @@ Desde `docs/Registro_Cirugias_Semaforo_Completo_V4_V2.xlsx`, por la API como `qa
 
 ## 7. Al cerrar cada sesión
 `bash scripts/entorno.sh pruebas down`, detener `pnpm dev` si se usó, actualizar este archivo si cambió el estado, commit y push.
+
+## 8. Bitácora
+
+Una entrada por paso o fase cerrada (fecha, qué quedó, pruebas, commit) y por decisión del usuario. Lo más reciente al final.
+
+| Fecha | Qué | Pruebas / commit |
+|---|---|---|
+| 2026-11-13 | Fase 0: monorepo, API base con Firebird y Scalar, CORS y límites, usuarios/roles/sesiones (0.4), front base (0.5) | — |
+| 2026-11-14 | Fase 0: integración con nginx (0.6), entornos pruebas/producción, PWA. Fase 1: UUID v7 y transacciones, patrón CRUD, procedimientos, técnicos, doctores, direcciones SEPOMEX/INEGI, hospitales, insumos, equipos con tarifas | — |
+| 2026-11-17 | 1.7 unidades de equipo y cierre de la Fase 1 (1.8: catálogo del Excel capturado) | Integración 142/142 |
+| 2026-11-26 | Fase 2 cerrada: programar, listado, ficha, reprogramar, cancelar, disponibilidad previa, horas completas, tablero. **Usuario:** folios los genera el sistema; horas completas; no dejar elegir equipo ocupado y avisar antes de guardar | 248/248 · `03ffaf6`, `d53e16b` |
+| 2026-11-26 | Fase 3 cerrada: entregas y devoluciones por elemento, stock, cotización final, cierre | `e65557f` |
+| 2026-11-26 | Fase 4 cerrada: mantenimiento, semáforo, ficha de equipo. **Usuario:** apartado de stock (lo de una cirugía programada queda congelado) | `d7fd3fa` |
+| 2026-11-27 | Fase 5 cerrada: dashboard y agenda Día/Semana/Mes | `db9c3c0` |
+| 2026-11-27 | **Usuario:** lottie nuevo; campos, cards y botones `rounded xl`; botones grandes; páginas en `v-container`; solo se cobran las horas entrega → devolución en el hospital (el traslado no) | `88401ad` |
+| 2026-11-27 | Fase 6 cerrada: usuarios con contraseña temporal, portal del doctor, baja del doctor da de baja su usuario | 530/530 · `017ffa7` |
+| 2026-11-27 | Fase 7 iniciada: plan 7.1–7.6 en `docs/06`, matriz PV/MV/GA en `docs/11`. **Usuario:** el consumo se calcula (salida − retorno, opción A); tipos de material y categorías de gasto como catálogos con CRUD; proveedores, tipos y categorías nunca se borran, se desactivan aunque tengan ligados; gastos solo con la cirugía Programada o En entrega (al confirmar la entrega la cotización queda congelada). Pendiente heredado: caso de tiempos de `prueba-seguridad.sh` intermitente | — |

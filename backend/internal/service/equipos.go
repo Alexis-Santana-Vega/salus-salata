@@ -25,6 +25,7 @@ type DatosEquipo struct {
 	PurgaCada           *int
 	CostoHora           float64
 	Notas               string        // opcional; vacío = sin notas
+	ProveedorID         *model.ID     // opcional
 	Unidades            []DatosUnidad // estado completo: las guardadas que falten se dan de baja
 }
 
@@ -44,6 +45,9 @@ func (d DatosEquipo) modelo(id model.ID) model.Equipo {
 	}
 	if d.RequierePurga {
 		e.PurgaCada = d.PurgaCada // sin purga no se guarda "cada cuántos"
+	}
+	if d.ProveedorID != nil {
+		e.Proveedor = &model.ProveedorRef{ID: *d.ProveedorID}
 	}
 	return e
 }
@@ -68,6 +72,9 @@ func (s *Equipos) Crear(ctx context.Context, d DatosEquipo) (*model.Equipo, erro
 	var out *model.Equipo
 	err := enTx(ctx, s.db, func(tx *sql.Tx) error {
 		repo := repository.NewEquipos(tx)
+		if err := validarProveedor(ctx, tx, d.ProveedorID, model.SurteEquipo, nil); err != nil {
+			return err
+		}
 		n, err := repository.Siguiente(ctx, tx, "EQUIPO")
 		if err != nil {
 			return err
@@ -109,6 +116,9 @@ func (s *Equipos) Actualizar(ctx context.Context, id model.ID, d DatosEquipo) (*
 		}
 		actual, err := repo.PorID(ctx, id, hoy)
 		if err != nil {
+			return err
+		}
+		if err := validarProveedor(ctx, tx, d.ProveedorID, model.SurteEquipo, actual.Proveedor); err != nil {
 			return err
 		}
 		e.Clave = actual.Clave

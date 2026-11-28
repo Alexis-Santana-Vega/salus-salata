@@ -374,3 +374,44 @@ Recorrido 2026-11-27 (Fase 5): por API (`prueba-integracion.sh`, 434/434) DB1–
 | PD12 | Usuario Doctor dado de baja | No entra | ✔ |
 
 Recorrido 2026-11-27 (Fase 6): por API (`prueba-integracion.sh` 530/530 del subagente; `prueba-seguridad.sh` 42/42) US1–US14 y PD1–PD12. En vista: `qa-admin` subido a Sysadmin solo para la prueba (por SQL, y regresado a Admin al terminar): alta de usuario Doctor (usuario en minúsculas, doctor obligatorio, contraseña temporal mostrada una vez), listado, restablecer (temporal nueva, `no-store`), entrada del Doctor con cambio obligatorio, su agenda con solo su cirugía, menú "Mi agenda" y "Mi perfil", detalle sin claves de unidad ni costo por hora, seguimiento antes y después de la entrega y la devolución (recibió/entregó, material Devuelto, retornadas, cotización final), perfil, 403 en cirugías y dashboard, 404 en cirugía ajena, móvil, correo del técnico (inválido marca error), acceso al portal en Doctores, y la baja del doctor que da de baja su usuario (ya no entra). Agregado al probar: la baja de un doctor del catálogo también da de baja su usuario del portal y cierra sus sesiones (misma transacción); el diálogo lo avisa.
+
+## 7.1–7.5 Inventario, gastos y proveedores
+
+Reglas confirmadas por el usuario (2026-11-27): el consumo no es un movimiento aparte, se calcula (salida − retorno); tipos de material y categorías de gasto son catálogos con CRUD (arrancan con las opciones del mock); proveedores, tipos y categorías nunca se borran: se desactivan aunque tengan registros ligados (los conservan, pero ya no se eligen en registros nuevos); los gastos solo se capturan o corrigen con la cirugía Programada o En entrega: al confirmar la entrega en el hospital la cotización queda congelada.
+
+| # | Caso | Esperado | Resultado |
+|---|---|---|---|
+| PV1 | Listado de proveedores | Nombre, surte, contacto, teléfono y registros ligados; búsqueda | |
+| PV2 | Alta sin nombre o sin "surte" | Error en su campo | |
+| PV3 | Nombre repetido entre activos | Error en Nombre (409) | |
+| PV4 | Teléfono o correo con formato inválido | Error en su campo | |
+| PV5 | Editar | Se guarda; el diálogo se cierra con aviso | |
+| PV6 | Desactivar con equipo o insumos ligados | Se desactiva; los ligados lo conservan y ya no se elige en altas nuevas | |
+| PV7 | Proveedor en alta de equipo e insumo | Opcional; solo lista los que surten ese tipo (o ambos) | |
+| PV8 | Doctor entra a proveedores | 403 / sin opción en el menú | |
+| MV1 | Alta de insumo con stock inicial | Movimiento "Entrada · carga inicial" con saldo | |
+| MV2 | Editar insumo | El stock es de solo lectura; se cambia con entrada o ajuste | |
+| MV3 | Registrar entrada (cantidad ≥ 1, nota opcional) | Stock sube; movimiento con fecha y usuario | |
+| MV4 | Ajuste con motivo | Suma o resta; motivo obligatorio | |
+| MV5 | Ajuste que deja el stock negativo o debajo de lo apartado | 409 con lo que hay y lo apartado | |
+| MV6 | Iniciar entrega | Movimiento "Salida a hospital" por insumo con la cirugía | |
+| MV7 | Confirmar devolución con retornadas | Movimiento "Retorno" (si retornó ≥ 1) | |
+| MV8 | Ficha de insumo | Datos, stock contra mínimo con barra, movimientos con saldo, paginados | |
+| MV9 | Mosaicos del inventario | Activos y piezas, bajo mínimo, sin stock, retornados del mes | |
+| MV10 | Filtros por estado y tipo de material | Filtra; chips de filtro activos | |
+| MV11 | Últimos movimientos | Los más recientes de todos los insumos, con cirugía y usuario | |
+| MV12 | Stock = suma de movimientos | Coincide para cada insumo tras un flujo completo | |
+| GA1 | Registrar gasto desde la ficha de la cirugía | Concepto, categoría, monto > 0, fecha, cobrable | |
+| GA2 | Monto 0, negativo o con más de 2 decimales | Error en Monto | |
+| GA3 | Gasto cobrable | Se suma a la cotización inicial y a la final como renglón | |
+| GA4 | Gasto interno | No cambia la cotización; resta en la ganancia | |
+| GA5 | Resumen económico | Cotización, gastos ligados y ganancia (estimada antes de la devolución, neta después) | |
+| GA6 | Editar o borrar gasto | Recalcula cotización y ganancia | |
+| GA7 | Gasto en cirugía En hospital, Devuelta, Cerrada o Cancelada | 409; sin botones | |
+| GA8 | Pantalla Gastos | Total del periodo, por cirugía, listado con búsqueda y filtros (periodo, categoría, cobrable) | |
+| GA9 | Registrar gasto desde la pantalla Gastos | Elegir cirugía (solo Programadas o En entrega) | |
+| GA10 | Doctor | Ve el cobrable como renglón de su cotización; no ve gastos internos ni ganancia | |
+| GA11 | Admin y Sysadmin | Acceso completo; Doctor 403 en `/gastos` | |
+| GA12 | Móvil | Gastos y resumen en una columna, diálogo a pantalla completa | |
+| CT1 | Catálogos Tipos de material y Categorías de gasto | Alta, edición, búsqueda; nombre repetido entre activos → error | |
+| CT2 | Desactivar tipo o categoría con ligados | Se desactiva; los ligados lo conservan; ya no se elige en registros nuevos | |
