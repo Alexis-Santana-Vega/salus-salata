@@ -26,18 +26,29 @@ type Usuarios struct{ db DBTX }
 
 func NewUsuarios(db DBTX) *Usuarios { return &Usuarios{db: db} }
 
-// El rol se trae con JOIN en la misma consulta (evita N+1).
+var (
+	ordenUsuarios = map[string]string{"usuario": "U.USUARIO", "nombre": "U.NOMBRE", "correo": "U.CORREO",
+		"rol": "R.CLAVE", "ultimoAcceso": "U.ULTIMO_ACCESO", "creadoEn": "U.CREADO_EN"}
+	indicesUsuarios  = map[string]string{"UQ_USUARIO_USUARIO": "usuario", "UQ_USUARIO_CORREO": "correo", "UX_USUARIO_DOCTOR": "doctorId"}
+	foraneasUsuarios = map[string]string{"FK_USUARIO_DOCTOR": "doctorId"}
+)
+
+// El rol y el doctor vinculado se traen con JOIN en la misma consulta (sin N+1).
 const selectUsuario = `
 SELECT U.ID, U.USUARIO, U.CORREO, U.NOMBRE, R.CLAVE, U.ACTIVO,
-       U.DEBE_CAMBIAR_CONTRASENA, U.ULTIMO_ACCESO, U.CREADO_EN, U.HASH_CONTRASENA
+       U.DEBE_CAMBIAR_CONTRASENA, U.ULTIMO_ACCESO, U.CREADO_EN, U.HASH_CONTRASENA,
+       U.DOCTOR_ID, D.NUMERO, D.NOMBRE
 FROM USUARIO U
-JOIN ROL R ON R.ID = U.ROL_ID`
+JOIN ROL R ON R.ID = U.ROL_ID
+LEFT JOIN DOCTOR D ON D.ID = U.DOCTOR_ID`
 
 func scanUsuario(s interface{ Scan(...any) error }) (*model.Usuario, error) {
 	var u model.Usuario
 	var ultimo sql.NullTime
+	var doctor model.ID
+	var numero, nombre sql.NullString
 	err := s.Scan(&u.ID, &u.Usuario, &u.Correo, &u.Nombre, &u.Rol, &u.Activo,
-		&u.DebeCambiarContrasena, &ultimo, &u.CreadoEn, &u.HashContrasena)
+		&u.DebeCambiarContrasena, &ultimo, &u.CreadoEn, &u.HashContrasena, &doctor, &numero, &nombre)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, ErrNoEncontrado
 	}
@@ -48,6 +59,9 @@ func scanUsuario(s interface{ Scan(...any) error }) (*model.Usuario, error) {
 	if ultimo.Valid {
 		u.UltimoAcceso = &ultimo.Time
 	}
+	if !doctor.IsZero() {
+		u.Doctor = &model.UsuarioDoctor{ID: doctor, Numero: numero.String, Nombre: nombre.String}
+	}
 	return &u, nil
 }
 
@@ -57,25 +71,36 @@ func (r *Usuarios) PorIdentificador(ctx context.Context, ident string) (*model.U
 		selectUsuario+` WHERE U.USUARIO = ? OR U.CORREO = ?`, ident, ident))
 }
 
+// PorID devuelve el usuario aunque esté dado de baja (la sesión lo revisa).
 func (r *Usuarios) PorID(ctx context.Context, id model.ID) (*model.Usuario, error) {
 	return scanUsuario(r.db.QueryRowContext(ctx, selectUsuario+` WHERE U.ID = ?`, id))
 }
 
-// Listar pagina por OFFSET: la tabla de usuarios es pequeña. Para tablas que
-// crezcan se usará paginación por cursor (ver docs/09).
-func (r *Usuarios) Listar(ctx context.Context, offset, limite int) ([]model.Usuario, int, error) {
+// Listar devuelve una página de usuarios activos; busca por usuario, nombre o
+// correo. OFFSET porque la tabla de usuarios es pequeña (docs/09 §4).
+func (r *Usuarios) Listar(ctx context.Context, q Consulta) ([]model.Usuario, int, error) {
+	orden, err := orderBy(q.Orden, ordenUsuarios, "nombre", "U.ID")
+	if err != nil {
+		return nil, 0, err
+	}
+	where, args := " WHERE U.ACTIVO = TRUE", []any{}
+	if q.Q != "" {
+		where += " AND (U.USUARIO CONTAINING ? OR U.NOMBRE CONTAINING ? OR U.CORREO CONTAINING ?)"
+		args = append(args, q.Q, q.Q, q.Q)
+	}
+
 	var total int
-	if err := r.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM USUARIO`).Scan(&total); err != nil {
+	if err := r.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM USUARIO U`+where, args...).Scan(&total); err != nil {
 		return nil, 0, err
 	}
 	rows, err := r.db.QueryContext(ctx,
-		selectUsuario+` ORDER BY U.NOMBRE, U.ID OFFSET ? ROWS FETCH NEXT ? ROWS ONLY`, offset, limite)
+		selectUsuario+where+orden+` OFFSET ? ROWS FETCH NEXT ? ROWS ONLY`, append(args, q.Offset, q.Limite)...)
 	if err != nil {
 		return nil, 0, err
 	}
 	defer rows.Close()
 
-	out := make([]model.Usuario, 0, limite)
+	out := make([]model.Usuario, 0, q.Limite)
 	for rows.Next() {
 		u, err := scanUsuario(rows)
 		if err != nil {
@@ -95,16 +120,80 @@ func (r *Usuarios) HaySysadminActivo(ctx context.Context) (bool, error) {
 	return n > 0, err
 }
 
+// BloquearSysadmins toma el candado de los Sysadmin activos y dice cuántos
+// son: dos bajas (o cambios de rol) simultáneas no dejan la cuenta en cero.
+func (r *Usuarios) BloquearSysadmins(ctx context.Context) (int, error) {
+	rows, err := r.db.QueryContext(ctx, `
+		SELECT ID FROM USUARIO
+		WHERE ACTIVO = TRUE AND ROL_ID = (SELECT ID FROM ROL WHERE CLAVE = ?) WITH LOCK`, model.RolSysadmin)
+	if err != nil {
+		return 0, conflictoBloqueo(err)
+	}
+	defer rows.Close()
+	n := 0
+	for rows.Next() {
+		n++
+	}
+	return n, conflictoBloqueo(rows.Err())
+}
+
+// DoctorConUsuario dice si el doctor ya tiene un usuario activo distinto de excluir.
+func (r *Usuarios) DoctorConUsuario(ctx context.Context, doctor, excluir model.ID) (bool, error) {
+	// Un ID cero viaja como NULL: la condición solo va si hay a quién excluir.
+	q, args := `SELECT COUNT(*) FROM USUARIO WHERE DOCTOR_ID = ? AND ACTIVO = TRUE`, []any{doctor}
+	if !excluir.IsZero() {
+		q, args = q+` AND ID <> ?`, append(args, excluir)
+	}
+	var n int
+	err := r.db.QueryRowContext(ctx, q, args...).Scan(&n)
+	return n > 0, err
+}
+
+// doctorArg guarda el doctor vinculado (NULL si no tiene).
+func doctorArg(u model.Usuario) any {
+	if u.Doctor == nil {
+		return nil
+	}
+	return u.Doctor.ID
+}
+
 // Crear inserta el usuario con un id nuevo y lo devuelve.
 func (r *Usuarios) Crear(ctx context.Context, u model.Usuario, ahora time.Time) (model.ID, error) {
-	id := model.NuevoID()
+	id := u.ID
+	if id.IsZero() {
+		id = model.NuevoID()
+	}
 	_, err := r.db.ExecContext(ctx, `
-		INSERT INTO USUARIO (ID, USUARIO, CORREO, NOMBRE, HASH_CONTRASENA, ROL_ID, ACTIVO,
+		INSERT INTO USUARIO (ID, USUARIO, CORREO, NOMBRE, HASH_CONTRASENA, ROL_ID, DOCTOR_ID, ACTIVO,
 		                     DEBE_CAMBIAR_CONTRASENA, CREADO_EN, ACTUALIZADO_EN)
-		VALUES (?, ?, ?, ?, ?, (SELECT ID FROM ROL WHERE CLAVE = ?), ?, ?, ?, ?)`,
-		id, u.Usuario, u.Correo, u.Nombre, u.HashContrasena, u.Rol, u.Activo,
+		VALUES (?, ?, ?, ?, ?, (SELECT ID FROM ROL WHERE CLAVE = ?), ?, ?, ?, ?, ?)`,
+		id, u.Usuario, u.Correo, u.Nombre, u.HashContrasena, u.Rol, doctorArg(u), u.Activo,
 		u.DebeCambiarContrasena, ahora, ahora)
-	return id, err
+	return id, integridad(err, indicesUsuarios, foraneasUsuarios)
+}
+
+// Actualizar cambia nombre, correo, rol y doctor de un usuario activo (el
+// usuario no cambia nunca).
+func (r *Usuarios) Actualizar(ctx context.Context, u model.Usuario, ahora time.Time) error {
+	res, err := r.db.ExecContext(ctx, `
+		UPDATE USUARIO SET NOMBRE = ?, CORREO = ?, ROL_ID = (SELECT ID FROM ROL WHERE CLAVE = ?), DOCTOR_ID = ?,
+		       ACTUALIZADO_EN = ?
+		WHERE ID = ? AND ACTIVO = TRUE`,
+		u.Nombre, u.Correo, u.Rol, doctorArg(u), ahora, u.ID)
+	if err != nil {
+		return integridad(err, indicesUsuarios, foraneasUsuarios)
+	}
+	return unaFila(res)
+}
+
+// Baja lógica: el usuario se conserva para el historial (cirugías, bitácora).
+func (r *Usuarios) Baja(ctx context.Context, id model.ID, ahora time.Time) error {
+	res, err := r.db.ExecContext(ctx, `
+		UPDATE USUARIO SET ACTIVO = FALSE, ACTUALIZADO_EN = ? WHERE ID = ? AND ACTIVO = TRUE`, ahora, id)
+	if err != nil {
+		return err
+	}
+	return unaFila(res)
 }
 
 func (r *Usuarios) RegistrarAcceso(ctx context.Context, id model.ID, ahora time.Time) error {
@@ -118,5 +207,44 @@ func (r *Usuarios) CambiarHash(ctx context.Context, id model.ID, hash string, de
 	_, err := r.db.ExecContext(ctx, `
 		UPDATE USUARIO SET HASH_CONTRASENA = ?, DEBE_CAMBIAR_CONTRASENA = ?, ACTUALIZADO_EN = ?
 		WHERE ID = ?`, hash, debeCambiar, ahora, id)
+	return err
+}
+
+// UsuariosDeDoctores devuelve el usuario activo de cada doctor (si tiene),
+// en una sola consulta.
+func (r *Usuarios) UsuariosDeDoctores(ctx context.Context, doctores []model.ID) (map[model.ID]*model.DoctorUsuario, error) {
+	out := map[model.ID]*model.DoctorUsuario{}
+	if len(doctores) == 0 {
+		return out, nil
+	}
+	in, args := marcas(doctores)
+	rows, err := r.db.QueryContext(ctx, `
+		SELECT DOCTOR_ID, ID, USUARIO FROM USUARIO WHERE ACTIVO = TRUE AND DOCTOR_ID IN (`+in+`)`, args...)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var doc model.ID
+		var u model.DoctorUsuario
+		if err := rows.Scan(&doc, &u.ID, &u.Usuario); err != nil {
+			return nil, err
+		}
+		out[doc] = &u
+	}
+	return out, rows.Err()
+}
+
+// BajaDeDoctor da de baja al usuario activo vinculado al doctor y cierra sus
+// sesiones (se llama dentro de la transacción de la baja del doctor).
+func (r *Usuarios) BajaDeDoctor(ctx context.Context, doctor model.ID, ahora time.Time) error {
+	if _, err := r.db.ExecContext(ctx, `
+		UPDATE SESION SET REVOCADA_EN = ?
+		WHERE REVOCADA_EN IS NULL AND USUARIO_ID IN (SELECT ID FROM USUARIO WHERE DOCTOR_ID = ? AND ACTIVO = TRUE)`,
+		ahora, doctor); err != nil {
+		return err
+	}
+	_, err := r.db.ExecContext(ctx, `
+		UPDATE USUARIO SET ACTIVO = FALSE, ACTUALIZADO_EN = ? WHERE DOCTOR_ID = ? AND ACTIVO = TRUE`, ahora, doctor)
 	return err
 }

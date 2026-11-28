@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: SALUS API
-  version: 0.5.0
+  version: 0.6.0
   description: |
     API de SALUS para la renta de equipo médico e insumos.
 
@@ -36,6 +36,8 @@ tags:
     description: Ficha del equipo, semáforo de uso, purga, historial de mantenimiento y servicio de las unidades (Sysadmin y Admin)
   - name: Dashboard y agenda
     description: Resumen de inicio y cirugías de un rango de fechas (Sysadmin y Admin)
+  - name: Portal Doctor
+    description: Agenda, detalle y seguimiento de las cirugías del doctor y su perfil (solo rol Doctor)
 paths:
   /health:
     get:
@@ -139,12 +141,15 @@ paths:
   /usuarios:
     get:
       tags: [Usuarios]
-      summary: Listar usuarios (solo Sysadmin)
+      summary: Listar usuarios activos (solo Sysadmin)
+      description: Busca por usuario, nombre o correo. Admin y Doctor reciben 403.
       operationId: listarUsuarios
       security: [{ bearer: [] }]
       parameters:
-        - { name: page, in: query, schema: { type: integer, minimum: 1, default: 1 } }
-        - { name: pageSize, in: query, schema: { type: integer, minimum: 1, maximum: 100, default: 20 } }
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/PageSize'
+        - $ref: '#/components/parameters/Q'
+        - { name: sort, in: query, description: 'usuario, nombre, correo, rol, ultimoAcceso, creadoEn; con "-" adelante es descendente', schema: { type: string, default: nombre, example: -ultimoAcceso } }
       responses:
         '200':
           description: Página de usuarios
@@ -160,6 +165,111 @@ paths:
         '401': { $ref: '#/components/responses/Error' }
         '403': { $ref: '#/components/responses/Error' }
         '422': { $ref: '#/components/responses/Error' }
+    post:
+      tags: [Usuarios]
+      summary: Alta de usuario con contraseña temporal
+      description: |
+        El sistema genera una contraseña temporal aleatoria (4 grupos de 5 caracteres legibles) que se muestra **una sola
+        vez** en esta respuesta (`Cache-Control: no-store`); solo se guarda su hash argon2id y el usuario debe cambiarla
+        al entrar. Usuario y correo se guardan en minúsculas; el usuario es único para siempre (aunque se dé de baja) y
+        el correo es único. `doctorId` es obligatorio con rol `DOCTOR` y prohibido en otro rol (422 en `doctorId`); el
+        doctor debe estar activo (422) y sin otro usuario activo (409 en `doctorId`). Usuario o correo repetido → 409 en
+        su campo.
+      operationId: crearUsuario
+      security: [{ bearer: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [usuario, nombre, correo, rol]
+              properties:
+                usuario: { type: string, minLength: 3, maxLength: 50, pattern: '^[A-Za-z0-9][A-Za-z0-9._-]*$', example: dr.aguayo, description: Letras sin acento, números, punto, guion y guion bajo; se guarda en minúsculas }
+                nombre: { type: string, maxLength: 120, example: Dr. Aguayo }
+                correo: { type: string, format: email, maxLength: 254 }
+                rol: { $ref: '#/components/schemas/Rol' }
+                doctorId: { type: [string, 'null'], format: uuid, description: Solo con rol DOCTOR }
+      responses:
+        '201':
+          description: Usuario creado
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    properties:
+                      usuario: { $ref: '#/components/schemas/Usuario' }
+                      contrasenaTemporal: { type: string, example: Kd7pQ-2mXwa-H9tzR-b4NcE }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+  /usuarios/{id}:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    get:
+      tags: [Usuarios]
+      summary: Consultar un usuario activo
+      operationId: obtenerUsuario
+      security: [{ bearer: [] }]
+      responses:
+        '200': { $ref: '#/components/responses/Usuario' }
+        '404': { $ref: '#/components/responses/Error' }
+    put:
+      tags: [Usuarios]
+      summary: Editar nombre, correo, rol y doctor
+      description: |
+        El usuario de acceso no cambia (si llega, se ignora). Mismas reglas de rol y doctor que el alta. Si cambia el rol
+        o el doctor, se cierran todas las sesiones del usuario. Nadie se cambia el rol a sí mismo y siempre queda al
+        menos un Sysadmin activo (409).
+      operationId: actualizarUsuario
+      security: [{ bearer: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [nombre, correo, rol]
+              properties:
+                nombre: { type: string, maxLength: 120 }
+                correo: { type: string, format: email, maxLength: 254 }
+                rol: { $ref: '#/components/schemas/Rol' }
+                doctorId: { type: [string, 'null'], format: uuid }
+      responses:
+        '200': { $ref: '#/components/responses/Usuario' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+    delete:
+      tags: [Usuarios]
+      summary: Baja lógica (conserva el historial y cierra sus sesiones)
+      description: El usuario dado de baja ya no entra ni renueva su sesión. Nadie se da de baja a sí mismo y siempre queda un Sysadmin activo (409).
+      operationId: bajaUsuario
+      security: [{ bearer: [] }]
+      responses:
+        '204': { description: Dado de baja }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+  /usuarios/{id}/restablecimiento:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    post:
+      tags: [Usuarios]
+      summary: Restablecer la contraseña (genera otra temporal)
+      description: Genera una contraseña temporal nueva (se muestra una sola vez, sin caché), obliga a cambiarla al entrar y cierra todas las sesiones del usuario. Queda en la auditoría de accesos.
+      operationId: restablecerContrasena
+      security: [{ bearer: [] }]
+      responses:
+        '200':
+          description: Contraseña temporal nueva
+          content:
+            application/json:
+              schema: { type: object, properties: { data: { type: object, properties: { contrasenaTemporal: { type: string } } } } }
+        '404': { $ref: '#/components/responses/Error' }
 
   /procedimientos:
     get:
@@ -238,7 +348,7 @@ paths:
         - $ref: '#/components/parameters/Page'
         - $ref: '#/components/parameters/PageSize'
         - $ref: '#/components/parameters/Q'
-        - { name: sort, in: query, description: 'nombre, puesto, creadoEn; con "-" adelante es descendente', schema: { type: string, default: nombre, example: -nombre } }
+        - { name: sort, in: query, description: 'nombre, puesto, correo, creadoEn; con "-" adelante es descendente', schema: { type: string, default: nombre, example: -nombre } }
       responses:
         '200':
           description: Página de tecnicos
@@ -1118,6 +1228,78 @@ paths:
         '403': { $ref: '#/components/responses/Error' }
         '422': { $ref: '#/components/responses/Error' }
 
+  /mi/perfil:
+    get:
+      tags: [Portal Doctor]
+      summary: Perfil del usuario Doctor y su doctor (solo lectura)
+      description: Solo rol Doctor (Admin y Sysadmin reciben 403). Un usuario Doctor sin doctor vinculado recibe 403.
+      operationId: miPerfil
+      security: [{ bearer: [] }]
+      responses:
+        '200':
+          description: Perfil
+          content:
+            application/json:
+              schema: { type: object, properties: { data: { $ref: '#/components/schemas/MiPerfil' } } }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+  /mi/agenda:
+    get:
+      tags: [Portal Doctor]
+      summary: Agenda del doctor
+      description: Mismas cirugías no canceladas y reglas de fechas que `/agenda` (máximo 42 días, 422), pero solo aquellas en las que es el doctor encargado.
+      operationId: miAgenda
+      security: [{ bearer: [] }]
+      parameters:
+        - { name: desde, in: query, required: true, description: AAAA-MM-DD, schema: { type: string, format: date } }
+        - { name: hasta, in: query, required: true, description: AAAA-MM-DD (≤ desde + 41 días), schema: { type: string, format: date } }
+      responses:
+        '200':
+          description: Cirugías del rango
+          content:
+            application/json:
+              schema: { type: object, properties: { data: { type: array, items: { $ref: '#/components/schemas/MiAgenda' } } } }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+  /mi/cirugias/{id}:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    get:
+      tags: [Portal Doctor]
+      summary: Detalle de una cirugía del doctor
+      description: |
+        Solo si es el doctor encargado (otra cirugía → 404, igual que una que no existe). Sin costos internos (costo por
+        hora, precio unitario, gastos) ni claves de unidad: el equipo va por modelo con cantidad y estado del material.
+        Retornados, cobrados y la cotización final aparecen al confirmar la devolución.
+      operationId: miCirugia
+      security: [{ bearer: [] }]
+      responses:
+        '200':
+          description: Detalle
+          content:
+            application/json:
+              schema: { type: object, properties: { data: { $ref: '#/components/schemas/MiCirugia' } } }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+  /mi/cirugias/{id}/seguimiento:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    get:
+      tags: [Portal Doctor]
+      summary: Seguimiento de una cirugía del doctor
+      description: Avance por los 5 estados con hora y usuario de SALUS de cada uno; en la entrega y la devolución, quién recibió o entregó en el hospital. Una cancelada trae `cancelada:true` y los pasos hasta donde llegó.
+      operationId: miSeguimiento
+      security: [{ bearer: [] }]
+      responses:
+        '200':
+          description: Seguimiento
+          content:
+            application/json:
+              schema: { type: object, properties: { data: { $ref: '#/components/schemas/MiSeguimiento' } } }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+
   /codigos-postales/{cp}:
     get:
       tags: [Direcciones]
@@ -1273,6 +1455,7 @@ components:
               nombre: { type: string, maxLength: 120, example: Rodrigo }
               puesto: { $ref: "#/components/schemas/Puesto" }
               telefono: { type: string, maxLength: 20, example: "+52 477 123 4567" }
+              correo: { type: string, format: email, maxLength: 254, description: "Opcional; único entre los técnicos activos (409 en correo); se guarda en minúsculas" }
     Procedimiento:
       required: true
       content:
@@ -1598,6 +1781,14 @@ components:
         telConsultorio: { type: string }
         direccion: { $ref: "#/components/schemas/Direccion" }
         hospitales: { type: array, items: { $ref: "#/components/schemas/HospitalRef" }, description: Hospitales activos del doctor, por nombre (también en el listado) }
+        usuario:
+          description: Acceso al portal (su usuario activo con rol Doctor) o null; también en el listado
+          oneOf:
+            - type: object
+              properties:
+                id: { type: string, format: uuid }
+                usuario: { type: string }
+            - type: 'null'
         creadoEn: { type: string, format: date-time }
         actualizadoEn: { type: string, format: date-time }
     Dashboard:
@@ -1907,6 +2098,7 @@ components:
         nombre: { type: string, example: Rodrigo }
         puesto: { $ref: "#/components/schemas/Puesto" }
         telefono: { type: string, description: Vacío si no se capturó }
+        correo: { type: string, description: "Vacío si no se capturó; único entre los activos, en minúsculas" }
         creadoEn: { type: string, format: date-time }
         actualizadoEn: { type: string, format: date-time }
     Procedimiento:
@@ -1937,6 +2129,124 @@ components:
         debeCambiarContrasena: { type: boolean }
         ultimoAcceso: { type: [string, 'null'], format: date-time }
         creadoEn: { type: string, format: date-time }
+        doctor:
+          description: Doctor vinculado (solo rol Doctor) o null
+          oneOf:
+            - type: object
+              properties:
+                id: { type: string, format: uuid }
+                numero: { type: string, example: DOC-0001 }
+                nombre: { type: string }
+            - type: 'null'
+    Rol:
+      type: string
+      enum: [SYSADMIN, ADMIN, DOCTOR]
+    MiPerfil:
+      type: object
+      properties:
+        usuario: { type: string }
+        nombre: { type: string }
+        correo: { type: string, format: email }
+        doctor:
+          type: object
+          properties:
+            id: { type: string, format: uuid }
+            numero: { type: string, example: DOC-0001 }
+            nombre: { type: string }
+            correo: { type: string, format: email }
+            telPersonal: { type: string }
+            telConsultorio: { type: string }
+    MiAgenda:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        folio: { type: string, example: CIR-001-26 }
+        estado: { $ref: '#/components/schemas/EstadoCirugia' }
+        procedimiento: { type: string }
+        hospital: { type: string }
+        fecha: { type: string, format: date }
+        entrega: { type: string, example: '09:00' }
+        inicio: { type: string }
+        fin: { type: string }
+        devolucion: { type: string }
+    MiCotizacion:
+      type: object
+      properties:
+        conceptos:
+          type: array
+          items:
+            type: object
+            properties:
+              descripcion: { type: string }
+              cantidad: { type: number, description: Horas × unidades (equipo) o piezas (insumo) }
+              unidad: { type: string, enum: [HORA, PIEZA] }
+              importe: { type: number }
+        total: { type: number }
+    MiCirugia:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        folio: { type: string }
+        estado: { $ref: '#/components/schemas/EstadoCirugia' }
+        procedimiento: { type: string }
+        fecha: { type: string, format: date }
+        entrega: { type: string }
+        inicio: { type: string }
+        fin: { type: string }
+        devolucion: { type: string }
+        hospital:
+          type: object
+          properties:
+            nombre: { type: string }
+            direccion: { type: string }
+            contacto: { type: [string, 'null'], description: Primer contacto }
+            telefono: { type: [string, 'null'], description: Del primer contacto o, si no tiene, del hospital }
+        personal:
+          type: array
+          items:
+            type: object
+            properties:
+              nombre: { type: string }
+              puesto: { $ref: '#/components/schemas/Puesto' }
+              telefono: { type: [string, 'null'] }
+              correo: { type: [string, 'null'] }
+        equipos:
+          type: array
+          items:
+            type: object
+            properties:
+              nombre: { type: string }
+              marcaModelo: { type: string }
+              cantidad: { type: integer }
+              estado: { type: string, enum: [CONFIRMADO, EN_CAMINO, ENTREGADO, DEVUELTO], description: "Programada → CONFIRMADO, En entrega → EN_CAMINO, En hospital → ENTREGADO, Devuelta o Cerrada → DEVUELTO" }
+        insumos:
+          type: array
+          items:
+            type: object
+            properties:
+              descripcion: { type: string }
+              unidad: { type: string }
+              piezas: { type: integer, description: Llevadas }
+              retornados: { type: [integer, 'null'] }
+              cobrados: { type: [integer, 'null'], description: Llevadas − retornadas }
+        cotizacionInicial: { $ref: '#/components/schemas/MiCotizacion' }
+        cotizacionFinal: { oneOf: [{ $ref: '#/components/schemas/MiCotizacion' }, { type: 'null' }] }
+    MiSeguimiento:
+      type: object
+      properties:
+        folio: { type: string }
+        estado: { $ref: '#/components/schemas/EstadoCirugia' }
+        cancelada: { type: boolean }
+        pasos:
+          type: array
+          items:
+            type: object
+            properties:
+              estado: { type: string, enum: [PROGRAMADA, EN_ENTREGA, EN_HOSPITAL, DEVUELTA, CERRADA] }
+              hecho: { type: boolean }
+              en: { type: [string, 'null'], format: date-time }
+              por: { type: [string, 'null'], description: Usuario de SALUS }
+              detalle: { type: [string, 'null'], example: Recibió Juan Pérez }
     Meta:
       type: object
       properties:
@@ -1970,6 +2280,11 @@ components:
               items: { $ref: '#/components/schemas/FieldError' }
             requestId: { type: string }
   responses:
+    Usuario:
+      description: Usuario
+      content:
+        application/json:
+          schema: { type: object, properties: { data: { $ref: "#/components/schemas/Usuario" } } }
     CambioServicio:
       description: La unidad como sale en la ficha y los folios que pasaron a otra unidad
       content:

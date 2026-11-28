@@ -21,7 +21,24 @@ type Usuario struct {
 	DebeCambiarContrasena bool       `json:"debeCambiarContrasena"`
 	UltimoAcceso          *time.Time `json:"ultimoAcceso"`
 	CreadoEn              time.Time  `json:"creadoEn"`
-	HashContrasena        string     `json:"-"` // nunca sale en JSON
+	// Doctor del catálogo vinculado (solo rol Doctor; null en los demás).
+	Doctor         *UsuarioDoctor `json:"doctor"`
+	HashContrasena string         `json:"-"` // nunca sale en JSON
+}
+
+// UsuarioDoctor es el doctor vinculado a un usuario con rol Doctor.
+type UsuarioDoctor struct {
+	ID     ID     `json:"id"`
+	Numero string `json:"numero"`
+	Nombre string `json:"nombre"`
+}
+
+// DoctorID devuelve el id del doctor vinculado (cero si no tiene).
+func (u Usuario) DoctorID() ID {
+	if u.Doctor == nil {
+		return ID{}
+	}
+	return u.Doctor.ID
 }
 
 // Sesion es un refresh token emitido a un dispositivo.
@@ -43,6 +60,11 @@ const (
 	EventoLogout         = "LOGOUT"
 	EventoRefreshReuso   = "REFRESH_REUSO"
 	EventoCambioClave    = "CAMBIO_CONTRASENA"
+	// Administración de usuarios (Sysadmin): el usuario afectado va en
+	// USUARIO_ID y el usuario del Sysadmin en IDENTIFICADOR.
+	EventoUsuarioAlta = "USUARIO_ALTA"
+	EventoRestablecer = "CONTRASENA_RESTABLECIDA"
+	EventoUsuarioBaja = "USUARIO_BAJA"
 )
 
 // Origen describe desde dónde llega una petición (para auditoría).

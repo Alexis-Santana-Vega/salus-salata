@@ -10,8 +10,8 @@ import {
   AlertCircle, AlertTriangle, ArrowDown, ArrowLeft, ArrowRight, ArrowUp, ArrowUpDown, Ban,
   BookOpen, Calendar, CalendarClock, CalendarDays, CalendarX, Check, CheckCircle2, ChevronDown, ChevronLeft, ChevronRight,
   ChevronsLeft, ChevronsRight, ChevronUp, Circle, CircleCheckBig, CircleDot, ClipboardCheck, ClipboardList, ClipboardPlus, Clock,
-  Command, CornerDownLeft, Delete, Droplets, Eye, EyeOff, File, Hospital, Info, LayoutDashboard, Loader2, LogOut, MapPin, Menu, Minus, Monitor,
-  Moon, Package, Pencil, Pipette, Plus, RotateCcw, Search, SearchX, SlidersHorizontal, Square, SquareCheck, SquareMinus,
+  Command, Copy, CornerDownLeft, Delete, Droplets, Eye, EyeOff, File, Hospital, Info, KeyRound, LayoutDashboard, ListChecks, Loader2, LogOut, Mail, MapPin, Menu, Minus, Monitor,
+  Moon, Package, Pencil, Phone, Pipette, Plus, RotateCcw, Search, SearchX, SlidersHorizontal, Square, SquareCheck, SquareMinus,
   Star, StarHalf, Sun, Tag, Trash2, Truck, Undo2, Upload, User, UserPlus, Users,
   WifiOff, Wrench, X, XCircle,
 } from 'lucide-vue-next'
@@ -63,6 +63,11 @@ const registro: Record<string, Component> = {
   fueraServicio: Ban,
   regresarServicio: RotateCcw,
   purga: Droplets,
+  copiar: Copy,
+  restablecer: KeyRound,
+  telefono: Phone,
+  correo: Mail,
+  seguimiento: ListChecks,
   // Internos de Vuetify (botones de cerrar, checkboxes, paginación, etc.)
   collapse: ChevronUp, complete: Check, cancel: XCircle, close: X, delete: Trash2,
   clear: XCircle, success: CheckCircle2, info: Info, warning: AlertTriangle, error: AlertCircle,

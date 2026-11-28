@@ -22,7 +22,10 @@ export const menu: SeccionMenu[] = [
   {
     titulo: 'Menú',
     opciones: [
-      { titulo: 'Dashboard', icono: '$inicio', to: '/' },
+      { titulo: 'Dashboard', icono: '$inicio', to: '/', roles: ['SYSADMIN', 'ADMIN'] },
+      // Portal del Doctor (mock: PortalDoctor): solo su agenda y su perfil.
+      { titulo: 'Mi agenda', icono: '$cirugias', to: '/', roles: ['DOCTOR'] },
+      { titulo: 'Mi perfil', icono: '$usuario', to: '/mi/perfil', roles: ['DOCTOR'] },
       { titulo: 'Disponibilidad', icono: '$disponibilidad', to: '/disponibilidad', roles: ['SYSADMIN', 'ADMIN'] },
       {
         // Mock: Sidebar › Agenda (agenda semanal y programar); el listado de

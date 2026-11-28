@@ -13,22 +13,25 @@ type Tecnicos struct{ db DBTX }
 
 func NewTecnicos(db DBTX) *Tecnicos { return &Tecnicos{db: db} }
 
-var ordenTecnicos = map[string]string{"nombre": "NOMBRE", "puesto": "PUESTO", "creadoEn": "CREADO_EN"}
+var (
+	ordenTecnicos   = map[string]string{"nombre": "NOMBRE", "puesto": "PUESTO", "correo": "CORREO", "creadoEn": "CREADO_EN"}
+	indicesTecnicos = map[string]string{"UX_TECNICO_CORREO": "correo"}
+)
 
-const selectTecnico = `SELECT ID, NOMBRE, PUESTO, TELEFONO, CREADO_EN, ACTUALIZADO_EN FROM TECNICO`
+const selectTecnico = `SELECT ID, NOMBRE, PUESTO, TELEFONO, CORREO, CREADO_EN, ACTUALIZADO_EN FROM TECNICO`
 
 func scanTecnico(s interface{ Scan(...any) error }) (*model.Tecnico, error) {
 	var t model.Tecnico
-	var tel sql.NullString
-	err := s.Scan(&t.ID, &t.Nombre, &t.Puesto, &tel, &t.CreadoEn, &t.ActualizadoEn)
+	var tel, correo sql.NullString
+	err := s.Scan(&t.ID, &t.Nombre, &t.Puesto, &tel, &correo, &t.CreadoEn, &t.ActualizadoEn)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, ErrNoEncontrado
 	}
-	t.Telefono = tel.String
+	t.Telefono, t.Correo = tel.String, correo.String
 	return &t, err
 }
 
-// Listar devuelve una página de técnicos activos; busca por nombre o teléfono.
+// Listar devuelve una página de técnicos activos; busca por nombre, teléfono o correo.
 func (r *Tecnicos) Listar(ctx context.Context, q Consulta) ([]model.Tecnico, int, error) {
 	orden, err := orderBy(q.Orden, ordenTecnicos, "nombre", "ID")
 	if err != nil {
@@ -36,8 +39,8 @@ func (r *Tecnicos) Listar(ctx context.Context, q Consulta) ([]model.Tecnico, int
 	}
 	where, args := " WHERE ACTIVO = TRUE", []any{}
 	if q.Q != "" {
-		where += " AND (NOMBRE CONTAINING ? OR TELEFONO CONTAINING ?)"
-		args = append(args, q.Q, q.Q)
+		where += " AND (NOMBRE CONTAINING ? OR TELEFONO CONTAINING ? OR CORREO CONTAINING ?)"
+		args = append(args, q.Q, q.Q, q.Q)
 	}
 
 	var total int
@@ -69,18 +72,18 @@ func (r *Tecnicos) PorID(ctx context.Context, id model.ID) (*model.Tecnico, erro
 
 func (r *Tecnicos) Crear(ctx context.Context, t model.Tecnico) error {
 	_, err := r.db.ExecContext(ctx, `
-		INSERT INTO TECNICO (ID, NOMBRE, PUESTO, TELEFONO, CREADO_EN, ACTUALIZADO_EN) VALUES (?, ?, ?, ?, ?, ?)`,
-		t.ID, t.Nombre, t.Puesto, nulo(t.Telefono), t.CreadoEn, t.ActualizadoEn)
-	return err
+		INSERT INTO TECNICO (ID, NOMBRE, PUESTO, TELEFONO, CORREO, CREADO_EN, ACTUALIZADO_EN) VALUES (?, ?, ?, ?, ?, ?, ?)`,
+		t.ID, t.Nombre, t.Puesto, nulo(t.Telefono), nulo(t.Correo), t.CreadoEn, t.ActualizadoEn)
+	return duplicado(err, indicesTecnicos)
 }
 
 func (r *Tecnicos) Actualizar(ctx context.Context, t model.Tecnico) error {
 	res, err := r.db.ExecContext(ctx, `
-		UPDATE TECNICO SET NOMBRE = ?, PUESTO = ?, TELEFONO = ?, ACTUALIZADO_EN = ?
+		UPDATE TECNICO SET NOMBRE = ?, PUESTO = ?, TELEFONO = ?, CORREO = ?, ACTUALIZADO_EN = ?
 		WHERE ID = ? AND ACTIVO = TRUE`,
-		t.Nombre, t.Puesto, nulo(t.Telefono), t.ActualizadoEn, t.ID)
+		t.Nombre, t.Puesto, nulo(t.Telefono), nulo(t.Correo), t.ActualizadoEn, t.ID)
 	if err != nil {
-		return err
+		return duplicado(err, indicesTecnicos)
 	}
 	return unaFila(res)
 }

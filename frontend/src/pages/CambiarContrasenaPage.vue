@@ -1,5 +1,6 @@
 <!--
-  Cambio de contraseña obligatorio (primer acceso). El mock no tiene esta
+  Cambio de contraseña: obligatorio en el primer acceso (o tras un
+  restablecimiento) y voluntario desde el perfil. El mock no tiene esta
   pantalla: sigue el mismo patrón del login (marca arriba, formulario centrado).
 -->
 <template>
@@ -8,7 +9,7 @@
       <v-row>
         <v-col class="text-center" cols="12">
           <h1 class="font-weight-semibold" :class="mobile ? 'text-headline-medium' : 'text-display-small'">Cambia tu contraseña</h1>
-          <p class="text-body-large text-text-muted">Por seguridad, define una contraseña nueva antes de continuar.</p>
+          <p class="text-body-large text-text-muted">{{ obligatorio ? 'Por seguridad, define una contraseña nueva antes de continuar.' : 'Escribe tu contraseña actual y define una nueva.' }}</p>
         </v-col>
 
         <v-expand-transition>
@@ -63,7 +64,8 @@
         </v-col>
 
         <v-col cols="12">
-          <v-btn block size="large" @click="salir">Cerrar sesión</v-btn>
+          <v-btn v-if="obligatorio" block size="large" @click="salir">Cerrar sesión</v-btn>
+          <v-btn v-else block size="large" @click="volver">Cancelar</v-btn>
         </v-col>
       </v-row>
     </v-form>
@@ -92,6 +94,9 @@
   const error = ref('')
   const errores = reactive<Record<string, string[]>>({})
 
+  // Sin cambio pendiente, se llegó desde el perfil: se puede cancelar.
+  const obligatorio = computed(() => !!auth.usuario?.debeCambiarContrasena)
+
   // Mismas reglas que el backend, más que la nueva sea distinta de la actual.
   const reglasNueva = computed(() => [
     ...contrasenaNueva,
@@ -119,6 +124,10 @@
     } finally {
       cargando.value = false
     }
+  }
+
+  function volver () {
+    router.replace(auth.tieneRol(['DOCTOR']) ? '/mi/perfil' : '/')
   }
 
   async function salir () {

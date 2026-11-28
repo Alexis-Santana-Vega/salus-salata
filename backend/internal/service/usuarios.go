@@ -3,6 +3,7 @@ package service
 import (
 	"context"
 	"database/sql"
+	"errors"
 	"log/slog"
 	"time"
 
@@ -18,9 +19,264 @@ type Usuarios struct {
 
 func NewUsuarios(db *sql.DB, log *slog.Logger) *Usuarios { return &Usuarios{db: db, log: log} }
 
-// Listar devuelve una página de usuarios y el total.
-func (s *Usuarios) Listar(ctx context.Context, offset, limite int) ([]model.Usuario, int, error) {
-	return repository.NewUsuarios(s.db).Listar(ctx, offset, limite)
+// DatosUsuario es lo que captura el Sysadmin. Usuario solo cuenta en el alta.
+type DatosUsuario struct {
+	Usuario, Nombre, Correo, Rol string
+	DoctorID                     *model.ID
+}
+
+func (d DatosUsuario) normalizar() DatosUsuario {
+	d.Usuario, d.Correo, d.Nombre = Normalizar(d.Usuario), Normalizar(d.Correo), limpiar(d.Nombre)
+	return d
+}
+
+// ErrConflicto: la operación choca con una regla de los usuarios (409).
+type ErrConflicto struct{ Mensaje string }
+
+func (e ErrConflicto) Error() string { return e.Mensaje }
+
+// ReglaRolDoctor: el doctor es obligatorio con el rol Doctor y no va en otro rol.
+func ReglaRolDoctor(rol string, doctor *model.ID) *ErrCampo {
+	switch {
+	case rol == model.RolDoctor && (doctor == nil || doctor.IsZero()):
+		return &ErrCampo{"doctorId", "Elige el doctor de este usuario"}
+	case rol != model.RolDoctor && doctor != nil && !doctor.IsZero():
+		return &ErrCampo{"doctorId", "Solo un usuario con rol Doctor se vincula a un doctor"}
+	}
+	return nil
+}
+
+// ReglaCambio revisa una edición o baja (baja = rolNuevo vacío): nadie se da
+// de baja ni se cambia el rol a sí mismo, y siempre queda un Sysadmin activo.
+// sysadmins es cuántos Sysadmin activos hay ahora (incluido el usuario).
+func ReglaCambio(actor, usuario model.ID, rolActual, rolNuevo string, sysadmins int) *ErrConflicto {
+	baja := rolNuevo == ""
+	switch {
+	case actor == usuario && baja:
+		return &ErrConflicto{"No puedes darte de baja a ti mismo"}
+	case actor == usuario && rolNuevo != rolActual:
+		return &ErrConflicto{"No puedes cambiar tu propio rol"}
+	case rolActual == model.RolSysadmin && (baja || rolNuevo != model.RolSysadmin) && sysadmins <= 1:
+		return &ErrConflicto{"Debe quedar al menos un Sysadmin activo"}
+	}
+	return nil
+}
+
+// temporal genera la contraseña temporal y su hash (lo lento, antes de abrir
+// la transacción). Se repite si por azar contiene el usuario o el correo.
+func temporal(usuario, correo string) (plano, hash string, err error) {
+	for {
+		if plano, err = security.ContrasenaTemporal(); err != nil {
+			return "", "", err
+		}
+		if ValidarContrasena(plano, usuario, correo) == nil {
+			break
+		}
+	}
+	hash, err = security.HashPassword(plano)
+	return plano, hash, err
+}
+
+func (s *Usuarios) Listar(ctx context.Context, q repository.Consulta) ([]model.Usuario, int, error) {
+	return repository.NewUsuarios(s.db).Listar(ctx, q)
+}
+
+// activo devuelve el usuario si existe y no está dado de baja.
+func activo(ctx context.Context, repo *repository.Usuarios, id model.ID) (*model.Usuario, error) {
+	u, err := repo.PorID(ctx, id)
+	if err == nil && !u.Activo {
+		return nil, repository.ErrNoEncontrado
+	}
+	return u, err
+}
+
+func (s *Usuarios) Obtener(ctx context.Context, id model.ID) (*model.Usuario, error) {
+	return activo(ctx, repository.NewUsuarios(s.db), id)
+}
+
+// validarDoctor: con rol Doctor, el doctor existe, está activo y no tiene ya
+// otro usuario activo (excluir = el usuario que se edita).
+func validarDoctor(ctx context.Context, tx *sql.Tx, d DatosUsuario, excluir model.ID) error {
+	if d.Rol != model.RolDoctor {
+		return nil
+	}
+	ok, err := repository.NewCirugias(tx).Activo(ctx, "DOCTOR", *d.DoctorID)
+	if err != nil {
+		return err
+	}
+	if !ok {
+		return ErrCampo{"doctorId", "Elige un doctor del catálogo"}
+	}
+	tiene, err := repository.NewUsuarios(tx).DoctorConUsuario(ctx, *d.DoctorID, excluir)
+	if err != nil {
+		return err
+	}
+	if tiene {
+		return repository.ErrDuplicado{Campo: "doctorId"}
+	}
+	return nil
+}
+
+func doctorRef(id *model.ID) *model.UsuarioDoctor {
+	if id == nil || id.IsZero() {
+		return nil
+	}
+	return &model.UsuarioDoctor{ID: *id}
+}
+
+// Crear da de alta al usuario con una contraseña temporal que debe cambiar
+// al entrar. Devuelve la contraseña en claro UNA sola vez (no se guarda).
+func (s *Usuarios) Crear(ctx context.Context, actor model.ID, d DatosUsuario, o model.Origen) (*model.Usuario, string, error) {
+	d = d.normalizar()
+	if e := ReglaRolDoctor(d.Rol, d.DoctorID); e != nil {
+		return nil, "", *e
+	}
+	plano, hash, err := temporal(d.Usuario, d.Correo)
+	if err != nil {
+		return nil, "", err
+	}
+	ahora := time.Now().UTC()
+	var out *model.Usuario
+	err = enTx(ctx, s.db, func(tx *sql.Tx) error {
+		repo := repository.NewUsuarios(tx)
+		if err := validarDoctor(ctx, tx, d, model.ID{}); err != nil {
+			return err
+		}
+		id, err := repo.Crear(ctx, model.Usuario{Usuario: d.Usuario, Correo: d.Correo, Nombre: d.Nombre,
+			HashContrasena: hash, Rol: d.Rol, Doctor: doctorRef(d.DoctorID), Activo: true, DebeCambiarContrasena: true}, ahora)
+		if err != nil {
+			return err
+		}
+		if err := auditarAdmin(ctx, tx, model.EventoUsuarioAlta, id, actor, o, ahora); err != nil {
+			return err
+		}
+		out, err = repo.PorID(ctx, id)
+		return err
+	})
+	if err != nil {
+		return nil, "", err
+	}
+	return out, plano, nil
+}
+
+// Actualizar cambia nombre, correo, rol y doctor. Si cambia el rol o el
+// doctor, se cierran sus sesiones (el token lleva el rol).
+func (s *Usuarios) Actualizar(ctx context.Context, actor, id model.ID, d DatosUsuario) (*model.Usuario, error) {
+	d = d.normalizar()
+	if e := ReglaRolDoctor(d.Rol, d.DoctorID); e != nil {
+		return nil, *e
+	}
+	ahora := time.Now().UTC()
+	var out *model.Usuario
+	err := enTx(ctx, s.db, func(tx *sql.Tx) error {
+		repo := repository.NewUsuarios(tx)
+		u, err := activo(ctx, repo, id)
+		if err != nil {
+			return err
+		}
+		if err := s.revisarCambio(ctx, repo, actor, u, d.Rol); err != nil {
+			return err
+		}
+		if err := validarDoctor(ctx, tx, d, id); err != nil {
+			return err
+		}
+		nuevo := model.Usuario{ID: id, Nombre: d.Nombre, Correo: d.Correo, Rol: d.Rol, Doctor: doctorRef(d.DoctorID)}
+		if err := repo.Actualizar(ctx, nuevo, ahora); err != nil {
+			return err
+		}
+		if u.Rol != d.Rol || u.DoctorID() != nuevo.DoctorID() {
+			if err := repository.NewSesiones(tx).RevocarDeUsuario(ctx, id, ahora); err != nil {
+				return err
+			}
+		}
+		out, err = repo.PorID(ctx, id)
+		return err
+	})
+	return out, err
+}
+
+// revisarCambio aplica ReglaCambio; solo si el usuario es Sysadmin y deja de
+// serlo se bloquean y cuentan los Sysadmin activos.
+func (s *Usuarios) revisarCambio(ctx context.Context, repo *repository.Usuarios, actor model.ID, u *model.Usuario, rolNuevo string) error {
+	sysadmins := 0
+	if u.Rol == model.RolSysadmin && rolNuevo != model.RolSysadmin {
+		var err error
+		if sysadmins, err = repo.BloquearSysadmins(ctx); err != nil {
+			return err
+		}
+	}
+	if e := ReglaCambio(actor, u.ID, u.Rol, rolNuevo, sysadmins); e != nil {
+		return *e
+	}
+	return nil
+}
+
+// Restablecer genera otra contraseña temporal, obliga a cambiarla y cierra
+// todas las sesiones del usuario. Devuelve la contraseña UNA sola vez.
+func (s *Usuarios) Restablecer(ctx context.Context, actor, id model.ID, o model.Origen) (string, error) {
+	u, err := activo(ctx, repository.NewUsuarios(s.db), id)
+	if err != nil {
+		return "", err
+	}
+	plano, hash, err := temporal(u.Usuario, u.Correo)
+	if err != nil {
+		return "", err
+	}
+	ahora := time.Now().UTC()
+	err = enTx(ctx, s.db, func(tx *sql.Tx) error {
+		repo := repository.NewUsuarios(tx)
+		if _, err := activo(ctx, repo, id); err != nil {
+			return err
+		}
+		if err := repo.CambiarHash(ctx, id, hash, true, ahora); err != nil {
+			return err
+		}
+		if err := repository.NewSesiones(tx).RevocarDeUsuario(ctx, id, ahora); err != nil {
+			return err
+		}
+		return auditarAdmin(ctx, tx, model.EventoRestablecer, id, actor, o, ahora)
+	})
+	if err != nil {
+		return "", err
+	}
+	return plano, nil
+}
+
+// Baja lógica: conserva el historial y cierra todas sus sesiones.
+func (s *Usuarios) Baja(ctx context.Context, actor, id model.ID, o model.Origen) error {
+	ahora := time.Now().UTC()
+	return enTx(ctx, s.db, func(tx *sql.Tx) error {
+		repo := repository.NewUsuarios(tx)
+		u, err := activo(ctx, repo, id)
+		if err != nil {
+			return err
+		}
+		if err := s.revisarCambio(ctx, repo, actor, u, ""); err != nil {
+			return err
+		}
+		if err := repo.Baja(ctx, id, ahora); err != nil {
+			return err
+		}
+		if err := repository.NewSesiones(tx).RevocarDeUsuario(ctx, id, ahora); err != nil {
+			return err
+		}
+		return auditarAdmin(ctx, tx, model.EventoUsuarioBaja, id, actor, o, ahora)
+	})
+}
+
+// auditarAdmin registra en AUDITORIA_ACCESO una acción del Sysadmin sobre un
+// usuario: el afectado en USUARIO_ID y el usuario del Sysadmin como
+// identificador. Nunca la contraseña.
+func auditarAdmin(ctx context.Context, tx *sql.Tx, evento string, usuario, actor model.ID, o model.Origen, ahora time.Time) error {
+	a, err := repository.NewUsuarios(tx).PorID(ctx, actor)
+	if err != nil && !errors.Is(err, repository.ErrNoEncontrado) {
+		return err
+	}
+	ident := ""
+	if a != nil {
+		ident = a.Usuario
+	}
+	return repository.NewAuditoria(tx).Registrar(ctx, evento, usuario, ident, o, ahora)
 }
 
 // SysadminInicial son los datos del primer Sysadmin (variables INITIAL_ADMIN_*).

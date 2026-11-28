@@ -14,7 +14,7 @@
     :listo="listo"
     :nuevo="{ texto: 'Nuevo técnico', to: '/catalogos/tecnicos/alta' }"
     placeholder="Buscar por nombre o teléfono"
-    :subtitulo="t => [nombrePuesto(t.puesto), t.telefono].filter(Boolean).join(' · ')"
+    :subtitulo="t => [nombrePuesto(t.puesto), t.telefono, t.correo].filter(Boolean).join(' · ')"
     texto-vacio="Da de alta al personal que entrega el material y asiste en las cirugías."
     titulo-vacio="Aún no hay técnicos"
     :total="total"
@@ -24,6 +24,7 @@
   >
     <template #[`item.puesto`]="{ item }">{{ nombrePuesto(item.puesto) }}</template>
     <template #[`item.telefono`]="{ item }">{{ item.telefono || '—' }}</template>
+    <template #[`item.correo`]="{ item }">{{ item.correo || '—' }}</template>
   </listado-crud>
 
   <dialogo-eliminar
@@ -54,5 +55,6 @@
     { key: 'nombre', title: 'Nombre', sortable: true },
     { key: 'puesto', title: 'Puesto', sortable: true },
     { key: 'telefono', title: 'Teléfono', sortable: false },
+    { key: 'correo', title: 'Correo', sortable: false },
   ]
 </script>

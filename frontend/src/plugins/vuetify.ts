@@ -108,6 +108,8 @@ export default createVuetify({
     BtnCheck: { variant: 'outlined', icon: '$revisado', color: 'secondary', size: 'large', rounded: 'xl' },
     // Avance (revisado N de M).
     VProgressLinear: { color: 'brand', height: 8, rounded: true },
+    // Avance de una cirugía (seguimiento del Doctor).
+    VTimeline: { density: 'compact', side: 'end', align: 'start', truncateLine: 'both', lineColor: 'surface-light' },
 
     // Agenda: bloque compacto por cirugía (color por estado lo pone la página),
     // celda del mes y selector Día / Semana / Mes.

@@ -35,6 +35,7 @@ type Deps struct {
 	Disponibilidad *service.Disponibilidad
 	Mantenimiento  *service.Mantenimiento
 	Tableros       *service.Tableros
+	Portal         *service.Portal
 }
 
 func Setup(app *fiber.App, d Deps) {
@@ -59,8 +60,8 @@ func Setup(app *fiber.App, d Deps) {
 	v1.Put("/auth/contrasena", middleware.LoginLimiter(), sesionPendiente, auth.CambiarContrasena)
 
 	// --- Usuarios (solo Sysadmin) ---
-	usuarios := handler.UsuariosHandler{Svc: d.Usuarios}
-	v1.Get("/usuarios", sesion, middleware.RequireRole(model.RolSysadmin), usuarios.Listar)
+	usg := crud(v1, "/usuarios", []any{sesion, middleware.RequireRole(model.RolSysadmin)}, handler.UsuariosHandler{Svc: d.Usuarios})
+	usg.Post("/:id/restablecimiento", handler.UsuariosHandler{Svc: d.Usuarios}.Restablecer)
 
 	// --- Catálogos (Sysadmin y Admin) ---
 	// Cada catálogo es un grupo con su propia sesión y rol: así una ruta
@@ -115,6 +116,14 @@ func Setup(app *fiber.App, d Deps) {
 	tab := handler.TablerosHandler{Svc: d.Tableros}
 	v1.Group("/dashboard", admin...).Get("", tab.Dashboard)
 	v1.Group("/agenda", admin...).Get("", tab.Agenda)
+
+	// --- Portal Doctor (solo rol Doctor; sus cirugías) ---
+	portal := handler.PortalHandler{Svc: d.Portal}
+	mi := v1.Group("/mi", sesion, middleware.RequireRole(model.RolDoctor))
+	mi.Get("/perfil", portal.Perfil)
+	mi.Get("/agenda", portal.Agenda)
+	mi.Get("/cirugias/:id", portal.Cirugia)
+	mi.Get("/cirugias/:id/seguimiento", portal.Seguimiento)
 
 	// --- Catálogo de direcciones (cualquier sesión) ---
 	direcciones := handler.DireccionesHandler{Svc: d.Direcciones}

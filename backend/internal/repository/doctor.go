@@ -87,8 +87,13 @@ func (r *Doctores) Listar(ctx context.Context, q Consulta) ([]model.Doctor, int,
 	if err != nil {
 		return nil, 0, err
 	}
+	usuarios, err := NewUsuarios(r.db).UsuariosDeDoctores(ctx, ids)
+	if err != nil {
+		return nil, 0, err
+	}
 	for i := range out {
 		out[i].Hospitales = hosp[out[i].ID]
+		out[i].Usuario = usuarios[out[i].ID]
 	}
 	return out, total, nil
 }
@@ -104,6 +109,11 @@ func (r *Doctores) PorID(ctx context.Context, id model.ID) (*model.Doctor, error
 		return nil, err
 	}
 	d.Hospitales = hosp[id]
+	usuarios, err := NewUsuarios(r.db).UsuariosDeDoctores(ctx, []model.ID{id})
+	if err != nil {
+		return nil, err
+	}
+	d.Usuario = usuarios[id]
 	return d, nil
 }
 

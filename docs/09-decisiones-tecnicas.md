@@ -205,3 +205,19 @@ Decisiones tomadas el 2026-11-27 sin el usuario.
 | Semana | De lunes a domingo, fechas de México. El dashboard muestra la semana actual. |
 | Dashboard | `GET /api/v1/dashboard`: equipo por estado (mismos estados del tablero), cirugías no canceladas de la semana con conteo por día, unidades activas en amarillo o rojo (peores primero), purgas pendientes, insumos bajo mínimo (la misma regla del inventario) y las próximas 5 cirugías Programadas o En entrega por entrega. Todo calculado con las funciones existentes (estado de unidad, ciclo, purga), sin N+1. Solo Sysadmin y Admin; el Doctor sigue viendo su inicio actual (su agenda llega en la Fase 6). |
 | Agenda | `GET /api/v1/agenda?desde&hasta` (fechas; rango máximo 42 días) con filtros `hospitalId`, `doctorId`, `equipoId`; cirugías no canceladas cuya fecha cae en el rango, con horario, estado, equipos y personal. Cada bloque abarca la ventana entrega → devolución (como en el mock) y marca el horario de la cirugía. Vistas Día, Semana y Mes en el front; en móvil, lista por día. |
+| Horario de cobro | Aclarado por el usuario (2026-11-27): **entrega** y **devolución** son las horas en el hospital; se cobran solo esas horas y el traslado no se cobra. El formulario lo dice así ("Entrega en hospital", "Devolución en hospital"). |
+
+## 14. Usuarios y portal Doctor (Fase 6)
+Decisiones tomadas el 2026-11-27 sin el usuario.
+
+| Decisión | Detalle |
+|---|---|
+| Vínculo con el doctor | `USUARIO.DOCTOR_ID` (FK) obligatorio si el rol es Doctor y prohibido en otro rol; un doctor tiene a lo más un usuario activo (índice único parcial). |
+| Contraseña temporal | No hay SMTP: al dar de alta o al **restablecer**, el sistema genera una contraseña temporal aleatoria que se muestra **una sola vez** al Sysadmin para que la comparta; se guarda solo su hash y el usuario debe cambiarla al entrar (mecanismo existente). Restablecer cierra sus sesiones. |
+| Usuarios | Sysadmin: listado (usuario, nombre, correo, rol, doctor, estado, último acceso) con búsqueda y orden, alta, edición (nombre, correo, rol, doctor) y baja lógica que conserva historial y cierra sesiones. Usuario en minúsculas y único para siempre; correo único. Nadie se da de baja ni se cambia el rol a sí mismo, y siempre queda al menos un Sysadmin activo (409). |
+| Portal Doctor | Rutas `/api/v1/mi/…` solo para el rol Doctor; solo ve las cirugías donde es el doctor encargado (otra → 404). Sin costos internos (costo por hora, gastos) ni claves de unidad: el material va por modelo con cantidad y estado. Sí ve su cotización (inicial y, al cerrar la devolución, final). |
+| Seguimiento | Avance con los 5 estados y, en cada uno, hora y quién (usuario de SALUS y quién recibió/entregó en el hospital); estado del material: Confirmado (programada), En camino (en entrega), Entregado (en hospital), Devuelto; insumos con llevados, retornados y cobrados tras la devolución; contacto del personal (nombre, puesto, teléfono, correo). |
+| Inicio del Doctor | Su agenda (semana / mes) en `/`; su perfil con sus datos de solo lectura y el cambio de contraseña. |
+| Correo del técnico | `TECNICO.CORREO` opcional, único entre activos, para el contacto en el seguimiento. |
+| Baja del doctor | Dar de baja a un doctor del catálogo da de baja también a su usuario del portal y cierra sus sesiones, en la misma transacción. |
+| Usuario (formato) | `^[A-Za-z0-9][A-Za-z0-9._-]*$`, 3–50 caracteres, guardado en minúsculas, igual en back y front. Cambiar el rol o el doctor de un usuario cierra sus sesiones (el token lleva el rol). |

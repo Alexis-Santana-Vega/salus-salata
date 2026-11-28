@@ -14,6 +14,8 @@ declare module 'vue-router' {
 
 // Roles que administran catálogos (docs/02 › Roles y permisos).
 const ADMINISTRACION: Rol[] = ['SYSADMIN', 'ADMIN']
+const SYSADMIN: Rol[] = ['SYSADMIN']
+const DOCTOR: Rol[] = ['DOCTOR']
 
 const router = createRouter({
   history: createWebHistory(import.meta.env.BASE_URL),
@@ -63,6 +65,14 @@ const router = createRouter({
         { path: 'catalogos/tecnicos/:id', component: () => import('@/pages/catalogos/TecnicoFormPage.vue'), meta: { roles: ADMINISTRACION } },
         { path: 'catalogos/procedimientos/alta', component: () => import('@/pages/catalogos/ProcedimientoFormPage.vue'), meta: { roles: ADMINISTRACION } },
         { path: 'catalogos/procedimientos/:id', component: () => import('@/pages/catalogos/ProcedimientoFormPage.vue'), meta: { roles: ADMINISTRACION } },
+        // Usuarios: solo el Sysadmin.
+        { path: 'usuarios', component: () => import('@/pages/usuarios/UsuariosPage.vue'), meta: { roles: SYSADMIN } },
+        { path: 'usuarios/alta', component: () => import('@/pages/usuarios/UsuarioFormPage.vue'), meta: { roles: SYSADMIN } },
+        { path: 'usuarios/:id', component: () => import('@/pages/usuarios/UsuarioFormPage.vue'), meta: { roles: SYSADMIN } },
+        // Portal del Doctor: su agenda es el inicio (/); aquí su perfil y sus cirugías.
+        { path: 'mi/perfil', component: () => import('@/pages/portal/MiPerfilPage.vue'), meta: { roles: DOCTOR } },
+        { path: 'mi/cirugias/:id', component: () => import('@/pages/portal/MiCirugiaPage.vue'), meta: { roles: DOCTOR } },
+        { path: 'mi/cirugias/:id/seguimiento', component: () => import('@/pages/portal/MiSeguimientoPage.vue'), meta: { roles: DOCTOR } },
         { path: 'sin-permiso', component: () => import('@/pages/SinPermisoPage.vue') },
         // Errores dentro del layout: se pintan en el área de contenido.
         { path: ':pathMatch(.*)*', component: () => import('@/pages/NoEncontradaPage.vue') },

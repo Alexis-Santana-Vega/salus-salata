@@ -11,7 +11,8 @@
       </div>
     </v-app-bar-title>
 
-    <campo-busqueda v-else aria-label="Buscar" max-width="460" placeholder="Buscar cirugía, equipo o insumo…">
+    <!-- El buscador es de la operación de SALUS: el Doctor no lo tiene -->
+    <campo-busqueda v-else-if="!esDoctor" aria-label="Buscar" max-width="460" placeholder="Buscar cirugía, equipo o insumo…">
       <template #append-inner>
         <v-chip color="text-secondary" label>Ctrl K</v-chip>
       </template>
@@ -57,6 +58,8 @@
             @click="app.alternarTema()"
           />
 
+          <v-list-item v-if="esDoctor" prepend-icon="$usuario" title="Mi perfil" to="/mi/perfil" />
+
           <v-list-item prepend-icon="$salir" title="Cerrar sesión" @click="salir" />
         </v-list>
       </v-menu>
@@ -65,6 +68,7 @@
 </template>
 
 <script lang="ts" setup>
+  import { computed } from 'vue'
   import { useRouter } from 'vue-router'
   import { useDisplay } from 'vuetify'
   import AppMarca from '@/components/AppMarca.vue'
@@ -75,6 +79,7 @@
   const { mobile } = useDisplay()
 
   const auth = useAuthStore()
+  const esDoctor = computed(() => auth.tieneRol(['DOCTOR']))
   const router = useRouter()
 
   async function salir () {

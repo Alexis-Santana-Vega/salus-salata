@@ -30,6 +30,10 @@ export const correo: Regla = v =>
 export const usuarioOCorreo: Regla = v =>
   texto(v).length === 0 || /^[\w.@+-]+$/.test(texto(v).trim()) || 'Usa solo letras, números, punto, guion o @'
 
+// Nombre de usuario nuevo: minúsculas, números, punto, guion y guion bajo; sin espacios.
+export const nombreUsuario: Regla = v =>
+  texto(v).length === 0 || /^[a-z0-9][a-z0-9._-]*$/.test(texto(v)) || 'Usa solo minúsculas, números, punto, guion o guion bajo, sin espacios'
+
 // Texto libre: sin etiquetas HTML.
 export const textoSeguro: Regla = v =>
   !/[<>]/.test(texto(v)) || 'No uses los caracteres < ni >'

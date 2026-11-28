@@ -13,10 +13,11 @@ type tecnicoReq struct {
 	Nombre   string `json:"nombre" validate:"required,max=120,nombre"`
 	Puesto   string `json:"puesto" validate:"required,oneof=AYUDANTE ENFERMERIA ANESTESIOLOGIA LOGISTICA OTRO"`
 	Telefono string `json:"telefono" validate:"omitempty,telefono"`
+	Correo   string `json:"correo" validate:"omitempty,max=254,email"`
 }
 
 func (r tecnicoReq) datos() service.DatosTecnico {
-	return service.DatosTecnico{Nombre: r.Nombre, Puesto: r.Puesto, Telefono: r.Telefono}
+	return service.DatosTecnico{Nombre: r.Nombre, Puesto: r.Puesto, Telefono: r.Telefono, Correo: r.Correo}
 }
 
 // Listar: GET /api/v1/tecnicos?page=&pageSize=&q=&sort=

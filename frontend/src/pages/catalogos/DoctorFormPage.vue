@@ -1,4 +1,4 @@
-<!-- Alta y edición de doctor (mock: AltaDoctor). Acceso al portal: Fase 6. -->
+<!-- Alta y edición de doctor (mock: AltaDoctor). El acceso al portal se ve aquí y se da en Usuarios. -->
 <template>
   <error-pagina v-if="noEncontrado" codigo="404" />
 
@@ -18,7 +18,7 @@
       <v-btn :block="mobile" color="error" prepend-icon="$eliminar" @click="baja.pedir({ id: id! })">Eliminar</v-btn>
     </template>
 
-    <seccion-formulario ayuda="El correo se usará para darle acceso a su agenda más adelante." primera titulo="Datos del doctor">
+    <seccion-formulario ayuda="Con un usuario de rol Doctor vinculado, consulta su agenda en el portal." primera titulo="Datos del doctor">
       <v-col cols="12" md="6">
         <v-text-field
           v-model="datos.nombre"
@@ -34,6 +34,15 @@
       <!-- El número interno lo genera el sistema al dar de alta (DOC-0001). -->
       <v-col v-if="esEdicion" cols="12" md="6">
         <campo-generado label="Número interno" :valor="datos.numero" />
+      </v-col>
+
+      <!-- Acceso al portal: se administra en Sistema › Usuarios. -->
+      <v-col v-if="esEdicion" cols="12" md="6">
+        <campo-generado
+          hint="Se administra en Sistema › Usuarios"
+          label="Acceso al portal"
+          :valor="acceso ? `Usuario ${acceso.usuario}` : 'Sin acceso'"
+        />
       </v-col>
 
       <v-col cols="12" md="6">
@@ -103,14 +112,14 @@
   <dialogo-eliminar
     v-model="baja.abierto.value"
     :eliminando="baja.eliminando.value"
-    :texto="`${datos.nombre} dejará de aparecer al programar cirugías. Las cirugías que ya tiene lo conservan.`"
+    :texto="`${datos.nombre} dejará de aparecer al programar cirugías. Las cirugías que ya tiene lo conservan y, si tiene acceso al portal, su usuario también se da de baja.`"
     titulo="¿Eliminar al doctor?"
     @confirmar="baja.confirmar"
   />
 </template>
 
 <script lang="ts" setup>
-  import { computed } from 'vue'
+  import { computed, ref } from 'vue'
   import { useRoute, useRouter } from 'vue-router'
   import { useDisplay } from 'vuetify'
   import CampoGenerado from '@/components/CampoGenerado.vue'
@@ -132,6 +141,9 @@
   const { mobile } = useDisplay()
   const id = computed(() => (route.params.id as string | undefined) || undefined)
 
+  // Usuario del portal vinculado (solo lectura; no viaja al guardar).
+  const acceso = ref<{ id: string, usuario: string } | null>(null)
+
   const hospitales = useOpciones(apiHospitales.listar, 'nombre', h => ({ value: h.id, title: `${h.nombre} · ${h.clave}` }))
 
   const { datos, errores, error, cargando, guardando, noEncontrado, esEdicion, guardar, limpiarError }
@@ -139,6 +151,7 @@
       id,
       vacio: () => ({ numero: '', nombre: '', correo: '', telPersonal: '', telConsultorio: '', direccion: direccionVacia(), hospitales: [] }),
       desde: d => {
+        acceso.value = d.usuario ?? null
         // Sus hospitales aparecen aunque no vengan en la primera página de opciones.
         const suyos = d.hospitales ?? []
         for (const h of suyos) {

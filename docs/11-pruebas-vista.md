@@ -341,3 +341,36 @@ Recorrido 2026-11-26 (Fase 4 y apartado de stock): por API (`prueba-integracion.
 | AG10 | Móvil | Lista por día con hora, folio, procedimiento y hospital | ✔ |
 
 Recorrido 2026-11-27 (Fase 5): por API (`prueba-integracion.sh`, 434/434) DB1–DB6 y AG1–AG9; en vista con `qa-admin`: dashboard con la semana del 23 al 29 de nov (2 cirugías vie y sáb, la cancelada no cuenta), equipos por estado, ciclo con la unidad en rojo 45/50 y la purga pendiente, insumo bajo mínimo, próximas cirugías y alertas; indicadores enlazados; agenda semanal con bloques entrega → devolución, filtro por equipo, vista Día, Mes (diciembre con CIR-004-26), clic a la ficha y móvil (lista por día y dashboard en una columna). Correcciones al probar: el bloque de la agenda pintaba un título grande cortado (`title` del `v-card`), la tabla de próximas cirugías partía doctor y hospital, la alerta de insumos decía solo la clave (ahora descripción, stock y mínimo) y el inicio del Doctor ya no menciona fases.
+
+## 6.1–6.4 Usuarios y portal Doctor
+
+| # | Caso | Esperado | Resultado |
+|---|---|---|---|
+| US1 | Listado (Sysadmin) | Usuario, nombre, rol, doctor, estado y último acceso; búsqueda y orden | ✔ |
+| US2 | Admin o Doctor entran a Usuarios | 403 | ✔ |
+| US3 | Alta Admin | Se muestra la contraseña temporal una vez; al entrar pide cambiarla | ✔ |
+| US4 | Alta Doctor sin elegir doctor | Error en Doctor | ✔ |
+| US5 | Alta Doctor con un doctor que ya tiene usuario | Error en Doctor (409) | ✔ |
+| US6 | Usuario o correo repetido | Error en su campo | ✔ |
+| US7 | Usuario con mayúsculas o espacios | Se guarda en minúsculas / error de formato | ✔ |
+| US8 | Editar nombre, correo y rol | Se guarda; quitar el doctor al cambiar a Admin | ✔ |
+| US9 | Restablecer contraseña | Nueva temporal visible una vez; sus sesiones se cierran | ✔ |
+| US10 | Baja | Diálogo; deja de entrar; su historial (cirugías programadas por él) se conserva | ✔ |
+| US11 | Darse de baja a sí mismo o quitarse el rol | 409 | ✔ |
+| US12 | Dejar sin Sysadmin activo | 409 | ✔ |
+| US13 | Correo del técnico | Opcional, formato válido, único entre activos | ✔ |
+| US14 | Doctor del catálogo | Muestra si tiene acceso al portal y con qué usuario | ✔ |
+| PD1 | Doctor entra | Su agenda de la semana con solo sus cirugías | ✔ |
+| PD2 | Semana / mes, anterior / siguiente | Cambia el periodo | ✔ |
+| PD3 | Abrir su cirugía | Hospital, horario, personal, material por modelo con cantidad, insumos y cotización | ✔ |
+| PD4 | Sin costos internos ni claves de unidad | No aparecen costo por hora ni EQ-001-01 | ✔ |
+| PD5 | Cirugía de otro doctor por URL o API | 404 | ✔ |
+| PD6 | "Ver seguimiento completo" | Avance con hora y quién; estado del material; contacto del personal | ✔ |
+| PD7 | Tras la entrega | Material "Entregado", recibió ‹nombre› | ✔ |
+| PD8 | Tras la devolución | Insumos retornados y cobrados; cotización final | ✔ |
+| PD9 | Doctor intenta catálogos, cirugías o dashboard | 403 / sin opción en el menú | ✔ |
+| PD10 | Perfil | Sus datos de solo lectura y cambio de contraseña | ✔ |
+| PD11 | Móvil | Agenda en lista por día, detalle y seguimiento en una columna | ✔ |
+| PD12 | Usuario Doctor dado de baja | No entra | ✔ |
+
+Recorrido 2026-11-27 (Fase 6): por API (`prueba-integracion.sh` 530/530 del subagente; `prueba-seguridad.sh` 42/42) US1–US14 y PD1–PD12. En vista: `qa-admin` subido a Sysadmin solo para la prueba (por SQL, y regresado a Admin al terminar): alta de usuario Doctor (usuario en minúsculas, doctor obligatorio, contraseña temporal mostrada una vez), listado, restablecer (temporal nueva, `no-store`), entrada del Doctor con cambio obligatorio, su agenda con solo su cirugía, menú "Mi agenda" y "Mi perfil", detalle sin claves de unidad ni costo por hora, seguimiento antes y después de la entrega y la devolución (recibió/entregó, material Devuelto, retornadas, cotización final), perfil, 403 en cirugías y dashboard, 404 en cirugía ajena, móvil, correo del técnico (inválido marca error), acceso al portal en Doctores, y la baja del doctor que da de baja su usuario (ya no entra). Agregado al probar: la baja de un doctor del catálogo también da de baja su usuario del portal y cierra sus sesiones (misma transacción); el diálogo lo avisa.

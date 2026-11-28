@@ -32,6 +32,9 @@ var (
 	reSerie = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9./-]*$`)
 	// Hora del día en 24 h: HH:MM (00:00 a 23:59).
 	reHora = regexp.MustCompile(`^([01][0-9]|2[0-3]):[0-5][0-9]$`)
+	// Usuario de acceso: letras sin acento, números, punto, guion y guion bajo; se
+	// guarda en minúsculas. Sin @ para no confundirse con un correo en el login.
+	reUsuario = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._-]*$`)
 )
 
 // reglas: etiqueta → expresión y mensaje para el usuario.
@@ -47,6 +50,7 @@ var reglas = map[string]struct {
 	"cp":           {reCP, "El código postal tiene 5 dígitos"},
 	"serie":        {reSerie, "Usa solo letras sin acento, números y . / -"},
 	"hora":         {reHora, "Escribe una hora válida (HH:MM)"},
+	"usuario":      {reUsuario, "Usa solo letras sin acento, números, punto, guion o guion bajo (sin espacios)"},
 }
 
 func nuevoValidador() *validator.Validate {

@@ -147,6 +147,14 @@ Cada paso se entrega y se revisa antes de seguir.
 - Doctor: su agenda (semana/mes), detalle de su cirugía con material y cotización, y **"Ver seguimiento completo"** (equipo e insumos con estado, avance con hora y quién, contacto del personal, cotización final). Sin costos internos ni unidades.
 - Invitación por correo: requiere un servidor SMTP; mientras no exista, el Sysadmin da una contraseña temporal.
 
+| Paso | Qué entrega | Listo cuando |
+|---|---|---|
+| **6.1 Back de usuarios** ✅ | Migración 0023 (vínculo usuario → doctor, correo del técnico). Sysadmin: listado, alta con rol y contraseña temporal generada por el sistema, edición, restablecer contraseña, baja que conserva historial y cierra sesiones; un doctor solo tiene un usuario | Matriz US1–US14 por API y `prueba-seguridad.sh` |
+| **6.2 Pantallas de usuarios** ✅ | Listado y alta/edición según el mock, contraseña temporal que se muestra una sola vez, acceso al portal visible en el doctor y correo del técnico | Matriz US en vista |
+| **6.3 Back del portal Doctor** ✅ | `/api/v1/mi/…`: agenda, detalle y seguimiento de **sus** cirugías (sin costos internos ni claves de unidad), y su perfil | Matriz PD1–PD12 por API |
+| **6.4 Portal Doctor** ✅ | Inicio del doctor con su agenda (semana y mes), detalle de su cirugía, "Ver seguimiento completo" y perfil, según los mocks | Matriz PD en vista |
+| **6.5 Cierre** ✅ | Recorrido completo con un usuario Doctor, integración, seguridad y docs | Criterio de la fase |
+
 ---
 
 ## Bloque C · Agregados

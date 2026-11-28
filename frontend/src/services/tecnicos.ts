@@ -20,6 +20,7 @@ export interface Tecnico {
   nombre: string
   puesto: Puesto
   telefono: string
+  correo: string
   creadoEn: string
   actualizadoEn: string
 }
@@ -28,6 +29,7 @@ export interface DatosTecnico {
   nombre: string
   puesto: Puesto | null
   telefono: string
+  correo: string
 }
 
 export const tecnicos = crearRecurso<Tecnico, DatosTecnico>('/tecnicos')

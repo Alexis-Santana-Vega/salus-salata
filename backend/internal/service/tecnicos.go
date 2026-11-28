@@ -14,10 +14,10 @@ type Tecnicos struct{ db *sql.DB }
 func NewTecnicos(db *sql.DB) *Tecnicos { return &Tecnicos{db: db} }
 
 // DatosTecnico es lo que se captura en alta y edición.
-type DatosTecnico struct{ Nombre, Puesto, Telefono string }
+type DatosTecnico struct{ Nombre, Puesto, Telefono, Correo string }
 
 func (d DatosTecnico) limpio() DatosTecnico {
-	return DatosTecnico{Nombre: limpiar(d.Nombre), Puesto: d.Puesto, Telefono: limpiar(d.Telefono)}
+	return DatosTecnico{Nombre: limpiar(d.Nombre), Puesto: d.Puesto, Telefono: limpiar(d.Telefono), Correo: Normalizar(d.Correo)}
 }
 
 func (s *Tecnicos) Listar(ctx context.Context, q repository.Consulta) ([]model.Tecnico, int, error) {
@@ -30,7 +30,7 @@ func (s *Tecnicos) Obtener(ctx context.Context, id model.ID) (*model.Tecnico, er
 
 func (s *Tecnicos) Crear(ctx context.Context, d DatosTecnico) (*model.Tecnico, error) {
 	d, ahora := d.limpio(), time.Now().UTC()
-	t := model.Tecnico{ID: model.NuevoID(), Nombre: d.Nombre, Puesto: d.Puesto, Telefono: d.Telefono, CreadoEn: ahora, ActualizadoEn: ahora}
+	t := model.Tecnico{ID: model.NuevoID(), Nombre: d.Nombre, Puesto: d.Puesto, Telefono: d.Telefono, Correo: d.Correo, CreadoEn: ahora, ActualizadoEn: ahora}
 	if err := repository.NewTecnicos(s.db).Crear(ctx, t); err != nil {
 		return nil, err
 	}
@@ -43,7 +43,7 @@ func (s *Tecnicos) Actualizar(ctx context.Context, id model.ID, d DatosTecnico) 
 	var t *model.Tecnico
 	err := enTx(ctx, s.db, func(tx *sql.Tx) error {
 		repo := repository.NewTecnicos(tx)
-		if err := repo.Actualizar(ctx, model.Tecnico{ID: id, Nombre: d.Nombre, Puesto: d.Puesto, Telefono: d.Telefono, ActualizadoEn: time.Now().UTC()}); err != nil {
+		if err := repo.Actualizar(ctx, model.Tecnico{ID: id, Nombre: d.Nombre, Puesto: d.Puesto, Telefono: d.Telefono, Correo: d.Correo, ActualizadoEn: time.Now().UTC()}); err != nil {
 			return err
 		}
 		var err error

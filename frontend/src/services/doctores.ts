@@ -15,6 +15,7 @@ export interface Doctor {
   telPersonal: string
   telConsultorio: string
   direccion: Direccion
+  usuario?: { id: string, usuario: string } | null // acceso al portal (solo lectura)
   hospitales?: HospitalDoctor[] | null // solo en el detalle: donde opera (2.1)
   creadoEn: string
   actualizadoEn: string

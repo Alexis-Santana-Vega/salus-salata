@@ -2,7 +2,8 @@
 # Pruebas de integración: todo a través de nginx (puerta única). Cubre el
 # paso 0.6, los catálogos de la Fase 1, las cirugías de la Fase 2 y las
 # entregas y devoluciones de la Fase 3, el mantenimiento de la Fase 4 y el
-# dashboard y la agenda de la Fase 5.
+# dashboard y la agenda de la Fase 5, y los usuarios y el portal Doctor de
+# la Fase 6.
 # Uso: bash scripts/prueba-integracion.sh   (con docker compose arriba)
 # Lee la contraseña inicial de .env sin imprimirla. Al final deja la base
 # como estaba: borra usuarios, sesiones y auditoría de prueba para que el
@@ -78,6 +79,7 @@ DELETE FROM TARIFA_EQUIPO;
 DELETE FROM EQUIPO;
 DELETE FROM INSUMO;
 DELETE FROM CLAVE_CATALOGO;
+UPDATE USUARIO SET DOCTOR_ID = NULL, ACTIVO = FALSE WHERE DOCTOR_ID IS NOT NULL;
 DELETE FROM CONTACTO_HOSPITAL;\nDELETE FROM DOCTOR_HOSPITAL;\nDELETE FROM HOSPITAL;\nDELETE FROM DOCTOR;\nDELETE FROM TECNICO;\nDELETE FROM PROCEDIMIENTO;\nCOMMIT;
 ' | sql
 echo "Catálogo de procedimientos (patrón CRUD)"
@@ -676,6 +678,146 @@ probar "fecha mal escrita → 422 en desde" 1 "$(cod -H "$AU" "$AG?desde=2026-13
 probar "ids mal formados → 422 en hospitalId, doctorId y equipoId" 3 "$(cod -H "$AU" "$AGS&hospitalId=x&doctorId=1&equipoId=abc" >/dev/null; grep -oE '"field":"(hospitalId|doctorId|equipoId)"' $T/r | wc -l | tr -d ' ')"
 probar "agenda sin sesión → 401" 401 "$(cod "$AGS")"
 
+reiniciar_limites
+echo "Usuarios y correo del técnico (US1–US14)"
+US=$F/api/v1/usuarios
+tmp() { grep -oE '"contrasenaTemporal":"[^"]+"' $T/r | cut -d'"' -f4; }
+tok() { grep -oE '"accessToken":"[^"]+"' $T/r | cut -d'"' -f4; }
+# entrar usuario contraseña: guarda la cookie del usuario en $T/c_<usuario>.
+entrar() { curl -s -c "$T/c_$1" -o $T/r -w '%{http_code}' -H "$J" -d "{\"usuario\":\"$1\",\"contrasena\":\"$2\"}" $F/api/v1/auth/login; }
+# cambiar usuario token actual nueva
+cambiar() { curl -s -b "$T/c_$1" -c "$T/c_$1" -o $T/r -w '%{http_code}' -X PUT -H "$J" -H "Authorization: Bearer $2" -d "{\"contrasenaActual\":\"$3\",\"contrasenaNueva\":\"$4\"}" $F/api/v1/auth/contrasena; }
+renovar() { curl -s -b "$T/c_$1" -c "$T/c_$1" -o $T/r -w '%{http_code}' -X POST $F/api/v1/auth/refresh; }
+cod -H "$AU" $F/api/v1/auth/me >/dev/null; YO=$(id1)
+probar "US13 técnico con correo → 201 y en minúsculas" 1 "$(cod -H "$AU" -H "$J" -d '{"nombre":"Tecnico Correo","puesto":"LOGISTICA","correo":"Tec.Correo@Mail.com"}' $TC >/dev/null; grep -c '"correo":"tec.correo@mail.com"' $T/r)"
+TCO=$(id1)
+probar "US13 correo repetido entre activos → 409 en correo" 1 "$(cod -H "$AU" -H "$J" -d '{"nombre":"Otro Tecnico","puesto":"OTRO","correo":"TEC.correo@mail.com"}' $TC >/dev/null; grep -c '"field":"correo"' $T/r)"
+probar "US13 correo con formato inválido → 422 en correo" 1 "$(cod -H "$AU" -H "$J" -d '{"nombre":"Otro Tecnico","puesto":"OTRO","correo":"no-es-correo"}' $TC >/dev/null; grep -c '"field":"correo"' $T/r)"
+probar "US13 sin correo (opcional) → 201 con correo vacío" "201 1" "$(cod -H "$AU" -H "$J" -d '{"nombre":"Sin Correo","puesto":"OTRO"}' $TC) $(grep -c '"correo":""' $T/r)"
+probar "US13 dado de baja, su correo se puede reusar" "204 201" "$(cod -X DELETE -H "$AU" $TC/$TCO) $(cod -H "$AU" -H "$J" -d '{"nombre":"Tecnico Nuevo","puesto":"OTRO","correo":"tec.correo@mail.com"}' $TC)"
+probar "US13 edición con teléfono y correo → 200" 1 "$(cod -X PUT -H "$AU" -H "$J" -d '{"nombre":"Tecnico Dos","puesto":"AYUDANTE","telefono":"771 222 3333","correo":"Tecnico.Dos@Mail.com"}' $TC/$T2 >/dev/null; grep -c '"telefono":"771 222 3333","correo":"tecnico.dos@mail.com"' $T/r)"
+
+probar "US1 listado: el Sysadmin con usuario, nombre, correo, rol, estado y último acceso" 1 "$(cod -H "$AU" "$US?q=admin" >/dev/null; grep -cE "\{\"id\":\"$YO\",\"usuario\":\"admin\",\"correo\":\"[^\"]+\",\"nombre\":\"[^\"]+\",\"rol\":\"SYSADMIN\",\"activo\":true,\"debeCambiarContrasena\":false,\"ultimoAcceso\":\"[^\"]+\",\"creadoEn\":\"[^\"]+\",\"doctor\":null\}" $T/r)"
+probar "US1 orden por último acceso descendente → 200" 200 "$(cod -H "$AU" "$US?sort=-ultimoAcceso&pageSize=5")"
+probar "US1 orden por un campo no permitido → 422 en sort" 1 "$(cod -H "$AU" "$US?sort=hashContrasena" >/dev/null; grep -c '"field":"sort"' $T/r)"
+probar "US1 el listado nunca trae el hash" 0 "$(cod -H "$AU" "$US?pageSize=100" >/dev/null; grep -ci 'hash\|argon' $T/r)"
+probar "US3 alta Admin → 201 con contraseña temporal (usuario y correo en minúsculas)" 1 "$(cod -D $T/h -H "$AU" -H "$J" -d '{"usuario":"  Admin.Prueba ","nombre":"Admin Prueba","correo":"Admin.Prueba@Mail.com","rol":"ADMIN"}' $US >/dev/null; grep -cE '^\{"data":\{"usuario":\{"id":"[^"]+","usuario":"admin.prueba","correo":"admin.prueba@mail.com","nombre":"Admin Prueba","rol":"ADMIN","activo":true,"debeCambiarContrasena":true,"ultimoAcceso":null,"creadoEn":"[^"]+","doctor":null\},"contrasenaTemporal":"[A-Za-z0-9]{5}(-[A-Za-z0-9]{5}){3}"\}\}$' $T/r)"
+UA=$(id1); TA=$(tmp)
+probar "US3 la respuesta con la temporal no se guarda en caché" 1 "$(grep -ci '^cache-control: no-store' $T/h)"
+probar "US3 en la base solo queda el hash argon2id" "1 0" "$(sel "SELECT COUNT(*) FROM USUARIO WHERE USUARIO = 'admin.prueba' AND HASH_CONTRASENA STARTING WITH '\$argon2id\$';") $(sel "SELECT COUNT(*) FROM USUARIO WHERE HASH_CONTRASENA = '$TA';")"
+probar "US3 la auditoría registra el alta" 1 "$(sel "SELECT COUNT(*) FROM AUDITORIA_ACCESO WHERE EVENTO = 'USUARIO_ALTA' AND USUARIO_ID = CHAR_TO_UUID('$UA') AND IDENTIFICADOR = 'admin';")"
+probar "US7 usuario con espacios en medio → 422 en usuario" 1 "$(cod -H "$AU" -H "$J" -d '{"usuario":"admin prueba","nombre":"X","correo":"x1@mail.com","rol":"ADMIN"}' $US >/dev/null; grep -c '"field":"usuario"' $T/r)"
+probar "US7 usuario con @ → 422 en usuario" 1 "$(cod -H "$AU" -H "$J" -d '{"usuario":"x@y","nombre":"X","correo":"x1@mail.com","rol":"ADMIN"}' $US >/dev/null; grep -c '"field":"usuario"' $T/r)"
+probar "US6 usuario repetido (con mayúsculas) → 409 en usuario" 1 "$(cod -H "$AU" -H "$J" -d '{"usuario":"ADMIN.prueba","nombre":"X","correo":"x1@mail.com","rol":"ADMIN"}' $US >/dev/null; grep -c '"code":"CONFLICT".*"field":"usuario"' $T/r)"
+probar "US6 correo repetido → 409 en correo" 1 "$(cod -H "$AU" -H "$J" -d '{"usuario":"otro.admin","nombre":"X","correo":"ADMIN.prueba@mail.com","rol":"ADMIN"}' $US >/dev/null; grep -c '"code":"CONFLICT".*"field":"correo"' $T/r)"
+probar "rol fuera de la lista → 422 en rol" 1 "$(cod -H "$AU" -H "$J" -d '{"usuario":"otro.admin","nombre":"X","correo":"x1@mail.com","rol":"ROOT"}' $US >/dev/null; grep -c '"field":"rol"' $T/r)"
+probar "US4 rol Doctor sin doctor → 422 en doctorId" 1 "$(cod -H "$AU" -H "$J" -d '{"usuario":"dr.semana","nombre":"Dr Semana","correo":"dr.semana@mail.com","rol":"DOCTOR"}' $US >/dev/null; grep -c '"field":"doctorId"' $T/r)"
+probar "rol Admin con doctor → 422 en doctorId" 1 "$(cod -H "$AU" -H "$J" -d "{\"usuario\":\"otro.admin\",\"nombre\":\"X\",\"correo\":\"x1@mail.com\",\"rol\":\"ADMIN\",\"doctorId\":\"$DS\"}" $US >/dev/null; grep -c '"field":"doctorId"' $T/r)"
+probar "doctor que no existe → 422 en doctorId" 1 "$(cod -H "$AU" -H "$J" -d '{"usuario":"dr.x","nombre":"X","correo":"x1@mail.com","rol":"DOCTOR","doctorId":"0193f1c2-0000-7000-8000-000000000000"}' $US >/dev/null; grep -c '"field":"doctorId"' $T/r)"
+probar "alta Doctor vinculado → 201 con su doctor" 1 "$(cod -H "$AU" -H "$J" -d "{\"usuario\":\"dr.semana\",\"nombre\":\"Dr Semana\",\"correo\":\"dr.semana@mail.com\",\"rol\":\"DOCTOR\",\"doctorId\":\"$DS\"}" $US >/dev/null; grep -cE "\"rol\":\"DOCTOR\",.*\"doctor\":\{\"id\":\"$DS\",\"numero\":\"DOC-[0-9]{4}\",\"nombre\":\"Dr. Semana\"\}\},\"contrasenaTemporal\":\"" $T/r)"
+UD=$(id1); TD=$(tmp)
+probar "US5 otro usuario para el mismo doctor → 409 en doctorId" 1 "$(cod -H "$AU" -H "$J" -d "{\"usuario\":\"dr.semana2\",\"nombre\":\"Dr Semana\",\"correo\":\"dr.semana2@mail.com\",\"rol\":\"DOCTOR\",\"doctorId\":\"$DS\"}" $US >/dev/null; grep -c '"code":"CONFLICT".*"field":"doctorId","message":"Este doctor ya tiene un usuario de acceso"' $T/r)"
+probar "US14 el doctor muestra su acceso al portal" 1 "$(cod -H "$AU" $DC/$DS >/dev/null; grep -c "\"usuario\":{\"id\":\"$UD\",\"usuario\":\"dr.semana\"}" $T/r)"
+probar "US14 en el listado de doctores también (y null sin acceso)" "1 1" "$(cod -H "$AU" "$DC?q=Semana" >/dev/null; grep -c "\"usuario\":{\"id\":\"$UD\",\"usuario\":\"dr.semana\"}" $T/r) $(cod -H "$AU" $DC/$CDID >/dev/null; grep -c '"usuario":null' $T/r)"
+probar "consulta de un usuario por id → 200" 1 "$(cod -H "$AU" $US/$UD >/dev/null; grep -c "^{\"data\":{\"id\":\"$UD\",\"usuario\":\"dr.semana\"" $T/r)"
+probar "usuario inexistente → 404" 404 "$(cod -H "$AU" $US/0193f1c2-0000-7000-8000-000000000000)"
+
+reiniciar_limites
+NA="Admin-Prueba-2026-nueva"
+probar "US3 el Admin entra con la temporal" 200 "$(entrar admin.prueba "$TA")"
+AA=$(tok)
+probar "US3 debe cambiarla: /cirugias → 403 PASSWORD_CHANGE_REQUIRED" 1 "$(cod -H "Authorization: Bearer $AA" $CI >/dev/null; grep -c PASSWORD_CHANGE_REQUIRED $T/r)"
+probar "US3 cambia la contraseña → 200" 200 "$(cambiar admin.prueba "$AA" "$TA" "$NA")"
+AA=$(tok)
+probar "US2 Admin no entra a Usuarios → 403" 403 "$(cod -H "Authorization: Bearer $AA" $US)"
+probar "US2 Admin no da de alta usuarios → 403" 403 "$(cod -H "Authorization: Bearer $AA" -H "$J" -d '{"usuario":"x.y","nombre":"X","correo":"xy@mail.com","rol":"SYSADMIN"}' $US)"
+probar "Admin en el portal Doctor → 403" "403 403" "$(cod -H "Authorization: Bearer $AA" $F/api/v1/mi/perfil) $(cod -H "Authorization: Bearer $AA" "$F/api/v1/mi/agenda?desde=$LUN&hasta=$DOM")"
+probar "Sysadmin en el portal Doctor → 403" 403 "$(cod -H "$AU" $F/api/v1/mi/perfil)"
+probar "el Admin programa una cirugía → 201" 201 "$(cod -H "Authorization: Bearer $AA" -H "$J" -d "$(cir $(dia 45) 09:00 10:00 11:00 12:00 "" "" "")" $CI)"
+CUA=$(id1)
+probar "US8 editar nombre y correo → 200" 1 "$(cod -X PUT -H "$AU" -H "$J" -d '{"usuario":"no.cambia","nombre":"Admin Editado","correo":"admin.editado@mail.com","rol":"ADMIN"}' $US/$UA >/dev/null; grep -c '"usuario":"admin.prueba","correo":"admin.editado@mail.com","nombre":"Admin Editado","rol":"ADMIN"' $T/r)"
+probar "US8 sin cambiar el rol, su sesión sigue" 200 "$(renovar admin.prueba)"
+probar "US8 cambiar a Doctor sin doctor → 422 en doctorId" 1 "$(cod -X PUT -H "$AU" -H "$J" -d '{"nombre":"Admin Editado","correo":"admin.editado@mail.com","rol":"DOCTOR"}' $US/$UA >/dev/null; grep -c '"field":"doctorId"' $T/r)"
+probar "US8 cambiar a Doctor de un doctor que ya tiene usuario → 409 en doctorId" 1 "$(cod -X PUT -H "$AU" -H "$J" -d "{\"nombre\":\"Admin Editado\",\"correo\":\"admin.editado@mail.com\",\"rol\":\"DOCTOR\",\"doctorId\":\"$DS\"}" $US/$UA >/dev/null; grep -c '"field":"doctorId"' $T/r)"
+probar "US8 cambiar a Doctor con otro doctor → 200" 1 "$(cod -X PUT -H "$AU" -H "$J" -d "{\"nombre\":\"Admin Editado\",\"correo\":\"admin.editado@mail.com\",\"rol\":\"DOCTOR\",\"doctorId\":\"$CDID\"}" $US/$UA >/dev/null; grep -c "\"rol\":\"DOCTOR\",.*\"doctor\":{\"id\":\"$CDID\"" $T/r)"
+probar "US8 al cambiar el rol se cierran sus sesiones" 401 "$(renovar admin.prueba)"
+probar "US8 de vuelta a Admin con el doctor puesto → 422 en doctorId" 1 "$(cod -X PUT -H "$AU" -H "$J" -d "{\"nombre\":\"Admin Editado\",\"correo\":\"admin.editado@mail.com\",\"rol\":\"ADMIN\",\"doctorId\":\"$CDID\"}" $US/$UA >/dev/null; grep -c '"field":"doctorId"' $T/r)"
+probar "US8 de vuelta a Admin quitando el doctor → 200" 1 "$(cod -X PUT -H "$AU" -H "$J" -d '{"nombre":"Admin Editado","correo":"admin.editado@mail.com","rol":"ADMIN","doctorId":null}' $US/$UA >/dev/null; grep -c '"rol":"ADMIN",.*"doctor":null' $T/r)"
+probar "US8 correo de otro usuario → 409 en correo" 1 "$(cod -X PUT -H "$AU" -H "$J" -d '{"nombre":"Admin Editado","correo":"dr.semana@mail.com","rol":"ADMIN"}' $US/$UA >/dev/null; grep -c '"field":"correo"' $T/r)"
+probar "US8 entra de nuevo con su contraseña" 200 "$(entrar admin.prueba "$NA")"
+probar "US9 restablecer → 200 con otra temporal" 1 "$(cod -D $T/h -H "$AU" -H "$J" -d '{}' $US/$UA/restablecimiento >/dev/null; grep -cE '^\{"data":\{"contrasenaTemporal":"[A-Za-z0-9]{5}(-[A-Za-z0-9]{5}){3}"\}\}$' $T/r)"
+TA2=$(tmp)
+probar "US9 la temporal nueva es distinta y no se guarda en caché" "1 1" "$([ "$TA2" != "$TA" ] && echo 1) $(grep -ci '^cache-control: no-store' $T/h)"
+probar "US9 sus sesiones se cierran" 401 "$(renovar admin.prueba)"
+probar "US9 con la contraseña anterior ya no entra" 401 "$(entrar admin.prueba "$NA")"
+probar "US9 con la temporal entra y debe cambiarla" "200 1" "$(entrar admin.prueba "$TA2") $(grep -c '"debeCambiarContrasena":true' $T/r)"
+probar "US9 la auditoría registra el restablecimiento" 1 "$(sel "SELECT COUNT(*) FROM AUDITORIA_ACCESO WHERE EVENTO = 'CONTRASENA_RESTABLECIDA' AND USUARIO_ID = CHAR_TO_UUID('$UA');")"
+
+reiniciar_limites
+probar "US10 baja → 204" 204 "$(cod -X DELETE -H "$AU" $US/$UA)"
+probar "US10 sus sesiones se cierran" 401 "$(renovar admin.prueba)"
+probar "US10 ya no entra" 401 "$(entrar admin.prueba "$TA2")"
+probar "US10 dado de baja → 404 y fuera del listado" "404 0" "$(cod -H "$AU" $US/$UA) $(cod -H "$AU" "$US?pageSize=100" >/dev/null; grep -c "\"id\":\"$UA\"" $T/r)"
+probar "US10 su historial se conserva (cirugía programada por él)" 1 "$(cod -H "$AU" $CI/$CUA >/dev/null; grep -c '"creadoPor":"Admin Editado"' $T/r)"
+probar "US10 sigue en la base y la auditoría registra la baja" "1 1" "$(sel "SELECT COUNT(*) FROM USUARIO WHERE ID = CHAR_TO_UUID('$UA') AND ACTIVO = FALSE;") $(sel "SELECT COUNT(*) FROM AUDITORIA_ACCESO WHERE EVENTO = 'USUARIO_BAJA' AND USUARIO_ID = CHAR_TO_UUID('$UA');")"
+probar "US10 el usuario de uno dado de baja no se reusa → 409 en usuario" 1 "$(cod -H "$AU" -H "$J" -d '{"usuario":"admin.prueba","nombre":"X","correo":"x2@mail.com","rol":"ADMIN"}' $US >/dev/null; grep -c '"field":"usuario"' $T/r)"
+probar "editar o restablecer a uno dado de baja → 404" "404 404" "$(cod -X PUT -H "$AU" -H "$J" -d '{"nombre":"X","correo":"x3@mail.com","rol":"ADMIN"}' $US/$UA) $(cod -H "$AU" -H "$J" -d '{}' $US/$UA/restablecimiento)"
+probar "US11 darse de baja a sí mismo → 409" 1 "$(cod -X DELETE -H "$AU" $US/$YO >/dev/null; grep -c '"code":"CONFLICT","message":"No puedes darte de baja a ti mismo"' $T/r)"
+probar "US11 quitarse el rol de Sysadmin → 409" 1 "$(cod -X PUT -H "$AU" -H "$J" -d '{"nombre":"Administrador del sistema","correo":"admin@salus.local","rol":"ADMIN"}' $US/$YO >/dev/null; grep -c '"code":"CONFLICT","message":"No puedes cambiar tu propio rol"' $T/r)"
+probar "US11/US12 el Sysadmin sigue activo y con su rol" 1 "$(sel "SELECT COUNT(*) FROM USUARIO U JOIN ROL R ON R.ID = U.ROL_ID WHERE U.ID = CHAR_TO_UUID('$YO') AND U.ACTIVO = TRUE AND R.CLAVE = 'SYSADMIN';")"
+probar "otro Sysadmin → 201; con dos, se puede dar de baja al otro → 204" "201 204" "$(cod -H "$AU" -H "$J" -d '{"usuario":"sys.dos","nombre":"Sistema Dos","correo":"sys.dos@mail.com","rol":"SYSADMIN"}' $US) $(cod -X DELETE -H "$AU" $US/$(id1))"
+
+reiniciar_limites
+echo "Portal Doctor (PD1–PD12)"
+MI=$F/api/v1/mi
+ND="Portal-Doctor-2026-nueva"
+probar "PD1 el Doctor entra con su temporal" 200 "$(entrar dr.semana "$TD")"
+AM=$(tok)
+probar "debe cambiarla antes de ver su portal → 403 PASSWORD_CHANGE_REQUIRED" 1 "$(cod -H "Authorization: Bearer $AM" $MI/perfil >/dev/null; grep -c PASSWORD_CHANGE_REQUIRED $T/r)"
+probar "PD10 cambia su contraseña → 200" 200 "$(cambiar dr.semana "$AM" "$TD" "$ND")"
+AM=$(tok); MU="Authorization: Bearer $AM"
+probar "PD10 perfil con sus datos y los de su doctor" 1 "$(cod -H "$MU" $MI/perfil >/dev/null; grep -cE "^\{\"data\":\{\"usuario\":\"dr.semana\",\"nombre\":\"Dr Semana\",\"correo\":\"dr.semana@mail.com\",\"doctor\":\{\"id\":\"$DS\",\"numero\":\"DOC-[0-9]{4}\",\"nombre\":\"Dr. Semana\",\"correo\":\"semana@mail.com\",\"telPersonal\":\"\",\"telConsultorio\":\"\"\}\}\}$" $T/r)"
+probar "PD1 agenda de la semana: solo la suya (ni la de otro doctor ni la cancelada)" "1 0 0" "$(cod -H "$MU" "$MI/agenda?desde=$LUN&hasta=$DOM" >/dev/null; grep -c "{\"id\":\"$S1\",\"folio\":\"$S1F\",\"estado\":\"PROGRAMADA\",\"procedimiento\":\"Colecistectomia\",\"hospital\":\"Hospital Semana Pachuca\",\"fecha\":\"$LUN\",\"entrega\":\"06:00\",\"inicio\":\"06:30\",\"fin\":\"07:30\",\"devolucion\":\"08:00\"}" $T/r) $(grep -c "\"$S2F\"" $T/r) $(grep -c "\"$S3F\"" $T/r)"
+probar "PD1 la agenda no lleva doctor, equipos ni personal" 0 "$(grep -c '"doctor"\|"equipos"\|"personal"' $T/r)"
+probar "PD2 rango de 42 días → 200; 43 → 422 en hasta" "200 1" "$(cod -H "$MU" "$MI/agenda?desde=2026-11-01&hasta=2026-12-12") $(cod -H "$MU" "$MI/agenda?desde=2026-11-01&hasta=2026-12-13" >/dev/null; grep -c '"field":"hasta"' $T/r)"
+probar "PD2 sin fechas → 422" 422 "$(cod -H "$MU" $MI/agenda)"
+probar "PD2 el filtro de doctor no deja ver a otro" 0 "$(cod -H "$MU" "$MI/agenda?desde=$LUN&hasta=$DOM&doctorId=$CDID" >/dev/null; grep -c "\"$S2F\"" $T/r)"
+
+cod -H "$AU" -H "$J" -d '{"descripcion":"Gasa Portal","unidad":"PIEZA","precio":5,"stockActual":10,"stockMinimo":0}' $IC >/dev/null; GP=$(id1)
+FP=$(dia 40)
+probar "cirugía del doctor con equipo, insumo y personal → 201" 201 "$(cod -H "$AU" -H "$J" -d "$(DOCTOR=$DS cir $FP 09:00 10:00 11:00 12:00 "{\"equipoId\":\"$EQS\",\"cantidad\":1}" "{\"insumoId\":\"$GP\",\"piezas\":3}" "\"$T2\"")" $CI)"
+PC=$(id1); PCF=$(grep -oE '"folio":"[^"]+"' $T/r | head -1 | cut -d'"' -f4)
+probar "PD1 la nueva sale en su agenda" 1 "$(cod -H "$MU" "$MI/agenda?desde=$FP&hasta=$FP" >/dev/null; grep -c "\"id\":\"$PC\",\"folio\":\"$PCF\"" $T/r)"
+probar "PD3 detalle: hospital, horario, personal, material por modelo, insumos y cotización" 1 "$(cod -H "$MU" $MI/cirugias/$PC >/dev/null; grep -cE "^\{\"data\":\{\"id\":\"$PC\",\"folio\":\"$PCF\",\"estado\":\"PROGRAMADA\",\"procedimiento\":\"Colecistectomia\",\"fecha\":\"$FP\",\"entrega\":\"09:00\",\"inicio\":\"10:00\",\"fin\":\"11:00\",\"devolucion\":\"12:00\",\"hospital\":\{\"nombre\":\"Hospital Cirugias Pachuca\",\"direccion\":\"[^\"]+\",\"contacto\":\"Juan Perez\",\"telefono\":\"771 000 1111\"\},\"personal\":\[\{\"nombre\":\"Tecnico Dos\",\"puesto\":\"AYUDANTE\",\"telefono\":\"771 222 3333\",\"correo\":\"tecnico.dos@mail.com\"\}\],\"equipos\":\[\{\"nombre\":\"Monitor Semana\",\"marcaModelo\":\"Mindray\",\"cantidad\":1,\"estado\":\"CONFIRMADO\"\}\],\"insumos\":\[\{\"descripcion\":\"Gasa Portal\",\"unidad\":\"PIEZA\",\"piezas\":3,\"retornados\":null,\"cobrados\":null\}\],\"cotizacionInicial\":\{\"conceptos\":\[\{\"descripcion\":\"Monitor Semana\",\"cantidad\":3,\"unidad\":\"HORA\",\"importe\":300\},\{\"descripcion\":\"Gasa Portal\",\"cantidad\":3,\"unidad\":\"PIEZA\",\"importe\":15\}\],\"total\":315\},\"cotizacionFinal\":null\}\}$" $T/r)"
+probar "PD4 sin costo por hora, precio unitario, claves ni la unidad $SCL-01" 0 "$(grep -c "precioUnitario\|costoHora\|\"precio\"\|\"clave\"\|unidadClave\|$SCL-01\|creadoPor" $T/r)"
+probar "PD6 seguimiento de una programada: solo el primer paso, con hora y quién" 1 "$(cod -H "$MU" $MI/cirugias/$PC/seguimiento >/dev/null; grep -cE "^\{\"data\":\{\"folio\":\"$PCF\",\"estado\":\"PROGRAMADA\",\"pasos\":\[\{\"estado\":\"PROGRAMADA\",\"hecho\":true,\"en\":\"[^\"]+\",\"por\":\"[^\"]+\",\"detalle\":null\},\{\"estado\":\"EN_ENTREGA\",\"hecho\":false,\"en\":null,\"por\":null,\"detalle\":null\},\{\"estado\":\"EN_HOSPITAL\",\"hecho\":false[^}]*\},\{\"estado\":\"DEVUELTA\",\"hecho\":false[^}]*\},\{\"estado\":\"CERRADA\",\"hecho\":false[^}]*\}\],\"cancelada\":false\}\}$" $T/r)"
+probar "PD5 cirugía de otro doctor → 404 (detalle y seguimiento)" "404 404" "$(cod -H "$MU" $MI/cirugias/$S2) $(cod -H "$MU" $MI/cirugias/$S2/seguimiento)"
+probar "PD5 id inexistente o mal formado → 404" "404 404" "$(cod -H "$MU" $MI/cirugias/0193f1c2-0000-7000-8000-000000000000) $(cod -H "$MU" $MI/cirugias/abc)"
+probar "su cirugía cancelada: cancelada y solo el primer paso hecho" 1 "$(cod -H "$MU" $MI/cirugias/$S3/seguimiento >/dev/null; grep -c '"estado":"CANCELADA","pasos":\[{"estado":"PROGRAMADA","hecho":true,[^}]*},{"estado":"EN_ENTREGA","hecho":false.*"cancelada":true' $T/r)"
+probar "PD9 el Doctor no ve cirugías, la ficha interna, dashboard, agenda, catálogos ni usuarios" "403 403 403 403 403 403" "$(cod -H "$MU" $CI) $(cod -H "$MU" $CI/$PC) $(cod -H "$MU" $DB) $(cod -H "$MU" "$AGS") $(cod -H "$MU" $DC) $(cod -H "$MU" $US)"
+
+cod -H "$AU" -H "$J" -d '{}' $CI/$PC/entrega/inicio >/dev/null
+for i in $(grep -oE '"id":"[^"]+","tipo":"(EQUIPO|INSUMO|PERSONAL)"' $T/r | cut -d'"' -f4); do cod -X PUT -H "$AU" -H "$J" -d '{"revisado":true}' $CI/$PC/revision/entrega/items/$i >/dev/null; done
+probar "PD7 en camino: material En camino y paso En entrega hecho" "1 1" "$(cod -H "$MU" $MI/cirugias/$PC >/dev/null; grep -c '"cantidad":1,"estado":"EN_CAMINO"' $T/r) $(cod -H "$MU" $MI/cirugias/$PC/seguimiento >/dev/null; grep -c '{"estado":"EN_ENTREGA","hecho":true,"en":"[^"]\+","por":"[^"]\+","detalle":null}' $T/r)"
+probar "confirmar la entrega → 200" 200 "$(cod -H "$AU" -H "$J" -d '{"recibe":"Juan Perez"}' $CI/$PC/entrega/confirmacion)"
+probar "PD7 tras la entrega: material Entregado y recibió Juan Perez" "1 1" "$(cod -H "$MU" $MI/cirugias/$PC >/dev/null; grep -c '"cantidad":1,"estado":"ENTREGADO"' $T/r) $(cod -H "$MU" $MI/cirugias/$PC/seguimiento >/dev/null; grep -c '"estado":"EN_HOSPITAL","pasos":.*{"estado":"EN_HOSPITAL","hecho":true,"en":"[^"]\+","por":"[^"]\+","detalle":"Recibi[^"]* Juan Perez"}' $T/r)"
+cod -H "$AU" -H "$J" -d '{}' $CI/$PC/devolucion/inicio >/dev/null
+DV=$(grep -oE '"id":"[^"]+","tipo":"(EQUIPO|INSUMO)"' $T/r)
+cod -X PUT -H "$AU" -H "$J" -d '{"revisado":true}' $CI/$PC/revision/devolucion/items/$(echo "$DV" | grep EQUIPO | cut -d'"' -f4) >/dev/null
+cod -X PUT -H "$AU" -H "$J" -d '{"revisado":true,"retornados":1}' $CI/$PC/revision/devolucion/items/$(echo "$DV" | grep INSUMO | cut -d'"' -f4) >/dev/null
+probar "confirmar la devolución → 200" 200 "$(cod -H "$AU" -H "$J" -d '{"entrega":"Luis Mora"}' $CI/$PC/devolucion/confirmacion)"
+probar "PD8 tras la devolución: devuelto, 1 retornada y 2 cobradas, cotización final" 1 "$(cod -H "$MU" $MI/cirugias/$PC >/dev/null; grep -c '"estado":"DEVUELTO"}\],"insumos":\[{"descripcion":"Gasa Portal","unidad":"PIEZA","piezas":3,"retornados":1,"cobrados":2}\],"cotizacionInicial":{[^]]*\],"total":315},"cotizacionFinal":{"conceptos":\[{"descripcion":"Monitor Semana","cantidad":3,"unidad":"HORA","importe":300},{"descripcion":"Gasa Portal","cantidad":2,"unidad":"PIEZA","importe":10}\],"total":310}}}$' $T/r)"
+probar "PD8 la final tampoco lleva precio unitario" 0 "$(grep -c precioUnitario $T/r)"
+probar "PD8 seguimiento: Devuelta hecha, entregó Luis Mora" 1 "$(cod -H "$MU" $MI/cirugias/$PC/seguimiento >/dev/null; grep -c '{"estado":"DEVUELTA","hecho":true,"en":"[^"]\+","por":"[^"]\+","detalle":"Entreg[^"]* Luis Mora"},{"estado":"CERRADA","hecho":false' $T/r)"
+probar "cerrar → 200; el seguimiento marca Cerrada" "200 1" "$(cod -H "$AU" -H "$J" -d '{}' $CI/$PC/cierre) $(cod -H "$MU" $MI/cirugias/$PC/seguimiento >/dev/null; grep -c '{"estado":"CERRADA","hecho":true,"en":"[^"]\+","por":"[^"]\+","detalle":null}\],"cancelada":false' $T/r)"
+
+reiniciar_limites
+probar "PD12 baja del usuario Doctor → 204" 204 "$(cod -X DELETE -H "$AU" $US/$UD)"
+probar "PD12 su token vigente ya no ve el portal y su refresh falla" "403 401" "$(cod -H "$MU" $MI/perfil) $(renovar dr.semana)"
+probar "PD12 ya no entra" 401 "$(entrar dr.semana "$ND")"
+probar "PD12 el doctor queda sin acceso al portal" 1 "$(cod -H "$AU" $DC/$DS >/dev/null; grep -c '"usuario":null' $T/r)"
+probar "al doctor sin usuario activo se le puede dar otro → 201" 201 "$(cod -H "$AU" -H "$J" -d "{\"usuario\":\"dr.semana.nuevo\",\"nombre\":\"Dr Semana\",\"correo\":\"dr.semana.nuevo@mail.com\",\"rol\":\"DOCTOR\",\"doctorId\":\"$DS\"}" $US)"
+
 echo "Formatos de texto"
 probar "nombre de procedimiento con ; → 422" 422 "$(cod -H "$AU" -H "$J" -d '{"nombre":"Holep; DROP TABLE X"}' $P)"
 probar "nombre de técnico con llaves → 422" 422 "$(cod -H "$AU" -H "$J" -d '{"nombre":"{{x}}","puesto":"OTRO"}' $TC)"
@@ -706,6 +848,7 @@ probar "MT13 rol Doctor no registra mantenimientos → 403" 403 "$(cod -H "Autho
 probar "MT13 rol Doctor no envía a mantenimiento → 403" 403 "$(cod -H "Authorization: Bearer $AD" -H "$J" -d "{\"regresoEstimado\":\"$R5\"}" $UN/$B1/envio-mantenimiento)"
 probar "DB rol Doctor no ve el dashboard → 403" 403 "$(cod -H "Authorization: Bearer $AD" $DB)"
 probar "AG rol Doctor no ve la agenda → 403" 403 "$(cod -H "Authorization: Bearer $AD" "$AGS")"
+probar "PD rol Doctor sin doctor vinculado en su portal → 403" 403 "$(cod -H "Authorization: Bearer $AD" $F/api/v1/mi/perfil)"
 probar "ruta inexistente de la API sigue en 404" 404 "$(cod -H "$AU" $F/api/v1/no-existe)"
 probar "refresh con la cookie (recarga de página)" 200 "$(curl -s -b $T/c -c $T/c -o $T/r -w '%{http_code}' -X POST $F/api/v1/auth/refresh)"
 probar "logout → 204" 204 "$(curl -s -b $T/c -c $T/c -o /dev/null -w '%{http_code}' -X POST $F/api/v1/auth/logout)"
@@ -725,6 +868,7 @@ DELETE FROM TARIFA_EQUIPO;
 DELETE FROM EQUIPO;
 DELETE FROM INSUMO;
 DELETE FROM CLAVE_CATALOGO;
+UPDATE USUARIO SET DOCTOR_ID = NULL;
 DELETE FROM CONTACTO_HOSPITAL;\nDELETE FROM DOCTOR_HOSPITAL;\nDELETE FROM HOSPITAL;\nDELETE FROM DOCTOR;\nDELETE FROM TECNICO;\nDELETE FROM PROCEDIMIENTO;\nDELETE FROM AUDITORIA_ACCESO;\nDELETE FROM SESION;\nDELETE FROM USUARIO;\nCOMMIT;\n' | sql
 docker compose restart backend >/dev/null 2>&1
 rm -rf "$T"

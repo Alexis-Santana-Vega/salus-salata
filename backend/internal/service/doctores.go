@@ -93,8 +93,16 @@ func (s *Doctores) Actualizar(ctx context.Context, id model.ID, d DatosDoctor) (
 	return out, err
 }
 
+// Baja da de baja al doctor y, en la misma transacción, a su usuario del
+// portal (con sus sesiones): un doctor dado de baja ya no entra.
 func (s *Doctores) Baja(ctx context.Context, id model.ID) error {
-	return repository.NewDoctores(s.db).Baja(ctx, id, time.Now().UTC())
+	ahora := time.Now().UTC()
+	return enTx(ctx, s.db, func(tx *sql.Tx) error {
+		if err := repository.NewDoctores(tx).Baja(ctx, id, ahora); err != nil {
+			return err
+		}
+		return repository.NewUsuarios(tx).BajaDeDoctor(ctx, id, ahora)
+	})
 }
 
 // guardarHospitales valida que la lista sean hospitales activos y la deja

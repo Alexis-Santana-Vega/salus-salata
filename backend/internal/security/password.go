@@ -7,6 +7,7 @@ import (
 	"encoding/base64"
 	"errors"
 	"fmt"
+	"math/big"
 	"strings"
 
 	"golang.org/x/crypto/argon2"
@@ -81,3 +82,29 @@ func decodificar(encoded string) (parametros, []byte, []byte, error) {
 }
 
 func b64(b []byte) string { return base64.RawStdEncoding.EncodeToString(b) }
+
+// Alfabeto de la contraseña temporal: sin caracteres que se confunden al
+// dictarla o copiarla (0/O, 1/l/I).
+const alfabetoTemporal = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789"
+
+// ContrasenaTemporal genera una contraseña aleatoria legible de 4 grupos de
+// 5 caracteres separados por guion (p. ej. "Kd7pQ-2mXwa-…"): 20 caracteres
+// del alfabeto (~116 bits) con crypto/rand y sin sesgo de módulo.
+func ContrasenaTemporal() (string, error) {
+	const grupos, porGrupo = 4, 5
+	var b strings.Builder
+	max := big.NewInt(int64(len(alfabetoTemporal)))
+	for g := 0; g < grupos; g++ {
+		if g > 0 {
+			b.WriteByte('-')
+		}
+		for i := 0; i < porGrupo; i++ {
+			n, err := rand.Int(rand.Reader, max)
+			if err != nil {
+				return "", err
+			}
+			b.WriteByte(alfabetoTemporal[n.Int64()])
+		}
+	}
+	return b.String(), nil
+}

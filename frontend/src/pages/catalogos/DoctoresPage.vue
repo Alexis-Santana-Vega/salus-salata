@@ -14,7 +14,7 @@
     :listo="listo"
     :nuevo="{ texto: 'Nuevo doctor', to: '/catalogos/doctores/alta' }"
     placeholder="Buscar por nombre, número o correo"
-    :subtitulo="d => [d.correo, ciudad(d.direccion)].filter(Boolean).join(' · ')"
+    :subtitulo="d => [d.correo, ciudad(d.direccion), d.usuario ? `Acceso: ${d.usuario.usuario}` : 'Sin acceso'].filter(Boolean).join(' · ')"
     texto-vacio="Da de alta a los médicos encargados de las cirugías."
     titulo-vacio="Aún no hay doctores"
     :total="total"
@@ -26,12 +26,17 @@
     <template #[`item.telPersonal`]="{ item }">{{ item.telPersonal || '—' }}</template>
     <template #[`item.telConsultorio`]="{ item }">{{ item.telConsultorio || '—' }}</template>
     <template #[`item.ciudad`]="{ item }">{{ ciudad(item.direccion) || '—' }}</template>
+
+    <template #[`item.acceso`]="{ item }">
+      <v-chip v-if="item.usuario" color="success" :text="item.usuario.usuario" />
+      <span v-else class="text-text-muted">Sin acceso</span>
+    </template>
   </listado-crud>
 
   <dialogo-eliminar
     v-model="abierto"
     :eliminando="eliminando"
-    :texto="`${registro?.nombre} dejará de aparecer al programar cirugías. Las cirugías que ya tiene lo conservan.`"
+    :texto="`${registro?.nombre} dejará de aparecer al programar cirugías. Las cirugías que ya tiene lo conservan y, si tiene acceso al portal, su usuario también se da de baja.`"
     titulo="¿Eliminar al doctor?"
     @confirmar="confirmar"
   />
@@ -53,7 +58,7 @@
   const { abierto, eliminando, registro, pedir, confirmar }
     = useBaja<Doctor>(doctores.eliminar, 'Doctor eliminado', cargar)
 
-  // Columnas del mock (el acceso al portal llega en la Fase 6).
+  // Columnas del mock más el acceso al portal (usuario Doctor vinculado).
   const columnas: DataTableHeader<Doctor>[] = [
     { key: 'numero', title: 'Número interno', sortable: true },
     { key: 'nombre', title: 'Nombre', sortable: true },
@@ -61,5 +66,6 @@
     { key: 'telConsultorio', title: 'Tel. consultorio', sortable: false },
     { key: 'ciudad', title: 'Ciudad', sortable: false },
     { key: 'correo', title: 'Correo', sortable: true },
+    { key: 'acceso', title: 'Acceso al portal', sortable: false },
   ]
 </script>

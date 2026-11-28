@@ -55,6 +55,21 @@
           @update:model-value="limpiarError('telefono')"
         />
       </v-col>
+
+      <v-col cols="12" md="6">
+        <v-text-field
+          v-model="datos.correo"
+          autocomplete="email"
+          :error-messages="errores.correo"
+          hint="Opcional. El doctor lo ve como contacto en el seguimiento."
+          inputmode="email"
+          label="Correo"
+          maxlength="254"
+          :rules="[maximo(254), correo]"
+          type="email"
+          @update:model-value="limpiarError('correo')"
+        />
+      </v-col>
     </seccion-formulario>
   </formulario-crud>
 
@@ -78,7 +93,7 @@
   import { useBaja } from '@/composables/useBaja'
   import { useFormulario } from '@/composables/useFormulario'
   import { PUESTOS, tecnicos } from '@/services/tecnicos'
-  import { enLista, maximo, nombrePersona, requerido, telefono } from '@/utils/rules'
+  import { correo, enLista, maximo, nombrePersona, requerido, telefono } from '@/utils/rules'
 
   const route = useRoute()
   const router = useRouter()
@@ -88,8 +103,8 @@
   const { datos, errores, error, cargando, guardando, noEncontrado, esEdicion, guardar, limpiarError }
     = useFormulario(tecnicos, {
       id,
-      vacio: () => ({ nombre: '', puesto: null, telefono: '' }),
-      desde: t => ({ nombre: t.nombre, puesto: t.puesto, telefono: t.telefono }),
+      vacio: () => ({ nombre: '', puesto: null, telefono: '', correo: '' }),
+      desde: t => ({ nombre: t.nombre, puesto: t.puesto, telefono: t.telefono, correo: t.correo ?? '' }),
       mensajes: { creado: 'Técnico dado de alta', actualizado: 'Técnico actualizado' },
       alGuardar: volver,
     })

@@ -5,7 +5,7 @@
 <template>
   <v-text-field
     :counter="false"
-    hint="Lo asigna el sistema"
+    :hint="hint"
     :label="label"
     :model-value="valor"
     persistent-hint
@@ -15,5 +15,5 @@
 </template>
 
 <script lang="ts" setup>
-  defineProps<{ label: string, valor: string }>()
+  withDefaults(defineProps<{ label: string, valor: string, hint?: string }>(), { hint: 'Lo asigna el sistema' })
 </script>
