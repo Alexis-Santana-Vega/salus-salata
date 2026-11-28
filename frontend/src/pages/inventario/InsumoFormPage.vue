@@ -13,6 +13,7 @@
     :error="error"
     :etiqueta-guardar="esEdicion ? 'Guardar cambios' : 'Guardar insumo'"
     :guardando="guardando"
+    subtitulo="Desechable"
     :titulo="titulo"
     @cancelar="volver"
     @guardar="guardar"

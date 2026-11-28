@@ -32,7 +32,7 @@
       <v-chip :color="rol(item.rol).color" :text="rol(item.rol).title" />
     </template>
 
-    <template #[`item.doctor`]="{ item }">{{ item.doctor?.nombre || '—' }}</template>
+    <template #[`item.doctor`]="{ item }"><dato vacio="" :valor="item.doctor?.nombre" /></template>
     <template #[`item.ultimoAcceso`]="{ item }">{{ item.ultimoAcceso ? fechaHora(item.ultimoAcceso) : 'Nunca' }}</template>
   </listado-crud>
 
@@ -49,6 +49,7 @@
   import type { DataTableHeader } from 'vuetify'
   import { useRouter } from 'vue-router'
   import { useDisplay } from 'vuetify'
+  import Dato from '@/components/Dato.vue'
   import DialogoEliminar from '@/components/DialogoEliminar.vue'
   import ListadoCrud from '@/components/ListadoCrud.vue'
   import PageHeader from '@/components/PageHeader.vue'

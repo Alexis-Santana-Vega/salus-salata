@@ -35,9 +35,9 @@
       <tbody>
         <tr v-for="(f, i) in filas" :key="i">
           <td>{{ f.descripcion }}</td>
-          <td class="text-end text-text-secondary">{{ f.cantidad }}</td>
-          <td class="text-end">{{ f.inicial == null ? '—' : moneda(f.inicial) }}</td>
-          <td v-if="final" class="text-end">{{ f.final == null ? '—' : moneda(f.final) }}</td>
+          <td class="text-end text-text-secondary"><dato vacio="Servicio" :valor="f.cantidad" /></td>
+          <td class="text-end"><dato vacio="Sin monto" :valor="f.inicial == null ? '' : moneda(f.inicial)" /></td>
+          <td v-if="final" class="text-end"><dato vacio="Sin monto" :valor="f.final == null ? '' : moneda(f.final)" /></td>
         </tr>
 
         <tr>
@@ -53,6 +53,7 @@
 <script lang="ts" setup>
   import type { ConceptoDoctor, CotizacionDoctor } from '@/services/portal'
   import { computed } from 'vue'
+  import Dato from '@/components/Dato.vue'
   import { entero, moneda, piezas } from '@/utils/formato'
 
   const props = defineProps<{ inicial: CotizacionDoctor, final: CotizacionDoctor | null }>()
@@ -60,7 +61,7 @@
   // Gasto cobrable (unidad SERVICIO): un renglón sin cantidad.
   function cantidad (c: ConceptoDoctor) {
     if (c.unidad === 'SERVICIO') {
-      return '—'
+      return ''
     }
     return c.unidad === 'HORA' ? `${entero(c.cantidad)} h` : piezas(c.cantidad)
   }

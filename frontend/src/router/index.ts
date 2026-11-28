@@ -27,6 +27,8 @@ const router = createRouter({
       component: AppLayout,
       children: [
         { path: '', component: () => import('@/pages/InicioPage.vue') },
+        // Solo desarrollo: catálogo visual de componentes estándar.
+        ...(import.meta.env.DEV ? [{ path: 'dev/estados-vacios', component: () => import('@/pages/dev/EstadosVaciosPage.vue') }] : []),
         {
           path: 'catalogos',
           component: () => import('@/pages/catalogos/CatalogosPage.vue'),

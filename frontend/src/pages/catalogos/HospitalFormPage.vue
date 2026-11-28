@@ -8,6 +8,7 @@
     :error="error"
     :etiqueta-guardar="esEdicion ? 'Guardar cambios' : 'Guardar hospital'"
     :guardando="guardando"
+    subtitulo="Destino de la renta"
     :titulo="titulo"
     @cancelar="volver"
     @guardar="guardar"

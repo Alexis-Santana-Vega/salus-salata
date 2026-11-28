@@ -8,6 +8,7 @@
     :error="error"
     :etiqueta-guardar="esEdicion ? 'Guardar cambios' : 'Guardar doctor'"
     :guardando="guardando"
+    subtitulo="Médico de cirugías"
     :titulo="titulo"
     @cancelar="volver"
     @guardar="guardar"

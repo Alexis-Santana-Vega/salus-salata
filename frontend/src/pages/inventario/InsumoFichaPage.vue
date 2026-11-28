@@ -48,7 +48,7 @@
                 <v-row>
                   <v-col v-for="d in cifras" :key="d.etiqueta" cols="6" sm="3">
                     <p class="text-body-small text-text-muted">{{ d.etiqueta }}</p>
-                    <p class="text-title-medium">{{ d.valor }}</p>
+                    <p class="text-title-medium"><dato :valor="d.valor" /></p>
                   </v-col>
                 </v-row>
 
@@ -86,7 +86,7 @@
                 <v-row>
                   <v-col v-for="d in datos" :key="d.etiqueta" :cols="d.ancho ? 12 : 6">
                     <p class="text-body-small text-text-muted">{{ d.etiqueta }}</p>
-                    <p class="text-body-medium text-pre-wrap">{{ d.valor }}</p>
+                    <p class="text-body-medium text-pre-wrap"><dato :valor="d.valor" /></p>
                   </v-col>
                 </v-row>
               </v-card-text>
@@ -142,10 +142,10 @@
 
                   <template #[`item.folio`]="{ item }">
                     <router-link v-if="item.cirugiaId && item.folio" class="text-primary" :to="`/cirugias/${item.cirugiaId}`">{{ item.folio }}</router-link>
-                    <template v-else>—</template>
+                    <dato v-else vacio="Sin folio" />
                   </template>
 
-                  <template #[`item.nota`]="{ item }">{{ notaMovimiento(item) || '—' }}</template>
+                  <template #[`item.nota`]="{ item }"><dato vacio="" :valor="notaMovimiento(item)" /></template>
                 </v-data-table>
               </v-fade-transition>
 
@@ -174,6 +174,7 @@
   import { computed, onMounted, ref, shallowRef } from 'vue'
   import { useRoute } from 'vue-router'
   import { useDisplay } from 'vuetify'
+  import Dato from '@/components/Dato.vue'
   import DialogoMovimientoInsumo from '@/components/DialogoMovimientoInsumo.vue'
   import ErrorPagina from '@/components/ErrorPagina.vue'
   import PageHeader from '@/components/PageHeader.vue'
@@ -251,7 +252,7 @@
       { etiqueta: 'Unidad', valor: nombreUnidad(x.unidad) },
       { etiqueta: 'Precio unitario', valor: moneda(x.precio) },
       { etiqueta: 'Proveedor', valor: x.proveedor?.nombre ?? 'Sin proveedor' },
-      { etiqueta: 'Código de barras', valor: x.codigoBarras || '—' },
+      { etiqueta: 'Código de barras', valor: x.codigoBarras },
       { etiqueta: 'Notas', valor: x.notas || 'Sin notas', ancho: true },
     ]
   })

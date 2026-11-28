@@ -8,6 +8,7 @@
     :error="error"
     :etiqueta-guardar="esEdicion ? 'Guardar cambios' : 'Guardar'"
     :guardando="guardando"
+    subtitulo="Catálogo base"
     :titulo="esEdicion ? `Editar ${def.singular}` : `Alta de ${def.singular}`"
     @cancelar="volver"
     @guardar="guardar"

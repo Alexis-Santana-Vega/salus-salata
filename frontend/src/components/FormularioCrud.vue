@@ -17,19 +17,23 @@
     <alerta-formulario v-if="error && !cargando" :text="error" />
   </v-expand-transition>
 
-  <v-card v-if="!cargando">
-    <v-form :id="idForm" ref="form" @submit.prevent="enviar">
-      <slot />
-    </v-form>
+  <v-row v-if="!cargando">
+    <v-col cols="12">
+      <v-card>
+        <v-form :id="idForm" ref="form" @submit.prevent="enviar">
+          <slot />
+        </v-form>
 
-    <form-actions
-      v-if="!mobile"
-      :etiqueta="etiquetaGuardar"
-      :form="idForm"
-      :guardando="guardando"
-      @cancelar="emit('cancelar')"
-    />
-  </v-card>
+        <form-actions
+          v-if="!mobile"
+          :etiqueta="etiquetaGuardar"
+          :form="idForm"
+          :guardando="guardando"
+          @cancelar="emit('cancelar')"
+        />
+      </v-card>
+    </v-col>
+  </v-row>
 
   <!-- Móvil: acciones fijas abajo -->
   <v-footer v-if="mobile && !cargando" app border="t">

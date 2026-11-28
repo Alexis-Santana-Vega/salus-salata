@@ -8,6 +8,7 @@
     :error="error"
     :etiqueta-guardar="esEdicion ? 'Guardar cambios' : 'Guardar procedimiento'"
     :guardando="guardando"
+    subtitulo="Tipo de cirugía"
     :titulo="titulo"
     @cancelar="volver"
     @guardar="guardar"

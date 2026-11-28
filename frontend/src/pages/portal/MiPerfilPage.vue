@@ -53,7 +53,7 @@
         <v-list lines="two">
           <v-list-item v-for="d in datos" :key="d.etiqueta" :href="d.href" :prepend-icon="d.icono">
             <v-list-item-subtitle>{{ d.etiqueta }}</v-list-item-subtitle>
-            <v-list-item-title class="text-wrap">{{ d.valor || '—' }}</v-list-item-title>
+            <v-list-item-title class="text-wrap"><dato :valor="d.valor" /></v-list-item-title>
           </v-list-item>
         </v-list>
       </v-card>
@@ -64,6 +64,7 @@
 <script lang="ts" setup>
   import { computed, onMounted, ref, shallowRef } from 'vue'
   import { useDisplay } from 'vuetify'
+  import Dato from '@/components/Dato.vue'
   import EstadoVacio from '@/components/EstadoVacio.vue'
   import PageHeader from '@/components/PageHeader.vue'
   import { ApiError } from '@/services/api'

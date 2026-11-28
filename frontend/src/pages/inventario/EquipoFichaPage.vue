@@ -99,7 +99,7 @@
                 @click:row="(_: Event, fila: { item: UnidadFicha }) => elegir(fila.item.id)"
               >
                 <template #[`item.clave`]="{ item }"><span class="text-title-small">{{ item.clave }}</span></template>
-                <template #[`item.numSerie`]="{ item }">{{ item.numSerie || '—' }}</template>
+                <template #[`item.numSerie`]="{ item }"><dato vacio="" :valor="item.numSerie" /></template>
                 <template #[`item.estado`]="{ item }"><v-chip :color="estadoUnidad(item.estado).color" :text="estadoUnidad(item.estado).title" /></template>
                 <template #[`item.donde`]="{ item }">{{ donde(item) }}</template>
 
@@ -122,7 +122,7 @@
                     {{ reserva(item) }}
                   </v-btn>
 
-                  <template v-else>—</template>
+                  <dato v-else vacio="Sin reserva" />
                 </template>
               </v-data-table>
             </v-card>
@@ -162,7 +162,7 @@
 
                   <v-col v-for="d in datosUnidad" :key="d.etiqueta" cols="6" sm="3">
                     <p class="text-body-small text-text-muted">{{ d.etiqueta }}</p>
-                    <p class="text-title-small">{{ d.valor }}</p>
+                    <p class="text-title-small"><dato :valor="d.valor" /></p>
                   </v-col>
 
                   <v-col v-if="u.purga" class="d-flex flex-wrap align-center ga-2" cols="12">
@@ -257,7 +257,7 @@
                 <v-row>
                   <v-col v-for="d in datosModelo" :key="d.etiqueta" cols="12">
                     <p class="text-body-small text-text-muted">{{ d.etiqueta }}</p>
-                    <p class="text-body-medium text-pre-wrap">{{ d.valor }}</p>
+                    <p class="text-body-medium text-pre-wrap"><dato :valor="d.valor" /></p>
                   </v-col>
                 </v-row>
               </v-card-text>
@@ -283,6 +283,7 @@
   import { computed, nextTick, onMounted, ref, shallowRef, watch } from 'vue'
   import { useRoute } from 'vue-router'
   import { useDisplay, useGoTo } from 'vuetify'
+  import Dato from '@/components/Dato.vue'
   import DialogoUnidad from '@/components/DialogoUnidad.vue'
   import ErrorPagina from '@/components/ErrorPagina.vue'
   import EstadoVacio from '@/components/EstadoVacio.vue'
@@ -423,7 +424,7 @@
     return [
       { etiqueta: 'Dónde está', valor: donde(x) },
       { etiqueta: 'Último mantenimiento', valor: m ? `${tipoMantenimiento(m.tipo)} · ${fechaCorta(m.fecha)} · uso n.º ${entero(m.usoNumero)}` : 'Sin mantenimientos' },
-      { etiqueta: 'Serie', valor: x.numSerie || '—' },
+      { etiqueta: 'Serie', valor: x.numSerie },
       { etiqueta: 'Usos totales', valor: entero(x.usos) },
       { etiqueta: 'Alta', valor: fechaCorta(x.fechaAlta) },
       { etiqueta: 'Próxima reserva', valor: reserva(x) || 'Sin reservas' },

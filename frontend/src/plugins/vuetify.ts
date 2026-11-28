@@ -84,7 +84,7 @@ export default createVuetify({
 
   // Componentes virtuales: variantes que se repiten en toda la app.
   aliases: {
-    BtnPrimario: VBtn, // acción principal: sólido con sombra leve
+    BtnPrimario: VBtn, // acción principal: sólido sin sombra
     BtnIcono: VBtn, // solo icono, sin borde ni fondo
     CampoBusqueda: VTextField, // buscador junto a tablas y en el header
     AlertaFormulario: VAlert, // alerta arriba de los campos de un formulario
@@ -102,7 +102,7 @@ export default createVuetify({
 
     // Botón secundario por defecto: solo texto.
     VBtn: { variant: 'text', color: 'primary', rounded: 'xl', size: 'x-large' },
-    BtnPrimario: { variant: 'elevated', color: 'primary', elevation: 2, rounded: 'xl', size: 'x-large' },
+    BtnPrimario: { variant: 'elevated', color: 'primary', elevation: 0, rounded: 'xl', size: 'x-large' },
     BtnIcono: { variant: 'text', icon: true, color: 'text-secondary', rounded: 'xl', size: 'large' },
     BtnPeligro: { variant: 'elevated', color: 'error', elevation: 2, rounded: 'xl', size: 'x-large' },
     // Check de revisión: contorno sin marcar; la página pone variant 'flat' al marcarlo.

@@ -22,7 +22,7 @@
     @eliminar="p => pedir(p)"
     @reintentar="cargar"
   >
-    <template #[`item.duracionHoras`]="{ item }">{{ item.duracionHoras ? `${item.duracionHoras} h` : '—' }}</template>
+    <template #[`item.duracionHoras`]="{ item }"><dato vacio="Sin duración" :valor="item.duracionHoras ? `${item.duracionHoras} h` : ''" /></template>
   </listado-crud>
 
   <dialogo-eliminar
@@ -37,6 +37,7 @@
 <script lang="ts" setup>
   import type { DataTableHeader } from 'vuetify'
   import { useRouter } from 'vue-router'
+  import Dato from '@/components/Dato.vue'
   import DialogoEliminar from '@/components/DialogoEliminar.vue'
   import ListadoCrud from '@/components/ListadoCrud.vue'
   import { useBaja } from '@/composables/useBaja'

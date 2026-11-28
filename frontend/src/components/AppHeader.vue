@@ -11,74 +11,76 @@
       </div>
     </v-app-bar-title>
 
-    <!-- El buscador es de la operación de SALUS: el Doctor no lo tiene -->
-    <buscador-global v-else-if="!esDoctor" />
-
     <template #append>
-      <v-menu>
-        <template #activator="{ props }">
-          <avatar-usuario v-bind="props" aria-label="Cuenta" tag="button">
-            <span class="text-title-small">{{ auth.iniciales }}</span>
-          </avatar-usuario>
-        </template>
+      <div class="d-flex align-center ga-2">
+        <!-- El buscador es de la operación de SALUS: el Doctor no lo tiene -->
+        <buscador-global v-if="!esDoctor" />
 
-        <v-card min-width="320">
-          <v-card-text class="d-flex flex-column align-center text-center ga-2">
-            <avatar-usuario size="56">
-              <span class="text-title-large">{{ auth.iniciales }}</span>
+        <v-menu>
+          <template #activator="{ props }">
+            <avatar-usuario v-bind="props" aria-label="Cuenta" tag="button">
+              <span class="text-title-small">{{ auth.iniciales }}</span>
             </avatar-usuario>
+          </template>
 
-            <p class="text-title-small">{{ auth.usuario?.nombre }}</p>
+          <v-card min-width="320">
+            <v-card-text class="d-flex flex-column align-center text-center ga-2">
+              <avatar-usuario size="56">
+                <span class="text-title-large">{{ auth.iniciales }}</span>
+              </avatar-usuario>
 
-            <v-chip color="primary" size="x-small">{{ auth.usuario ? NOMBRE_ROL[auth.usuario.rol] : '' }}</v-chip>
-          </v-card-text>
+              <p class="text-title-small">{{ auth.usuario?.nombre }}</p>
 
-          <v-divider />
+              <v-chip color="primary" size="x-small">{{ auth.usuario ? NOMBRE_ROL[auth.usuario.rol] : '' }}</v-chip>
+            </v-card-text>
 
-          <v-list>
-            <v-list-item v-if="esDoctor" prepend-icon="$usuario" title="Mi perfil" to="/mi/perfil" />
+            <v-divider />
 
-            <v-list-item
-              :prepend-icon="app.esOscuro() ? '$modoOscuro' : '$modoClaro'"
-              title="Modo oscuro"
-              @click="app.alternarTema()"
-            >
-              <template #append>
-                <v-switch
-                  aria-label="Modo oscuro"
-                  hide-details
-                  :model-value="app.esOscuro()"
-                  @click.stop
-                  @update:model-value="app.alternarTema()"
-                />
-              </template>
-            </v-list-item>
+            <v-list>
+              <v-list-item v-if="esDoctor" prepend-icon="$usuario" title="Mi perfil" to="/mi/perfil" />
 
-            <!-- Solo desarrollo: muestra los límites de todos los elementos -->
-            <v-list-item
-              v-if="dev"
-              prepend-icon="$inspector"
-              title="Inspector"
-              @click="app.inspector = !app.inspector"
-            >
-              <template #append>
-                <v-switch
-                  v-model="app.inspector"
-                  aria-label="Inspector de espacios"
-                  hide-details
-                  @click.stop
-                />
-              </template>
-            </v-list-item>
-          </v-list>
+              <v-list-item
+                :prepend-icon="app.esOscuro() ? '$modoOscuro' : '$modoClaro'"
+                title="Modo oscuro"
+                @click="app.alternarTema()"
+              >
+                <template #append>
+                  <v-switch
+                    aria-label="Modo oscuro"
+                    hide-details
+                    :model-value="app.esOscuro()"
+                    @click.stop
+                    @update:model-value="app.alternarTema()"
+                  />
+                </template>
+              </v-list-item>
 
-          <v-divider />
+              <!-- Solo desarrollo: muestra los límites de todos los elementos -->
+              <v-list-item
+                v-if="dev"
+                prepend-icon="$inspector"
+                title="Inspector"
+                @click="app.inspector = !app.inspector"
+              >
+                <template #append>
+                  <v-switch
+                    v-model="app.inspector"
+                    aria-label="Inspector de espacios"
+                    hide-details
+                    @click.stop
+                  />
+                </template>
+              </v-list-item>
+            </v-list>
 
-          <v-card-text>
-            <btn-primario block prepend-icon="$salir" @click="salir">Cerrar sesión</btn-primario>
-          </v-card-text>
-        </v-card>
-      </v-menu>
+            <v-divider />
+
+            <v-card-text>
+              <btn-primario block prepend-icon="$salir" @click="salir">Cerrar sesión</btn-primario>
+            </v-card-text>
+          </v-card>
+        </v-menu>
+      </div>
     </template>
   </v-app-bar>
 </template>

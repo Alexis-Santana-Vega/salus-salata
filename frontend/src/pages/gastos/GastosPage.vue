@@ -248,8 +248,10 @@
 
             <template #[`item.acciones`]="{ item }">
               <template v-if="aceptaGastos(item.estadoCirugia)">
-                <btn-icono :aria-label="`Editar ${item.concepto}`" icon="$editar" @click="abrir(item)" />
-                <btn-icono :aria-label="`Borrar ${item.concepto}`" icon="$eliminar" @click="baja.pedir(item)" />
+                <div class="d-flex justify-end ga-2">
+                  <btn-icono :aria-label="`Editar ${item.concepto}`" icon="$editar" @click="abrir(item)" />
+                  <btn-icono :aria-label="`Borrar ${item.concepto}`" icon="$eliminar" @click="baja.pedir(item)" />
+                </div>
               </template>
             </template>
           </v-data-table>

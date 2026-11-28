@@ -12,6 +12,7 @@
     :error="error"
     :etiqueta-guardar="esEdicion ? 'Guardar cambios' : 'Guardar equipo'"
     :guardando="guardando"
+    subtitulo="Ficha técnica"
     :titulo="titulo"
     @cancelar="volver"
     @guardar="guardar"

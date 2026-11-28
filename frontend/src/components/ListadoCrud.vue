@@ -111,8 +111,10 @@
         </template>
 
         <template #[`item.acciones`]="{ item }">
-          <btn-icono :aria-label="`Editar ${String((item as Fila)[campoTitulo])}`" icon="$editar" @click.stop="emit('editar', item)" />
-          <btn-icono :aria-label="`${accionBaja ?? 'Eliminar'} ${String((item as Fila)[campoTitulo])}`" icon="$eliminar" @click.stop="emit('eliminar', item)" />
+          <div class="d-flex justify-end ga-2">
+            <btn-icono :aria-label="`Editar ${String((item as Fila)[campoTitulo])}`" icon="$editar" @click.stop="emit('editar', item)" />
+            <btn-icono :aria-label="`${accionBaja ?? 'Eliminar'} ${String((item as Fila)[campoTitulo])}`" icon="$eliminar" @click.stop="emit('eliminar', item)" />
+          </div>
         </template>
 
         <!-- Al paginar u ordenar: skeleton de filas -->

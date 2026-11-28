@@ -8,6 +8,7 @@
     :error="error"
     :etiqueta-guardar="esEdicion ? 'Guardar cambios' : 'Guardar técnico'"
     :guardando="guardando"
+    subtitulo="Personal de apoyo"
     :titulo="titulo"
     @cancelar="volver"
     @guardar="guardar"

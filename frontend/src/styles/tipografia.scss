@@ -52,3 +52,8 @@ h1, h2, h3, h4, h5, h6, p {
   scrollbar-width: thin;
   scrollbar-color: rgba(var(--v-theme-on-surface), .15) transparent;
 }
+
+// Chips: texto semibold.
+.v-chip {
+  font-weight: 600;
+}

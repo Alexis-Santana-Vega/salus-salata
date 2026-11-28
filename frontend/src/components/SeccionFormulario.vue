@@ -7,12 +7,12 @@
   <v-divider v-if="!primera" />
 
   <v-card-text>
-    <div class="d-flex flex-wrap align-center ga-2">
-      <h2 class="text-title-medium">{{ titulo }}</h2>
-      <slot name="extra" />
-    </div>
-
     <v-row>
+      <v-col class="d-flex flex-wrap align-center ga-2" cols="12">
+        <h2 class="text-title-medium">{{ titulo }}</h2>
+        <slot name="extra" />
+      </v-col>
+
       <slot />
     </v-row>
   </v-card-text>

@@ -204,7 +204,7 @@
 
             <template #[`item.folio`]="{ item }">
               <router-link v-if="item.cirugiaId && item.folio" class="text-primary" :to="`/cirugias/${item.cirugiaId}`">{{ item.folio }}</router-link>
-              <template v-else>—</template>
+              <dato v-else vacio="Sin folio" />
             </template>
           </v-data-table>
         </v-fade-transition>
@@ -230,6 +230,7 @@
   import { useRouter } from 'vue-router'
   import { useDisplay } from 'vuetify'
   import { VDialog, VMenu } from 'vuetify/components'
+  import Dato from '@/components/Dato.vue'
   import DialogoEliminar from '@/components/DialogoEliminar.vue'
   import DialogoMovimientoInsumo from '@/components/DialogoMovimientoInsumo.vue'
   import ListadoCrud from '@/components/ListadoCrud.vue'

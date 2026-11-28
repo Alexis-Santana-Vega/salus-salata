@@ -40,8 +40,8 @@
           <v-chip :color="surte(item.surte).color" :text="surte(item.surte).title" />
         </template>
 
-        <template #[`item.contacto`]="{ item }">{{ item.contacto || '—' }}</template>
-        <template #[`item.telefono`]="{ item }">{{ item.telefono || '—' }}</template>
+        <template #[`item.contacto`]="{ item }"><dato vacio="" :valor="item.contacto" /></template>
+        <template #[`item.telefono`]="{ item }"><dato vacio="" :valor="item.telefono" /></template>
         <template #[`item.ligados`]="{ item }">{{ ligados(item) }}</template>
       </listado-crud>
     </v-col>
@@ -63,6 +63,7 @@
   import type { DataTableHeader } from 'vuetify'
   import { computed, ref, shallowRef } from 'vue'
   import { useDisplay } from 'vuetify'
+  import Dato from '@/components/Dato.vue'
   import DialogoEliminar from '@/components/DialogoEliminar.vue'
   import DialogoProveedor from '@/components/DialogoProveedor.vue'
   import ListadoCrud from '@/components/ListadoCrud.vue'

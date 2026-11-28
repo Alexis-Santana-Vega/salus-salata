@@ -22,10 +22,10 @@
     @eliminar="d => pedir(d)"
     @reintentar="cargar"
   >
-    <template #[`item.numero`]="{ item }">{{ item.numero || '—' }}</template>
-    <template #[`item.telPersonal`]="{ item }">{{ item.telPersonal || '—' }}</template>
-    <template #[`item.telConsultorio`]="{ item }">{{ item.telConsultorio || '—' }}</template>
-    <template #[`item.ciudad`]="{ item }">{{ ciudad(item.direccion) || '—' }}</template>
+    <template #[`item.numero`]="{ item }"><dato vacio="" :valor="item.numero" /></template>
+    <template #[`item.telPersonal`]="{ item }"><dato vacio="" :valor="item.telPersonal" /></template>
+    <template #[`item.telConsultorio`]="{ item }"><dato vacio="" :valor="item.telConsultorio" /></template>
+    <template #[`item.ciudad`]="{ item }"><dato vacio="" :valor="ciudad(item.direccion)" /></template>
 
     <template #[`item.acceso`]="{ item }">
       <v-chip v-if="item.usuario" color="success" :text="item.usuario.usuario" />
@@ -45,6 +45,7 @@
 <script lang="ts" setup>
   import type { DataTableHeader } from 'vuetify'
   import { useRouter } from 'vue-router'
+  import Dato from '@/components/Dato.vue'
   import DialogoEliminar from '@/components/DialogoEliminar.vue'
   import ListadoCrud from '@/components/ListadoCrud.vue'
   import { useBaja } from '@/composables/useBaja'

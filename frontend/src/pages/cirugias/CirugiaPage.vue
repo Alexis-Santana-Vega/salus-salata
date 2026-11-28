@@ -61,7 +61,7 @@
             <v-list lines="two">
               <v-list-item v-for="d in informacion" :key="d.etiqueta">
                 <v-list-item-subtitle>{{ d.etiqueta }}</v-list-item-subtitle>
-                <v-list-item-title class="text-wrap">{{ d.valor }}</v-list-item-title>
+                <v-list-item-title class="text-wrap"><dato :valor="d.valor" /></v-list-item-title>
               </v-list-item>
             </v-list>
           </v-card>
@@ -132,8 +132,8 @@
                   <td>{{ e.nombre }} <span class="text-text-muted">· {{ e.clave }}</span></td>
 
                   <template v-if="conMovimientos">
-                    <td>{{ e.entregadoEn ? horaDe(e.entregadoEn) : '—' }}</td>
-                    <td>{{ e.devueltoEn ? horaDe(e.devueltoEn) : '—' }}</td>
+                    <td><dato vacio="Sin registro" :valor="e.entregadoEn ? horaDe(e.entregadoEn) : ''" /></td>
+                    <td><dato vacio="Sin registro" :valor="e.devueltoEn ? horaDe(e.devueltoEn) : ''" /></td>
                   </template>
                 </tr>
               </tbody>
@@ -281,8 +281,8 @@
                 <tr v-for="f in filasCotizacion" :key="f.clave">
                   <td>{{ f.descripcion }}</td>
                   <td class="text-text-secondary">{{ f.calculo }}</td>
-                  <td class="text-end">{{ f.inicial === null ? '—' : moneda(f.inicial) }}</td>
-                  <td v-if="final" class="text-end">{{ f.final === null ? '—' : moneda(f.final) }}</td>
+                  <td class="text-end"><dato vacio="Sin monto" :valor="f.inicial === null ? '' : moneda(f.inicial)" /></td>
+                  <td v-if="final" class="text-end"><dato vacio="Sin monto" :valor="f.final === null ? '' : moneda(f.final)" /></td>
                 </tr>
 
                 <tr>
@@ -390,6 +390,7 @@
   import { useDisplay } from 'vuetify'
   import GastosCirugia from '@/components/cirugia/GastosCirugia.vue'
   import ResumenEconomico from '@/components/cirugia/ResumenEconomico.vue'
+  import Dato from '@/components/Dato.vue'
   import ErrorPagina from '@/components/ErrorPagina.vue'
   import EstadoVacio from '@/components/EstadoVacio.vue'
   import PageHeader from '@/components/PageHeader.vue'
@@ -455,7 +456,7 @@
       { etiqueta: 'Fecha y horario de la cirugía', valor: `${fechaLarga(x.fecha)} · ${horario(x.inicio, x.fin)}` },
       { etiqueta: 'Entrega → devolución', valor: `${hora(x.entrega)} → ${hora(x.devolucion)} · ventana de ${duracion(x.minutosRenta)} · se cobran ${x.horasCobro} h` },
       { etiqueta: 'Personal', valor: personal || 'Sin personal asignado' },
-      { etiqueta: 'Programada por', valor: programo || '—' },
+      { etiqueta: 'Programada por', valor: programo },
     ]
     if (x.cerradaEn) {
       filas.push({ etiqueta: 'Cerrada', valor: fechaHora(x.cerradaEn) })

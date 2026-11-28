@@ -13,6 +13,7 @@
     :error="error"
     :etiqueta-guardar="esEdicion ? 'Guardar cambios' : 'Crear usuario'"
     :guardando="guardando"
+    subtitulo="Cuenta"
     :titulo="titulo"
     @cancelar="volver"
     @guardar="guardar"

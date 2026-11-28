@@ -115,7 +115,7 @@
 
               <template #[`item.reserva`]="{ item }">
                 <v-btn v-if="item.proximaReserva" :to="`/cirugias/${item.proximaReserva.cirugiaId}`">{{ reserva(item) }}</v-btn>
-                <template v-else>—</template>
+                <dato v-else vacio="Sin reserva" />
               </template>
             </v-data-table>
           </v-fade-transition>
@@ -216,6 +216,7 @@
   import type { VForm } from 'vuetify/components'
   import { computed, onMounted, reactive, ref, shallowRef, useId } from 'vue'
   import { useDisplay } from 'vuetify'
+  import Dato from '@/components/Dato.vue'
   import EstadoVacio from '@/components/EstadoVacio.vue'
   import PageHeader from '@/components/PageHeader.vue'
   import TarjetaMetrica from '@/components/TarjetaMetrica.vue'

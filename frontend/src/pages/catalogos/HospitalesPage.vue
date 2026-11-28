@@ -22,9 +22,9 @@
     @eliminar="h => pedir(h)"
     @reintentar="cargar"
   >
-    <template #[`item.ciudad`]="{ item }">{{ ciudad(item.direccion) || '—' }}</template>
-    <template #[`item.telefono`]="{ item }">{{ item.telefono || '—' }}</template>
-    <template #[`item.contacto`]="{ item }">{{ item.contactos[0]?.nombre || '—' }}</template>
+    <template #[`item.ciudad`]="{ item }"><dato vacio="" :valor="ciudad(item.direccion)" /></template>
+    <template #[`item.telefono`]="{ item }"><dato vacio="" :valor="item.telefono" /></template>
+    <template #[`item.contacto`]="{ item }"><dato vacio="" :valor="item.contactos[0]?.nombre" /></template>
   </listado-crud>
 
   <dialogo-eliminar
@@ -39,6 +39,7 @@
 <script lang="ts" setup>
   import type { DataTableHeader } from 'vuetify'
   import { useRouter } from 'vue-router'
+  import Dato from '@/components/Dato.vue'
   import DialogoEliminar from '@/components/DialogoEliminar.vue'
   import ListadoCrud from '@/components/ListadoCrud.vue'
   import { useBaja } from '@/composables/useBaja'

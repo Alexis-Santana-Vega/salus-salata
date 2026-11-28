@@ -8,8 +8,8 @@
 <template>
   <v-row align="center">
     <v-col cols="12" sm>
-      <h1 :class="mobile ? 'text-headline-small' : 'text-headline-medium'">{{ titulo }}</h1>
-      <p v-if="subtitulo" class="text-body-large text-text-muted">{{ subtitulo }}</p>
+      <h1 :class="mobile ? 'text-headline-medium' : 'text-headline-large'">{{ titulo }}</h1>
+      <p v-if="subtitulo" class="text-body-medium text-text-muted">{{ subtitulo }}</p>
     </v-col>
 
     <v-col v-if="$slots.acciones" class="d-flex flex-column flex-sm-row" cols="12" sm="auto">
