@@ -9,20 +9,19 @@
   <error-pagina v-if="noEncontrado" codigo="404" />
 
   <template v-else>
-    <v-breadcrumbs :items="[{ title: 'Cirugías', to: '/cirugias' }, { title: c?.folio ?? 'Ficha' }]" />
-
     <v-skeleton-loader v-if="cargando" type="heading, text, card, card" />
 
-    <v-empty-state
+    <estado-vacio
       v-else-if="error || !c"
       icon="$sinConexion"
+      pagina
       :text="error"
-      title="No pudimos cargar la cirugía"
+      title="No se pudo cargar la cirugía"
     >
       <template #actions>
-        <btn-primario @click="cargar">Reintentar</btn-primario>
+        <v-btn prepend-icon="$reintentar" @click="cargar">Reintentar</v-btn>
       </template>
-    </v-empty-state>
+    </estado-vacio>
 
     <template v-else>
       <page-header
@@ -56,7 +55,7 @@
         <v-col cols="12" md="7">
           <v-card class="h-100">
             <v-card-item>
-              <h2 class="text-title-large font-weight-semibold">Información de la cirugía</h2>
+              <h2 class="text-title-large">Información de la cirugía</h2>
             </v-card-item>
 
             <v-list lines="two">
@@ -77,7 +76,7 @@
               </template>
 
               <div class="d-flex flex-wrap align-center ga-2">
-                <h2 class="text-title-large font-weight-semibold">{{ c.hospital.nombre }}</h2>
+                <h2 class="text-title-large">{{ c.hospital.nombre }}</h2>
                 <v-chip :text="c.hospital.clave" />
               </div>
             </v-card-item>
@@ -101,7 +100,7 @@
           <v-card class="h-100">
             <v-card-item>
               <div class="d-flex flex-wrap align-center ga-2">
-                <h2 class="text-title-large font-weight-semibold">Equipo</h2>
+                <h2 class="text-title-large">Equipo</h2>
                 <v-chip color="primary" :text="unidades(c.equipos.length)" />
               </div>
             </v-card-item>
@@ -126,7 +125,7 @@
               <tbody>
                 <tr v-for="e in c.equipos" :key="e.id">
                   <td>
-                    <span v-if="e.unidadClave" class="font-weight-medium">{{ e.unidadClave }}</span>
+                    <span v-if="e.unidadClave" class="text-title-small">{{ e.unidadClave }}</span>
                     <v-chip v-else color="error" text="Sin unidad" />
                   </td>
 
@@ -147,7 +146,7 @@
           <v-card class="h-100">
             <v-card-item>
               <div class="d-flex flex-wrap align-center ga-2">
-                <h2 class="text-title-large font-weight-semibold">Insumos</h2>
+                <h2 class="text-title-large">Insumos</h2>
                 <v-chip color="primary" :text="piezas(totalPiezas)" />
               </div>
             </v-card-item>
@@ -172,14 +171,14 @@
                   <td>{{ n.descripcion }} <span class="text-text-muted">· {{ n.clave }}</span></td>
                   <td class="text-end">{{ entero(n.piezas) }}</td>
                   <td class="text-end">{{ entero(n.retornados ?? 0) }}</td>
-                  <td class="text-end font-weight-medium">{{ entero(consumidas(n)) }}</td>
+                  <td class="text-end text-title-small">{{ entero(consumidas(n)) }}</td>
                 </tr>
 
                 <tr>
-                  <td class="font-weight-semibold">Total</td>
-                  <td class="text-end font-weight-semibold">{{ entero(totalPiezas) }}</td>
-                  <td class="text-end font-weight-semibold">{{ entero(totalRetornadas) }}</td>
-                  <td class="text-end font-weight-semibold">{{ entero(totalPiezas - totalRetornadas) }}</td>
+                  <td class="text-title-small">Total</td>
+                  <td class="text-end text-title-small">{{ entero(totalPiezas) }}</td>
+                  <td class="text-end text-title-small">{{ entero(totalRetornadas) }}</td>
+                  <td class="text-end text-title-small">{{ entero(totalPiezas - totalRetornadas) }}</td>
                 </tr>
               </tbody>
             </v-table>
@@ -199,8 +198,8 @@
                 </tr>
 
                 <tr>
-                  <td class="font-weight-semibold">Total</td>
-                  <td class="text-end font-weight-semibold">{{ entero(totalPiezas) }}</td>
+                  <td class="text-title-small">Total</td>
+                  <td class="text-end text-title-small">{{ entero(totalPiezas) }}</td>
                 </tr>
               </tbody>
             </v-table>
@@ -211,7 +210,7 @@
         <v-col v-if="pasos.length > 0" cols="12" md="5">
           <v-card class="h-100">
             <v-card-item>
-              <h2 class="text-title-large font-weight-semibold">Entrega y devolución</h2>
+              <h2 class="text-title-large">Entrega y devolución</h2>
               <p class="text-body-small text-text-muted">Se revisan en su propia vista.</p>
             </v-card-item>
 
@@ -229,7 +228,7 @@
                   <p v-if="p.detalle" class="text-body-small">{{ p.detalle }}</p>
 
                   <div v-if="p.ver">
-                    <v-btn :color="p.color" prepend-icon="$revision" size="small" :to="`/entregas/${c.id}/${p.etapa}`">Ver lo revisado</v-btn>
+                    <v-btn :color="p.color" prepend-icon="$revision" :to="`/entregas/${c.id}/${p.etapa}`">Ver lo revisado</v-btn>
                   </div>
 
                   <btn-primario
@@ -253,19 +252,19 @@
           <v-card class="h-100">
             <v-card-item>
               <div class="d-flex flex-wrap align-center justify-space-between ga-2">
-                <h2 class="text-title-large font-weight-semibold">{{ final ? 'Cotización' : 'Cotización inicial' }}</h2>
+                <h2 class="text-title-large">{{ final ? 'Cotización' : 'Cotización inicial' }}</h2>
 
                 <div v-if="final" class="d-flex flex-wrap align-center ga-4">
                   <span class="text-body-medium text-text-muted">Inicial {{ moneda(c.cotizacionInicial.total) }}</span>
-                  <span class="text-headline-small font-weight-semibold text-primary">Final {{ moneda(final.total) }} MXN</span>
+                  <span class="text-headline-small text-primary">Final {{ moneda(final.total) }} MXN</span>
                 </div>
 
-                <span v-else class="text-headline-small font-weight-semibold text-primary">{{ moneda(c.cotizacionInicial.total) }} MXN</span>
+                <span v-else class="text-headline-small text-primary">{{ moneda(c.cotizacionInicial.total) }} MXN</span>
               </div>
             </v-card-item>
 
             <v-card-text v-if="filasCotizacion.length === 0">
-              <p class="text-body-medium text-text-muted">Sin conceptos: la cirugía no lleva equipo ni insumos.</p>
+              <p class="text-body-medium text-text-muted">Sin conceptos.</p>
             </v-card-text>
 
             <v-table v-else>
@@ -287,9 +286,9 @@
                 </tr>
 
                 <tr>
-                  <td class="font-weight-semibold" colspan="2">Total</td>
-                  <td class="text-end font-weight-semibold">{{ moneda(c.cotizacionInicial.total) }}</td>
-                  <td v-if="final" class="text-end font-weight-semibold">{{ moneda(final.total) }}</td>
+                  <td class="text-title-small" colspan="2">Total</td>
+                  <td class="text-end text-title-small">{{ moneda(c.cotizacionInicial.total) }}</td>
+                  <td v-if="final" class="text-end text-title-small">{{ moneda(final.total) }}</td>
                 </tr>
               </tbody>
             </v-table>
@@ -301,6 +300,15 @@
             </v-card-text>
           </v-card>
         </v-col>
+
+        <!-- Gastos ligados y resumen económico (Fase 7) -->
+        <v-col cols="12" md="7">
+          <gastos-cirugia :cirugia="c" @cambio="recargar" />
+        </v-col>
+
+        <v-col v-if="c.economico" cols="12" md="5">
+          <resumen-economico :economico="c.economico" />
+        </v-col>
       </v-row>
 
       <!-- Móvil: acción principal fija abajo -->
@@ -310,7 +318,6 @@
           :disabled="trabajando"
           :loading="trabajando"
           :prepend-icon="principal.icono"
-          size="large"
           @click="ejecutar"
         >
           {{ trabajando ? 'Cargando' : principal.texto }}
@@ -381,7 +388,10 @@
   import { computed, ref, shallowRef, watch } from 'vue'
   import { useRoute, useRouter } from 'vue-router'
   import { useDisplay } from 'vuetify'
+  import GastosCirugia from '@/components/cirugia/GastosCirugia.vue'
+  import ResumenEconomico from '@/components/cirugia/ResumenEconomico.vue'
   import ErrorPagina from '@/components/ErrorPagina.vue'
+  import EstadoVacio from '@/components/EstadoVacio.vue'
   import PageHeader from '@/components/PageHeader.vue'
   import { ApiError } from '@/services/api'
   import { calculo, type Cirugia, cirugias, type Concepto, estado, nombreDe, type RefCatalogo } from '@/services/cirugias'
@@ -413,7 +423,7 @@
       if (error_ instanceof ApiError && error_.status === 404) {
         noEncontrado.value = true
       } else {
-        error.value = error_ instanceof ApiError ? error_.mensaje : 'Algo salió mal. Intenta de nuevo.'
+        error.value = error_ instanceof ApiError ? error_.mensaje : 'Algo salió mal. Reintente.'
       }
     } finally {
       cargando.value = false
@@ -421,6 +431,16 @@
   }
 
   watch(() => route.params.id, cargar, { immediate: true })
+
+  // Tras registrar, editar o borrar un gasto: cotización y resumen al día sin
+  // volver al skeleton.
+  async function recargar () {
+    try {
+      c.value = await cirugias.obtener(route.params.id as string)
+    } catch (error_) {
+      avisos.error(error_ instanceof ApiError ? error_.mensaje : 'Algo salió mal. Reintente.')
+    }
+  }
 
   const informacion = computed(() => {
     const x = c.value
@@ -462,16 +482,30 @@
     if (!x) {
       return []
     }
-    const clave = (k: Concepto) => `${k.tipo}:${k.equipoId ?? k.insumoId ?? k.descripcion}`
-    const finales = new Map((final.value?.conceptos ?? []).map(k => [clave(k), k]))
-    const filas = x.cotizacionInicial.conceptos.map(k => {
-      const f = finales.get(clave(k))
-      finales.delete(clave(k))
+    // Los gastos cobrables (GASTO) no traen id: dos con el mismo concepto se
+    // distinguen por su orden.
+    const claves = (xs: Concepto[]) => {
+      const vistos = new Map<string, number>()
+      return xs.map(k => {
+        const base = `${k.tipo}:${k.equipoId ?? k.insumoId ?? k.descripcion}`
+        const n = vistos.get(base) ?? 0
+        vistos.set(base, n + 1)
+        return `${base}#${n}`
+      })
+    }
+    const conceptosFinal = final.value?.conceptos ?? []
+    const clavesFinal = claves(conceptosFinal)
+    const finales = new Map(conceptosFinal.map((k, i) => [clavesFinal[i]!, k]))
+    const clavesInicial = claves(x.cotizacionInicial.conceptos)
+    const filas = x.cotizacionInicial.conceptos.map((k, i) => {
+      const clave = clavesInicial[i]!
+      const f = finales.get(clave)
+      finales.delete(clave)
       // Insumo que regresó: "3 − 1 retornadas = 2 piezas × $350.00".
       const texto = f && k.unidad === 'PIEZA' && f.cantidad !== k.cantidad
         ? `${k.cantidad} − ${k.cantidad - f.cantidad} retornadas = ${calculo(f, moneda, x.horasCobro)}`
         : calculo(k, moneda, x.horasCobro)
-      return { clave: clave(k), descripcion: k.descripcion, calculo: texto, inicial: k.importe as number | null, final: f ? f.importe : null }
+      return { clave, descripcion: k.descripcion, calculo: texto, inicial: k.importe as number | null, final: f ? f.importe : null }
     })
     for (const [k, f] of finales) {
       filas.push({ clave: k, descripcion: f.descripcion, calculo: calculo(f, moneda, x.horasCobro), inicial: null, final: f.importe })
@@ -640,7 +674,7 @@
       await entregas.iniciar(x.id, etapa)
       router.push(destino)
     } catch (error_) {
-      avisos.error(error_ instanceof ApiError ? error_.mensaje : 'Algo salió mal. Intenta de nuevo.')
+      avisos.error(error_ instanceof ApiError ? error_.mensaje : 'Algo salió mal. Reintente.')
       if (error_ instanceof ApiError && error_.status === 409) {
         cargar() // el estado cambió en otro lado
       }
@@ -658,7 +692,7 @@
       c.value = await entregas.cerrar(c.value.id)
       avisos.exito(`Cirugía ${c.value.folio} cerrada`)
     } catch (error_) {
-      avisos.error(error_ instanceof ApiError ? error_.mensaje : 'Algo salió mal. Intenta de nuevo.')
+      avisos.error(error_ instanceof ApiError ? error_.mensaje : 'Algo salió mal. Reintente.')
     } finally {
       trabajando.value = false
       cerrarAbierto.value = false
@@ -697,7 +731,7 @@
       c.value = await cirugias.cancelar(c.value.id)
       avisos.exito(`Cirugía ${c.value.folio} cancelada`)
     } catch (error_) {
-      avisos.error(error_ instanceof ApiError ? error_.mensaje : 'Algo salió mal. Intenta de nuevo.')
+      avisos.error(error_ instanceof ApiError ? error_.mensaje : 'Algo salió mal. Reintente.')
     } finally {
       cancelando.value = false
       cancelarAbierto.value = false

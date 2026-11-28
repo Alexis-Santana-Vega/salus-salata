@@ -16,12 +16,12 @@
 
       <v-card-text class="d-flex flex-column ga-4">
         <p class="text-body-medium text-text-secondary">
-          Compártela con {{ nombre }} por un medio seguro. Solo se muestra esta vez: al cerrar ya no podrás verla.
+          Contraseña temporal de {{ nombre }}. Se muestra solo esta vez.
         </p>
 
         <v-text-field
           :counter="false"
-          hint="Al entrar, el sistema le pedirá cambiarla."
+          hint="Debe cambiarla al entrar"
           label="Contraseña temporal"
           :model-value="contrasena"
           persistent-hint
@@ -56,7 +56,7 @@
       await navigator.clipboard.writeText(props.contrasena)
       avisos.exito('Contraseña copiada')
     } catch {
-      avisos.error('No pudimos copiarla. Selecciónala y cópiala a mano.')
+      avisos.error('No se pudo copiar. Cópiela manualmente.')
     }
   }
 

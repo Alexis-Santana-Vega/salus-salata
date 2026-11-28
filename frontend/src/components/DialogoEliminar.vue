@@ -22,7 +22,7 @@
         <v-btn :disabled="eliminando" @click="abierto = false">Cancelar</v-btn>
 
         <btn-peligro :disabled="eliminando" :loading="eliminando" @click="emit('confirmar')">
-          {{ eliminando ? 'Cargando' : 'Eliminar' }}
+          {{ eliminando ? 'Cargando' : (accion ?? 'Eliminar') }}
         </btn-peligro>
       </v-card-actions>
     </v-card>
@@ -30,7 +30,7 @@
 </template>
 
 <script lang="ts" setup>
-  defineProps<{ titulo: string, texto: string, eliminando: boolean }>()
+  defineProps<{ titulo: string, texto: string, eliminando: boolean, accion?: string }>() // accion: texto del botón ("Desactivar")
   const emit = defineEmits<{ confirmar: [] }>()
   const abierto = defineModel<boolean>({ required: true })
 </script>

@@ -5,7 +5,7 @@
   van arriba en su propia sección. Web: lista; móvil: tarjetas.
 -->
 <template>
-  <page-header subtitulo="Elige una para abrir su revisión." titulo="Entregas y devoluciones" />
+  <page-header subtitulo="Movimientos del día" titulo="Entregas y devoluciones" />
 
   <v-row>
     <v-col cols="12">
@@ -33,19 +33,19 @@
         <v-skeleton-loader v-if="cargando" :type="mobile ? 'list-item-three-line@4' : 'list-item-two-line@5'" />
 
         <v-fade-transition v-else mode="out-in">
-          <v-empty-state
+          <estado-vacio
             v-if="error"
             key="error"
             icon="$sinConexion"
             :text="error"
-            title="No pudimos cargar las entregas y devoluciones"
+            title="No se pudo cargar las entregas y devoluciones"
           >
             <template #actions>
-              <btn-primario @click="cargar">Reintentar</btn-primario>
+              <v-btn prepend-icon="$reintentar" @click="cargar">Reintentar</v-btn>
             </template>
-          </v-empty-state>
+          </estado-vacio>
 
-          <v-empty-state
+          <estado-vacio
             v-else-if="grupos.length === 0"
             key="vacio"
             icon="$entregas"
@@ -62,12 +62,12 @@
                 <v-card v-for="m in g.items" :key="clave(m)">
                   <v-card-item>
                     <div class="d-flex flex-wrap align-center ga-2">
-                      <span class="text-title-medium font-weight-semibold">{{ hora(m.hora) }}</span>
+                      <span class="text-title-medium">{{ hora(m.hora) }}</span>
                       <v-chip :color="TIPOS[m.tipo].color" :text="TIPOS[m.tipo].title" />
                       <v-chip v-if="m.atrasada" color="error" prepend-icon="$atrasada" text="Atrasada" />
                     </div>
 
-                    <v-card-title class="text-wrap text-body-large font-weight-medium">{{ m.folio }} · {{ m.procedimiento }}</v-card-title>
+                    <v-card-title class="text-wrap text-title-small">{{ m.folio }} · {{ m.procedimiento }}</v-card-title>
                     <v-card-subtitle class="text-wrap">{{ subtitulo(m) }}</v-card-subtitle>
                   </v-card-item>
 
@@ -77,13 +77,12 @@
                       block
                       :disabled="accion(m).deshabilitado || iniciando !== ''"
                       :loading="iniciando === clave(m)"
-                      size="large"
                       @click="abrir(m)"
                     >
                       {{ iniciando === clave(m) ? 'Cargando' : accion(m).texto }}
                     </btn-primario>
 
-                    <v-btn v-else block size="large" @click="abrir(m)">{{ accion(m).texto }}</v-btn>
+                    <v-btn v-else block @click="abrir(m)">{{ accion(m).texto }}</v-btn>
                   </v-card-actions>
                 </v-card>
               </v-card-text>
@@ -93,12 +92,12 @@
                 <v-list-item v-for="m in g.items" :key="clave(m)">
                   <template #prepend>
                     <div class="d-flex align-center ga-4">
-                      <span class="text-title-medium font-weight-semibold">{{ hora(m.hora) }}</span>
+                      <span class="text-title-medium">{{ hora(m.hora) }}</span>
                       <v-chip :color="TIPOS[m.tipo].color" :text="TIPOS[m.tipo].title" />
                     </div>
                   </template>
 
-                  <v-list-item-title class="text-wrap font-weight-medium">{{ m.folio }} · {{ m.procedimiento }}</v-list-item-title>
+                  <v-list-item-title class="text-wrap text-title-small">{{ m.folio }} · {{ m.procedimiento }}</v-list-item-title>
 
                   <v-list-item-subtitle class="text-wrap">
                     <v-chip v-if="m.atrasada" color="error" prepend-icon="$atrasada" text="Atrasada" />
@@ -131,6 +130,7 @@
   import { computed, ref, shallowRef, watch } from 'vue'
   import { useRoute, useRouter } from 'vue-router'
   import { useDisplay } from 'vuetify'
+  import EstadoVacio from '@/components/EstadoVacio.vue'
   import PageHeader from '@/components/PageHeader.vue'
   import { ApiError } from '@/services/api'
   import { entregas, etapaDe, type MovimientoDia, SITUACIONES, TIPOS } from '@/services/entregas'
@@ -178,7 +178,7 @@
     } catch (error_) {
       if (mio === turno) {
         items.value = []
-        error.value = error_ instanceof ApiError ? error_.mensaje : 'Algo salió mal. Intenta de nuevo.'
+        error.value = error_ instanceof ApiError ? error_.mensaje : 'Algo salió mal. Reintente.'
       }
     } finally {
       if (mio === turno) {
@@ -253,7 +253,7 @@
       await entregas.iniciar(m.cirugiaId, etapa)
       router.push(destino)
     } catch (error_) {
-      avisos.error(error_ instanceof ApiError ? error_.mensaje : 'Algo salió mal. Intenta de nuevo.')
+      avisos.error(error_ instanceof ApiError ? error_.mensaje : 'Algo salió mal. Reintente.')
       cargar() // pudo cambiar en otro dispositivo
     } finally {
       iniciando.value = ''

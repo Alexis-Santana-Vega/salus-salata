@@ -2,6 +2,7 @@
  * Cirugías (docs/09 › Cirugías). No usa crearRecurso: el listado va por
  * cursor y hay acciones propias (vista previa, cancelación).
  */
+import type { Gasto } from './gastos'
 import { api } from './api'
 
 // Solo los 5 estados del negocio + Cancelada (colores del tema).
@@ -31,11 +32,11 @@ export function nombreDe (r: RefCatalogo) {
 }
 
 export interface Concepto {
-  tipo: 'EQUIPO' | 'INSUMO'
+  tipo: 'EQUIPO' | 'INSUMO' | 'GASTO' // GASTO: gasto cobrable (cantidad 1, unidad SERVICIO)
   equipoId?: string | null
   insumoId?: string | null
   descripcion: string
-  unidad: 'HORA' | 'PIEZA'
+  unidad: 'HORA' | 'PIEZA' | 'SERVICIO'
   cantidad: number
   precioUnitario: number
   importe: number
@@ -103,6 +104,19 @@ export interface Cirugia {
   creadoPor: RefCatalogo
   creadoEn: string
   actualizadoEn: string
+  aceptaGastos: boolean // Programada o En entrega
+  gastos: Gasto[]
+  economico: Economico | null
+}
+
+// Resumen económico de la ficha: cotización (final si existe, si no inicial;
+// ya con los cobrables), gastos y ganancia = cotización − todos los gastos.
+export interface Economico {
+  cotizacion: number
+  gastos: number
+  cobrables: number
+  ganancia: number
+  tipo: 'ESTIMADA' | 'NETA'
 }
 
 // Inicio y confirmación de una etapa (fechas-hora ISO 8601). `persona` es
@@ -204,6 +218,9 @@ export function normalizarCirugia (c: Cirugia): Cirugia {
     insumos: lista(c.insumos),
     cotizacionInicial: normalizarCotizacion(c.cotizacionInicial),
     cotizacionFinal: c.cotizacionFinal ? normalizarCotizacion(c.cotizacionFinal) : null,
+    aceptaGastos: c.aceptaGastos === true,
+    gastos: lista(c.gastos),
+    economico: c.economico ?? null,
     momentoEntrega: momento(crudo.registroEntrega ?? objeto(crudo.entrega), 'recibe'),
     momentoDevolucion: momento(crudo.registroDevolucion ?? objeto(crudo.devolucion), 'entrega'),
   }
@@ -248,6 +265,9 @@ export const cirugias = {
 // Equipo: cantidad = horas de cobro × unidades. "6 h × $800.00/h" o
 // "2 unidades × 6 h × $800.00/h"; insumo: "2 piezas × $350.00".
 export function calculo (c: Concepto, moneda: (n: number) => string, horas: number) {
+  if (c.tipo === 'GASTO') {
+    return 'Gasto cobrable'
+  }
   if (c.unidad === 'HORA') {
     const n = horas > 0 ? c.cantidad / horas : 1
     const por = Number.isInteger(n) && n > 1 ? `${n} unidades × ${horas} h` : `${c.cantidad} h`

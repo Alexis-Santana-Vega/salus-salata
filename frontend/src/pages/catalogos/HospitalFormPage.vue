@@ -8,8 +8,6 @@
     :error="error"
     :etiqueta-guardar="esEdicion ? 'Guardar cambios' : 'Guardar hospital'"
     :guardando="guardando"
-    :migas="[{ title: 'Catálogos', to: '/catalogos/hospitales' }, { title: titulo }]"
-    subtitulo="Destino de la renta. Su ubicación y contactos aparecen en la ficha de cada cirugía."
     :titulo="titulo"
     @cancelar="volver"
     @guardar="guardar"
@@ -18,7 +16,7 @@
       <v-btn :block="mobile" color="error" prepend-icon="$eliminar" @click="pedirBaja({ id: id! })">Eliminar</v-btn>
     </template>
 
-    <seccion-formulario ayuda="La clave se genera al guardar con el estado de la colonia (HGO-001)." primera titulo="Datos generales">
+    <seccion-formulario primera titulo="Datos generales">
       <v-col v-if="esEdicion" cols="12" md="3">
         <campo-generado label="Clave" :valor="datos.clave" />
       </v-col>
@@ -49,7 +47,7 @@
       </v-col>
     </seccion-formulario>
 
-    <seccion-formulario ayuda="Escribe el C.P. y elige la colonia: el municipio y el estado se llenan solos. La liga del mapa se muestra al equipo que entrega." titulo="Ubicación">
+    <seccion-formulario titulo="Ubicación">
       <campos-direccion v-model="datos.direccion" :errores="errores" obligatoria @limpiar="limpiarError" />
 
       <v-col cols="6" md="3">
@@ -93,7 +91,7 @@
       </v-col>
     </seccion-formulario>
 
-    <seccion-formulario ayuda="Personas en sitio para coordinar la entrega y la devolución." titulo="Contactos">
+    <seccion-formulario titulo="Contactos">
       <template v-for="(c, i) in datos.contactos" :key="i">
         <v-col cols="12" md="5">
           <v-text-field

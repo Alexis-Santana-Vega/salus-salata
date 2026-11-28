@@ -8,20 +8,19 @@
   <error-pagina v-if="noEncontrado" codigo="404" />
 
   <template v-else>
-    <v-breadcrumbs :items="[{ title: 'Mi agenda', to: '/' }, { title: c?.folio ?? 'Cirugía' }]" />
-
     <v-skeleton-loader v-if="cargando" type="heading, text, card, card" />
 
-    <v-empty-state
+    <estado-vacio
       v-else-if="error || !c"
       icon="$sinConexion"
+      pagina
       :text="error"
-      title="No pudimos cargar la cirugía"
+      title="No se pudo cargar la cirugía"
     >
       <template #actions>
-        <btn-primario @click="cargar">Reintentar</btn-primario>
+        <v-btn prepend-icon="$reintentar" @click="cargar">Reintentar</v-btn>
       </template>
-    </v-empty-state>
+    </estado-vacio>
 
     <template v-else>
       <page-header
@@ -41,7 +40,7 @@
         <v-col cols="12" md="7">
           <v-card class="h-100">
             <v-card-item>
-              <h2 class="text-title-large font-weight-semibold">Fecha y horario</h2>
+              <h2 class="text-title-large">Fecha y horario</h2>
             </v-card-item>
 
             <v-list lines="two">
@@ -61,7 +60,7 @@
                 <v-avatar color="primary" icon="$hospital" variant="tonal" />
               </template>
 
-              <h2 class="text-title-large font-weight-semibold">{{ c.hospital.nombre }}</h2>
+              <h2 class="text-title-large">{{ c.hospital.nombre }}</h2>
             </v-card-item>
 
             <v-list lines="two">
@@ -106,6 +105,7 @@
   import { useRoute } from 'vue-router'
   import { useDisplay } from 'vuetify'
   import ErrorPagina from '@/components/ErrorPagina.vue'
+  import EstadoVacio from '@/components/EstadoVacio.vue'
   import PageHeader from '@/components/PageHeader.vue'
   import CotizacionDoctor from '@/components/portal/CotizacionDoctor.vue'
   import MaterialDoctor from '@/components/portal/MaterialDoctor.vue'
@@ -132,7 +132,7 @@
       if (error_ instanceof ApiError && error_.status === 404) {
         noEncontrado.value = true
       } else {
-        error.value = error_ instanceof ApiError ? error_.mensaje : 'Algo salió mal. Intenta de nuevo.'
+        error.value = error_ instanceof ApiError ? error_.mensaje : 'Algo salió mal. Reintente.'
       }
     } finally {
       cargando.value = false

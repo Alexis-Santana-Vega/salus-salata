@@ -7,13 +7,28 @@
 -->
 <template>
   <v-card>
-    <v-card-text>
+    <v-card-text :class="{ 'd-flex flex-column ga-4': $slots.activos }">
+      <div v-if="$slots.filtros" class="d-flex align-center ga-2">
+        <campo-busqueda
+          v-model="busqueda"
+          :aria-label="placeholder"
+          clearable
+          :placeholder="placeholder"
+        />
+
+        <slot name="filtros" />
+      </div>
+
       <campo-busqueda
+        v-else
         v-model="busqueda"
         :aria-label="placeholder"
         clearable
         :placeholder="placeholder"
       />
+
+      <!-- Chips de filtros activos (listados con filtros) -->
+      <slot name="activos" />
     </v-card-text>
 
     <!-- Primera carga: un solo skeleton para todo el contenido -->
@@ -21,33 +36,45 @@
 
     <v-fade-transition v-else mode="out-in">
       <!-- Error al consultar -->
-      <v-empty-state
+      <estado-vacio
         v-if="error"
         key="error"
         icon="$sinConexion"
         :text="error"
-        title="No pudimos cargar la información"
+        title="No se pudo cargar la información"
       >
         <template #actions>
-          <btn-primario :disabled="cargando" :loading="cargando" @click="emit('reintentar')">
+          <v-btn :disabled="cargando" :loading="cargando" prepend-icon="$reintentar" @click="emit('reintentar')">
             {{ cargando ? 'Cargando' : 'Reintentar' }}
-          </btn-primario>
+          </v-btn>
         </template>
-      </v-empty-state>
+      </estado-vacio>
 
       <!-- Sin registros o sin coincidencias -->
-      <v-empty-state
+      <estado-vacio
+        v-else-if="total === 0 && hayFiltros"
+        key="filtros"
+        icon="$sinResultados"
+        text="Pruebe con otra palabra o quite los filtros aplicados."
+        title="Sin coincidencias"
+      >
+        <template #actions>
+          <v-btn prepend-icon="$limpiar" @click="busqueda = ''; emit('limpiar')">Limpiar filtros</v-btn>
+        </template>
+      </estado-vacio>
+
+      <estado-vacio
         v-else-if="total === 0"
         key="vacio"
         :icon="hayBusqueda ? '$sinResultados' : '$vacio'"
-        :text="hayBusqueda ? 'Prueba con otra palabra.' : textoVacio"
+        :text="hayBusqueda ? 'Pruebe con otra búsqueda.' : textoVacio"
         :title="hayBusqueda ? `Sin coincidencias para “${busqueda.trim()}”` : tituloVacio"
       >
         <template #actions>
           <v-btn v-if="hayBusqueda" prepend-icon="$limpiar" @click="busqueda = ''">Limpiar búsqueda</v-btn>
           <btn-primario v-else-if="nuevo" prepend-icon="$agregar" :to="nuevo.to">{{ nuevo.texto }}</btn-primario>
         </template>
-      </v-empty-state>
+      </estado-vacio>
 
       <!-- Móvil: tarjetas -->
       <div v-else-if="mobile" key="movil">
@@ -85,7 +112,7 @@
 
         <template #[`item.acciones`]="{ item }">
           <btn-icono :aria-label="`Editar ${String((item as Fila)[campoTitulo])}`" icon="$editar" @click.stop="emit('editar', item)" />
-          <btn-icono :aria-label="`Eliminar ${String((item as Fila)[campoTitulo])}`" icon="$eliminar" @click.stop="emit('eliminar', item)" />
+          <btn-icono :aria-label="`${accionBaja ?? 'Eliminar'} ${String((item as Fila)[campoTitulo])}`" icon="$eliminar" @click.stop="emit('eliminar', item)" />
         </template>
 
         <!-- Al paginar u ordenar: skeleton de filas -->
@@ -102,6 +129,7 @@
   import type { DataTableHeader } from 'vuetify'
   import { computed, useSlots } from 'vue'
   import { useDisplay } from 'vuetify'
+  import EstadoVacio from '@/components/EstadoVacio.vue'
 
   type Fila = Record<string, unknown> & { id: string }
 
@@ -120,6 +148,8 @@
     textoVacio: string
     nuevo?: { texto: string, to: string }
     abrible?: boolean // tiene ficha: la fila (y la tarjeta en móvil) la abre; el lápiz edita
+    hayFiltros?: boolean // hay filtros aplicados (slot `filtros`): el vacío ofrece limpiarlos
+    accionBaja?: string // texto de la baja ("Desactivar"); por omisión "Eliminar"
   }>()
 
   const emit = defineEmits<{
@@ -127,6 +157,7 @@
     abrir: [item: T]
     eliminar: [item: T]
     reintentar: []
+    limpiar: [] // "Limpiar filtros" del estado vacío
   }>()
 
   const busqueda = defineModel<string>('busqueda', { required: true })

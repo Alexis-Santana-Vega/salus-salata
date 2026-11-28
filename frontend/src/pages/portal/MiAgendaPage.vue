@@ -4,7 +4,7 @@
   día. Solo consulta: clic en una cirugía abre su detalle.
 -->
 <template>
-  <page-header :subtitulo="[auth.usuario?.nombre, textoPeriodo, 'solo consulta'].filter(Boolean).join(' · ')" titulo="Mi agenda" />
+  <page-header :subtitulo="[auth.usuario?.nombre, textoPeriodo].filter(Boolean).join(' · ')" titulo="Mi agenda" />
 
   <v-row>
     <v-col cols="12">
@@ -25,19 +25,19 @@
         <v-skeleton-loader v-if="cargando" :type="mobile ? 'list-item-two-line@5' : 'table-tbody'" />
 
         <v-fade-transition v-else mode="out-in">
-          <v-empty-state
+          <estado-vacio
             v-if="error"
             key="error"
             icon="$sinConexion"
             :text="error"
-            title="No pudimos cargar tu agenda"
+            title="No se pudo cargar la agenda"
           >
             <template #actions>
-              <btn-primario @click="cargar">Reintentar</btn-primario>
+              <v-btn prepend-icon="$reintentar" @click="cargar">Reintentar</v-btn>
             </template>
-          </v-empty-state>
+          </estado-vacio>
 
-          <v-empty-state
+          <estado-vacio
             v-else-if="visibles.length === 0"
             key="vacio"
             icon="$vacio"
@@ -76,6 +76,7 @@
   import { computed, ref, shallowRef, watch } from 'vue'
   import { useDisplay } from 'vuetify'
   import CalendarioCirugias from '@/components/CalendarioCirugias.vue'
+  import EstadoVacio from '@/components/EstadoVacio.vue'
   import PageHeader from '@/components/PageHeader.vue'
   import { NOMBRE_VISTA, usePeriodo, VACIO_PERIODO, type Vista } from '@/composables/usePeriodo'
   import { ApiError } from '@/services/api'
@@ -108,7 +109,7 @@
     } catch (error_) {
       if (mio === turno) {
         items.value = []
-        error.value = error_ instanceof ApiError ? error_.mensaje : 'Algo salió mal. Intenta de nuevo.'
+        error.value = error_ instanceof ApiError ? error_.mensaje : 'Algo salió mal. Reintente.'
       }
     } finally {
       if (mio === turno) {

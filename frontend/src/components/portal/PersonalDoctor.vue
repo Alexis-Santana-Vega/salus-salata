@@ -5,7 +5,7 @@
 <template>
   <v-card class="h-100">
     <v-card-item>
-      <h2 class="text-title-large font-weight-semibold">Personal de apoyo</h2>
+      <h2 class="text-title-large">Personal de apoyo</h2>
     </v-card-item>
 
     <v-card-text v-if="personal.length === 0">

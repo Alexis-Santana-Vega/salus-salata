@@ -7,9 +7,9 @@
   <auth-layout>
     <v-form ref="form" @submit.prevent="entrar">
       <v-row>
-        <v-col class="text-center" cols="12">
-          <h1 class="font-weight-semibold" :class="mobile ? 'text-headline-medium' : 'text-display-small'">Bienvenido</h1>
-          <p class="text-body-large text-text-muted">Control de renta de equipo médico</p>
+        <v-col class="text-center pb-6" cols="12">
+          <h1 :class="mobile ? 'text-headline-medium' : 'text-display-small'">Hola de nuevo</h1>
+          <p class="text-body-large text-text-muted">Nos alegra verle. Ingrese a su cuenta.</p>
         </v-col>
 
         <v-expand-transition>
@@ -42,7 +42,6 @@
             block
             :disabled="cargando"
             :loading="cargando"
-            size="large"
             type="submit"
           >
             {{ cargando ? 'Cargando' : 'Entrar' }}
@@ -90,7 +89,7 @@
       const fallo = await router.replace(volver)
       if (fallo) window.location.assign(volver)
     } catch (error_) {
-      error.value = error_ instanceof ApiError ? error_.mensaje : 'Algo salió mal. Intenta de nuevo.'
+      error.value = error_ instanceof ApiError ? error_.mensaje : 'Algo salió mal. Intente de nuevo.'
     } finally {
       cargando.value = false
     }

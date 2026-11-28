@@ -6,7 +6,7 @@
  * Si un componente se ve distinto en toda la app, se cambia aquí.
  */
 import { createVuetify } from 'vuetify'
-import { VAlert, VBtn, VCard, VSheet, VTextField } from 'vuetify/components'
+import { VAlert, VAvatar, VBtn, VCard, VSheet, VTextField } from 'vuetify/components'
 import { es } from 'vuetify/locale'
 import { aliases, lucide } from './icons'
 import 'vuetify/styles'
@@ -88,6 +88,7 @@ export default createVuetify({
     BtnIcono: VBtn, // solo icono, sin borde ni fondo
     CampoBusqueda: VTextField, // buscador junto a tablas y en el header
     AlertaFormulario: VAlert, // alerta arriba de los campos de un formulario
+    AvatarUsuario: VAvatar, // iniciales del usuario: circular, tono primario
     BtnPeligro: VBtn, // única excepción al primario: confirmar una baja (rojo sólido)
     BtnCheck: VBtn, // check grande de la revisión (entregas y devoluciones)
     BloqueAgenda: VCard, // cirugía en la cuadrícula de la agenda (Día / Semana)
@@ -100,10 +101,10 @@ export default createVuetify({
     global: { ripple: true, density: 'comfortable' },
 
     // Botón secundario por defecto: solo texto.
-    VBtn: { variant: 'text', color: 'primary', rounded: 'xl', size: 'large' },
-    BtnPrimario: { variant: 'elevated', color: 'primary', elevation: 2, rounded: 'xl', size: 'large' },
-    BtnIcono: { variant: 'text', icon: true, color: 'text-secondary', rounded: 'xl' },
-    BtnPeligro: { variant: 'elevated', color: 'error', elevation: 2, rounded: 'xl', size: 'large' },
+    VBtn: { variant: 'text', color: 'primary', rounded: 'xl', size: 'x-large' },
+    BtnPrimario: { variant: 'elevated', color: 'primary', elevation: 2, rounded: 'xl', size: 'x-large' },
+    BtnIcono: { variant: 'text', icon: true, color: 'text-secondary', rounded: 'xl', size: 'large' },
+    BtnPeligro: { variant: 'elevated', color: 'error', elevation: 2, rounded: 'xl', size: 'x-large' },
     // Check de revisión: contorno sin marcar; la página pone variant 'flat' al marcarlo.
     BtnCheck: { variant: 'outlined', icon: '$revisado', color: 'secondary', size: 'large', rounded: 'xl' },
     // Avance (revisado N de M).
@@ -136,11 +137,14 @@ export default createVuetify({
     VRow: { density: 'comfortable' },
 
     VCard: { elevation: 0, border: true, rounded: 'xl' },
-    VAlert: { variant: 'tonal', color: 'info', rounded: 'lg', border: false },
+    // Alertas siempre con contorno; el icono de cada tipo sale de los alias
+    // $info, $success, $warning y $error (plugins/icons.ts).
+    VAlert: { variant: 'outlined', color: 'info', rounded: 'xl', border: false },
     // Margen inferior = espacio de mensajes que reservan los campos, para que
     // la alerta no quede pegada al primer campo (regla de formularios, docs/09).
-    AlertaFormulario: { variant: 'tonal', color: 'error', icon: '$error', rounded: 'lg', class: 'mb-5' },
-    VChip: { variant: 'tonal', rounded: 'lg', size: 'small' },
+    AlertaFormulario: { variant: 'outlined', color: 'error', icon: '$error', rounded: 'xl', class: 'mb-5' },
+    AvatarUsuario: { color: 'primary', variant: 'tonal', rounded: 'circle', size: 48 },
+    VChip: { variant: 'tonal', rounded: 'xl', size: 'small' },
     // Elección con chips (procedimiento, ayudantes): el elegido en primario.
     VChipGroup: { color: 'primary', column: true, VChip: { size: 'default', filter: true } },
     VSnackbar: { color: 'surface', elevation: 3, rounded: 'lg', location: 'top right', timeout: 4000 },
@@ -154,14 +158,14 @@ export default createVuetify({
     VFooter: { color: 'surface' },
     VSwitch: { color: 'primary', inset: true },
     VSnackbarQueue: { color: 'surface', elevation: 3, rounded: 'lg', location: 'top right', timeout: 4000 },
-    VAvatar: { rounded: 'lg' },
-    VMenu: { offset: 8 },
+    VAvatar: { rounded: 'xl' },
+    VMenu: { offset: 8, contentClass: 'rounded-xl' },
 
     // Navegación: drawer blanco con borde, lista anidada.
-    VNavigationDrawer: { elevation: 0, border: 'e', width: 264 },
-    VAppBar: { flat: true, border: 'b', color: 'surface', density: 'comfortable' },
-    VList: { slim: true, color: 'primary' },
-    VListItem: { rounded: 'lg' },
-    VListSubheader: { class: 'text-label-small text-uppercase text-text-muted' },
+    VNavigationDrawer: { elevation: 0, border: 'e', width: 280 },
+    VAppBar: { flat: true, border: 'b', color: 'surface', density: 'comfortable', class: 'px-4' },
+    VList: { slim: true, color: 'primary', density: 'comfortable' },
+    VListItem: { rounded: 'xl' },
+    VListSubheader: { class: 'text-label-medium text-uppercase text-text-muted' },
   },
 })

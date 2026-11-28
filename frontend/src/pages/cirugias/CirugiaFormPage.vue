@@ -10,18 +10,15 @@
   <error-pagina v-if="noEncontrado" codigo="404" />
 
   <template v-else>
-    <v-breadcrumbs :items="[{ title: 'Cirugías', to: '/cirugias' }, { title: titulo }]" />
-
     <page-header :subtitulo="subtitulo" :titulo="titulo">
       <template v-if="!mobile && editable" #acciones>
         <div class="d-flex ga-2">
-          <v-btn :disabled="guardando" size="large" @click="volver">Cancelar</v-btn>
+          <v-btn :disabled="guardando" @click="volver">Cancelar</v-btn>
 
           <btn-primario
             :disabled="guardando || cargando"
             :form="idForm"
             :loading="guardando"
-            size="large"
             type="submit"
           >
             {{ guardando ? 'Cargando' : etiquetaGuardar }}
@@ -32,16 +29,16 @@
 
     <v-skeleton-loader v-if="cargando" type="heading, text, text, text, actions" />
 
-    <v-empty-state
+    <estado-vacio
       v-else-if="!editable"
       icon="$reprogramar"
-      text="Solo se puede reprogramar una cirugía que sigue programada."
-      title="Esta cirugía ya no se puede reprogramar"
+      pagina
+      title="Solo se reprograman cirugías programadas"
     >
       <template #actions>
         <btn-primario :to="`/cirugias/${id}`">Ver ficha</btn-primario>
       </template>
-    </v-empty-state>
+    </estado-vacio>
 
     <template v-else>
       <v-expand-transition>
@@ -56,10 +53,10 @@
               <v-col cols="12">
                 <v-card>
                   <v-card-item>
-                    <h2 class="text-title-large font-weight-semibold">Datos de la cirugía</h2>
+                    <h2 class="text-title-large">Datos de la cirugía</h2>
                   </v-card-item>
 
-                  <seccion-formulario ayuda="Elige el procedimiento que se va a realizar." titulo="1 · Procedimiento">
+                  <seccion-formulario titulo="1 · Procedimiento">
                     <v-col cols="12">
                       <v-input
                         :error-messages="errores.procedimientoId"
@@ -82,7 +79,7 @@
                     </v-col>
                   </seccion-formulario>
 
-                  <seccion-formulario ayuda="Dónde se entrega el material y quién participa." titulo="2 · Lugar y equipo humano">
+                  <seccion-formulario titulo="2 · Lugar y equipo humano">
                     <v-col cols="12" md="6">
                       <v-autocomplete
                         v-model="datos.hospitalId"
@@ -143,12 +140,12 @@
                       </p>
 
                       <p v-else-if="!ventanaRenta" class="text-body-small text-text-muted">
-                        Elige primero la fecha y el horario para ver quién está libre.
+                        Defina fecha y horario para ver disponibilidad.
                       </p>
                     </v-col>
                   </seccion-formulario>
 
-                  <seccion-formulario ayuda="Se cobran las horas que el equipo está en el hospital: de la entrega a la devolución. El traslado no se cobra." titulo="3 · Fecha y horario">
+                  <seccion-formulario titulo="3 · Fecha y horario">
                     <v-col cols="12">
                       <v-text-field
                         v-model="datos.fecha"
@@ -253,7 +250,7 @@
                 <v-card :loading="consultando">
                   <v-card-item>
                     <div class="d-flex flex-wrap align-center justify-space-between ga-2">
-                      <h2 class="text-title-large font-weight-semibold">Equipo</h2>
+                      <h2 class="text-title-large">Equipo</h2>
                       <v-btn :disabled="!ventanaRenta || datos.equipos.length >= 50" prepend-icon="$agregar" @click="agregarEquipo">Agregar equipo</v-btn>
                     </div>
                   </v-card-item>
@@ -261,13 +258,13 @@
                   <v-card-text>
                     <v-fade-transition mode="out-in">
                       <p v-if="!ventanaRenta" key="sin-horario" class="text-body-medium text-text-muted">
-                        Elige primero la fecha y el horario: solo se ofrece el equipo con unidades libres en esa ventana.
+                        Defina fecha y horario para ver equipo disponible.
                       </p>
 
                       <p v-else-if="errorDisp" key="error" class="text-body-medium text-error">{{ errorDisp }}</p>
 
                       <p v-else-if="datos.equipos.length === 0" key="vacio" class="text-body-medium text-text-muted">
-                        Agrega los modelos de equipo que se llevan; el sistema asigna las unidades libres.
+                        Sin equipo agregado.
                       </p>
                     </v-fade-transition>
 
@@ -305,7 +302,7 @@
                       <v-expand-transition>
                         <v-col v-if="e.equipoId && !motivoEquipo(e) && asignacion(e.equipoId)?.unidades.length" class="d-flex flex-wrap align-center ga-2" cols="12">
                           <template v-for="u in asignacion(e.equipoId)!.unidades" :key="u.unidadId">
-                            <span class="text-body-medium font-weight-semibold">{{ u.clave }}</span>
+                            <span class="text-title-small">{{ u.clave }}</span>
                             <v-chip color="success" text="Libre" />
                             <v-chip v-if="u.semaforo === 'ROJO'" color="warning" prepend-icon="$choque" :text="`Ciclo en rojo · ${u.cicloUsos}/${u.cicloMax}`" />
                             <v-chip v-if="u.purgaPendiente" color="warning" prepend-icon="$choque" text="Purga pendiente" />
@@ -322,14 +319,14 @@
                 <v-card>
                   <v-card-item>
                     <div class="d-flex flex-wrap align-center justify-space-between ga-2">
-                      <h2 class="text-title-large font-weight-semibold">Insumos</h2>
+                      <h2 class="text-title-large">Insumos</h2>
                       <v-btn :disabled="datos.insumos.length >= 200" prepend-icon="$agregar" @click="agregarInsumo">Agregar insumo</v-btn>
                     </div>
                   </v-card-item>
 
                   <v-card-text>
                     <p v-if="datos.insumos.length === 0" class="text-body-medium text-text-muted">
-                      Agrega los insumos que se llevan y sus piezas. El stock se descuenta en la entrega.
+                      Sin insumos agregados.
                     </p>
 
                     <v-row v-for="(n, i) in datos.insumos" :key="n.fila">
@@ -373,13 +370,13 @@
           <v-col cols="12" md="4">
             <v-card :loading="calculando">
               <v-card-item>
-                <h2 class="text-title-large font-weight-semibold">Cotización inicial</h2>
+                <h2 class="text-title-large">Cotización inicial</h2>
               </v-card-item>
 
               <v-card-text>
                 <v-fade-transition mode="out-in">
                   <p v-if="!ventana" key="incompleto" class="text-body-medium text-text-muted">
-                    Completa la fecha y el horario para cotizar.
+                    Defina fecha y horario para cotizar.
                   </p>
 
                   <p v-else-if="errorPrevia" key="error" class="text-body-medium text-error">{{ errorPrevia }}</p>
@@ -389,7 +386,7 @@
                   <div v-else key="cotizacion" class="d-flex flex-column ga-4">
                     <v-alert density="compact" :text="`Equipo por hora de renta · ventana de ${previa.horasCobro} h`" />
 
-                    <v-list v-if="conceptosEquipo.length > 0 || insumosCotizados" lines="two">
+                    <v-list v-if="conceptosEquipo.length > 0 || insumosCotizados || conceptosGasto.length > 0" lines="two">
                       <v-list-item
                         v-for="c in conceptosEquipo"
                         :key="c.equipoId ?? c.descripcion"
@@ -410,13 +407,25 @@
                           <span class="text-body-medium">{{ moneda(insumosCotizados.importe) }}</span>
                         </template>
                       </v-list-item>
+
+                      <!-- Gastos cobrables ya registrados (al reprogramar) -->
+                      <v-list-item
+                        v-for="(c, i) in conceptosGasto"
+                        :key="`gasto-${i}`"
+                        :subtitle="calculo(c, moneda, previa.horasCobro)"
+                        :title="c.descripcion"
+                      >
+                        <template #append>
+                          <span class="text-body-medium">{{ moneda(c.importe) }}</span>
+                        </template>
+                      </v-list-item>
                     </v-list>
 
-                    <p v-else class="text-body-medium text-text-muted">Agrega equipo o insumos para ver los importes.</p>
+                    <p v-else class="text-body-medium text-text-muted">Sin equipo ni insumos.</p>
 
                     <div class="d-flex justify-space-between align-baseline ga-2">
-                      <span class="text-title-medium font-weight-semibold">Total inicial</span>
-                      <span class="text-headline-small font-weight-semibold text-primary">{{ moneda(previa.cotizacion.total) }} MXN</span>
+                      <span class="text-title-medium">Total inicial</span>
+                      <span class="text-headline-small text-primary">{{ moneda(previa.cotizacion.total) }} MXN</span>
                     </div>
 
                     <p class="text-body-small text-text-muted">
@@ -451,6 +460,7 @@
   import { useRoute, useRouter } from 'vue-router'
   import { useDisplay } from 'vuetify'
   import ErrorPagina from '@/components/ErrorPagina.vue'
+  import EstadoVacio from '@/components/EstadoVacio.vue'
   import FormActions from '@/components/FormActions.vue'
   import PageHeader from '@/components/PageHeader.vue'
   import SeccionFormulario from '@/components/SeccionFormulario.vue'
@@ -719,8 +729,8 @@
         if (mio === turnoDisp) {
           disp.value = null
           errorDisp.value = error_ instanceof ApiError
-            ? `No pudimos revisar qué está libre. ${error_.mensaje}`
-            : 'No pudimos revisar qué está libre. Intenta de nuevo.'
+            ? `No se pudo consultar la disponibilidad. ${error_.mensaje}`
+            : 'No se pudo consultar la disponibilidad. Reintente.'
         }
       } finally {
         if (mio === turnoDisp) {
@@ -916,7 +926,7 @@
           previa.value = null
           errorPrevia.value = error_ instanceof ApiError && error_.status !== 422
             ? error_.mensaje
-            : 'Revisa el horario y el material para cotizar.'
+            : 'Revise horario y material para cotizar.'
         }
       } finally {
         if (mio === turno) {
@@ -931,6 +941,7 @@
   }
 
   const conceptosEquipo = computed(() => previa.value?.cotizacion.conceptos.filter(c => c.tipo === 'EQUIPO') ?? [])
+  const conceptosGasto = computed(() => previa.value?.cotizacion.conceptos.filter(c => c.tipo === 'GASTO') ?? [])
   const insumosCotizados = computed(() => {
     const lista = previa.value?.cotizacion.conceptos.filter(c => c.tipo === 'INSUMO') ?? []
     if (lista.length === 0) {
@@ -1002,7 +1013,7 @@
       if (error_ instanceof ApiError && error_.status === 404) {
         noEncontrado.value = true
       } else {
-        error.value = error_ instanceof ApiError ? error_.mensaje : 'Algo salió mal. Intenta de nuevo.'
+        error.value = error_ instanceof ApiError ? error_.mensaje : 'Algo salió mal. Reintente.'
       }
     } finally {
       llenando = false
@@ -1045,9 +1056,9 @@
             otros.push(x.message)
           }
         }
-        error.value = otros.length > 0 ? otros.join(' ') : 'Revisa los campos marcados.'
+        error.value = otros.length > 0 ? otros.join(' ') : 'Revise los campos marcados.'
       } else {
-        error.value = error_ instanceof ApiError ? error_.mensaje : 'Algo salió mal. Intenta de nuevo.'
+        error.value = error_ instanceof ApiError ? error_.mensaje : 'Algo salió mal. Reintente.'
       }
     } finally {
       guardando.value = false

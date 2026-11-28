@@ -7,12 +7,12 @@
  */
 import type { IconAliases, IconSet } from 'vuetify'
 import {
-  AlertCircle, AlertTriangle, ArrowDown, ArrowLeft, ArrowRight, ArrowUp, ArrowUpDown, Ban,
+  AlertCircle, AlertTriangle, ArrowDown, ArrowLeft, ArrowRight, ArrowUp, ArrowUpDown, Ban, Banknote,
   BookOpen, Calendar, CalendarClock, CalendarDays, CalendarX, Check, CheckCircle2, ChevronDown, ChevronLeft, ChevronRight,
   ChevronsLeft, ChevronsRight, ChevronUp, Circle, CircleCheckBig, CircleDot, ClipboardCheck, ClipboardList, ClipboardPlus, Clock,
   Command, Copy, CornerDownLeft, Delete, Droplets, Eye, EyeOff, File, Hospital, Info, KeyRound, LayoutDashboard, ListChecks, Loader2, LogOut, Mail, MapPin, Menu, Minus, Monitor,
-  Moon, Package, Pencil, Phone, Pipette, Plus, RotateCcw, Search, SearchX, SlidersHorizontal, Square, SquareCheck, SquareMinus,
-  Star, StarHalf, Sun, Tag, Trash2, Truck, Undo2, Upload, User, UserPlus, Users,
+  Moon, Package, PackagePlus, Pencil, Phone, Pipette, Plus, RefreshCw, RotateCcw, ScanSearch, Search, SearchX, SlidersHorizontal, Square, SquareCheck, SquareMinus,
+  Star, StarHalf, Store, Sun, Tag, Trash2, Truck, Undo2, Upload, User, UserPlus, Users,
   WifiOff, Wrench, X, XCircle,
 } from 'lucide-vue-next'
 import { type Component, defineComponent, h, mergeProps } from 'vue'
@@ -68,6 +68,13 @@ const registro: Record<string, Component> = {
   telefono: Phone,
   correo: Mail,
   seguimiento: ListChecks,
+  inspector: ScanSearch,
+  reintentar: RefreshCw,
+  gastos: Banknote,
+  entrada: PackagePlus,
+  ajuste: ArrowUpDown,
+  quitar: Minus,
+  proveedores: Store,
   // Internos de Vuetify (botones de cerrar, checkboxes, paginación, etc.)
   collapse: ChevronUp, complete: Check, cancel: XCircle, close: X, delete: Trash2,
   clear: XCircle, success: CheckCircle2, info: Info, warning: AlertTriangle, error: AlertCircle,

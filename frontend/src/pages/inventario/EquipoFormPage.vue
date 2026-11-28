@@ -1,6 +1,6 @@
 <!--
   Alta y edición de equipo con sus unidades (mock: AltaEquipo, secciones 1 a 3).
-  Escanear series: Fase 8. Proveedor: Fase 7. Accesorios: Fase 9. Al editar,
+  Escanear series: Fase 8. Accesorios: Fase 9. Al editar,
   guardar o cancelar vuelve a la ficha del equipo.
 -->
 <template>
@@ -12,8 +12,6 @@
     :error="error"
     :etiqueta-guardar="esEdicion ? 'Guardar cambios' : 'Guardar equipo'"
     :guardando="guardando"
-    :migas="migas"
-    subtitulo="Se registra el modelo una sola vez; cada unidad llevará su propio uso, mantenimiento y estado."
     :titulo="titulo"
     @cancelar="volver"
     @guardar="guardar"
@@ -22,7 +20,7 @@
       <v-btn :block="mobile" color="error" prepend-icon="$eliminar" @click="pedirBaja({ id: id! })">Eliminar</v-btn>
     </template>
 
-    <seccion-formulario ayuda="Datos que comparten todas las unidades de este equipo. La clave se genera al guardar (EQ-001)." primera titulo="1 · Modelo">
+    <seccion-formulario primera titulo="1 · Modelo">
       <v-col v-if="esEdicion" cols="12" md="3">
         <campo-generado label="Clave" :valor="datos.clave" />
       </v-col>
@@ -52,6 +50,20 @@
         />
       </v-col>
 
+      <v-col cols="12" md="6">
+        <v-autocomplete
+          v-model="datos.proveedorId"
+          clearable
+          :error-messages="errores.proveedorId"
+          :items="provs.opciones.value"
+          label="Proveedor"
+          :loading="provs.cargando.value"
+          no-data-text="No hay proveedores de equipo con ese nombre"
+          :rules="[enLista(provs.opciones.value)]"
+          @update:model-value="limpiarError('proveedorId')"
+        />
+      </v-col>
+
       <v-col cols="12">
         <v-textarea
           v-model="datos.notas"
@@ -67,12 +79,12 @@
       </v-col>
     </seccion-formulario>
 
-    <seccion-formulario ayuda="Se cobra por hora de renta. El ciclo y la purga se cuentan por unidad." titulo="2 · Costo de renta y mantenimiento">
+    <seccion-formulario titulo="2 · Costo de renta y mantenimiento">
       <v-col cols="12" md="4">
         <v-text-field
           v-model="datos.costoHora"
           :error-messages="errores.costoHora"
-          :hint="esEdicion ? 'Si lo cambias, se agrega al historial con vigencia desde hoy' : 'Vigente desde hoy'"
+          :hint="esEdicion ? 'Queda en el historial desde hoy' : 'Vigente desde hoy'"
           inputmode="decimal"
           label="Costo de renta por hora (MXN) *"
           maxlength="13"
@@ -115,9 +127,6 @@
     </seccion-formulario>
 
     <seccion-formulario
-      :ayuda="esEdicion
-        ? 'La clave de cada unidad se genera al guardar. Quitar una unidad guardada la da de baja al guardar los cambios.'
-        : 'Ej. 3 lámparas iguales = 1 modelo con 3 unidades. La clave de cada unidad se genera al guardar.'"
       titulo="3 · Unidades"
     >
       <template #extra>
@@ -176,7 +185,7 @@
       </v-col>
     </seccion-formulario>
 
-    <seccion-formulario v-if="esEdicion" ayuda="Las tarifas no se sobrescriben: cada cambio de costo queda aquí." titulo="Historial de tarifas">
+    <seccion-formulario v-if="esEdicion" titulo="Historial de tarifas">
       <v-col cols="12">
         <v-table>
           <thead>
@@ -219,26 +228,37 @@
   import SeccionFormulario from '@/components/SeccionFormulario.vue'
   import { useBaja } from '@/composables/useBaja'
   import { useFormulario } from '@/composables/useFormulario'
+  import { useOpciones } from '@/composables/useOpciones'
   import { aEnvio, type DatosUnidad, equipos } from '@/services/equipos'
+  import { proveedores } from '@/services/proveedores'
   import { entero, fecha, hoyISO, moneda, unidades } from '@/utils/formato'
-  import { dinero, enteroMayorACero, enteroPositivo, fechaNoFutura, maximo, requerido, serie, textoGeneral } from '@/utils/rules'
+  import { dinero, enLista, enteroMayorACero, enteroPositivo, fechaNoFutura, maximo, requerido, serie, textoGeneral } from '@/utils/rules'
 
   const route = useRoute()
   const router = useRouter()
   const { mobile } = useDisplay()
   const id = computed(() => (route.params.id as string | undefined) || undefined)
 
+  // Solo activos que surten equipo; el que ya tenía el registro se asegura aunque esté de baja.
+  const provs = useOpciones(proveedores.listarQueSurten('EQUIPO'), 'nombre', p => ({ value: p.id, title: p.nombre }))
+
   const { datos, errores, error, cargando, guardando, noEncontrado, esEdicion, guardar, limpiarError }
     = useFormulario(equipos, {
       id,
-      vacio: () => ({ clave: '', nombre: '', marcaModelo: '', cicloMax: '50', requierePurga: false, purgaCada: '5', notas: '', costoHora: '', tarifas: [], unidades: [] }),
-      desde: e => ({
-        clave: e.clave, nombre: e.nombre, marcaModelo: e.marcaModelo, cicloMax: String(e.cicloMax),
-        requierePurga: e.requierePurga, purgaCada: e.purgaCada == null ? '5' : String(e.purgaCada),
-        notas: e.notas ?? '',
-        costoHora: String(e.costoHora), tarifas: e.tarifas,
-        unidades: e.unidades.map((u): DatosUnidad => ({ ...u, usosPrevios: String(u.usosPrevios) })),
-      }),
+      vacio: () => ({ clave: '', nombre: '', marcaModelo: '', cicloMax: '50', requierePurga: false, purgaCada: '5', notas: '', costoHora: '', tarifas: [], unidades: [], proveedorId: null }),
+      desde: e => {
+        if (e.proveedor) {
+          provs.asegurar({ value: e.proveedor.id, title: e.proveedor.nombre })
+        }
+        return {
+          clave: e.clave, nombre: e.nombre, marcaModelo: e.marcaModelo, cicloMax: String(e.cicloMax),
+          requierePurga: e.requierePurga, purgaCada: e.purgaCada == null ? '5' : String(e.purgaCada),
+          notas: e.notas ?? '',
+          costoHora: String(e.costoHora), tarifas: e.tarifas,
+          unidades: e.unidades.map((u): DatosUnidad => ({ ...u, usosPrevios: String(u.usosPrevios) })),
+          proveedorId: e.proveedor?.id ?? null,
+        }
+      },
       enviar: aEnvio,
       mensajes: { creado: 'Equipo dado de alta', actualizado: 'Equipo actualizado' },
       alGuardar: volver,
@@ -261,12 +281,6 @@
   function volver () {
     router.push(id.value ? `/equipos/${id.value}` : '/equipos')
   }
-
-  const migas = computed(() => [
-    { title: 'Equipos', to: '/equipos' },
-    ...(id.value ? [{ title: datos.clave || 'Ficha', to: `/equipos/${id.value}` }] : []),
-    { title: titulo.value },
-  ])
 
   // "+ Agregar unidades" desde la ficha: al terminar de cargar se agrega un renglón nuevo.
   watch(cargando, (ahora, antes) => {

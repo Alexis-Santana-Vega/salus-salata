@@ -8,13 +8,12 @@
   <v-card-actions v-if="!mobile">
     <span class="text-body-small text-text-muted">Los campos con * son obligatorios.</span>
     <v-spacer />
-    <v-btn :disabled="guardando" size="large" @click="emit('cancelar')">Cancelar</v-btn>
+    <v-btn :disabled="guardando" @click="emit('cancelar')">Cancelar</v-btn>
 
     <btn-primario
       :disabled="guardando"
       :form="form"
       :loading="guardando"
-      size="large"
       type="submit"
     >
       {{ guardando ? 'Cargando' : etiqueta }}
@@ -22,14 +21,13 @@
   </v-card-actions>
 
   <v-card-actions v-else class="w-100">
-    <v-btn class="flex-1-1" :disabled="guardando" size="large" @click="emit('cancelar')">Cancelar</v-btn>
+    <v-btn class="flex-1-1" :disabled="guardando" @click="emit('cancelar')">Cancelar</v-btn>
 
     <btn-primario
       class="flex-1-1"
       :disabled="guardando"
       :form="form"
       :loading="guardando"
-      size="large"
       type="submit"
     >
       {{ guardando ? 'Cargando' : etiqueta }}

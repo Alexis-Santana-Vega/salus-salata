@@ -9,27 +9,29 @@
 <template>
   <v-skeleton-loader v-if="cargando" type="heading, text, list-item-two-line@5, actions" />
 
-  <v-empty-state
+  <estado-vacio
     v-else-if="noIniciada"
     icon="$revision"
+    pagina
     :text="`Esta ${nombreEtapa.toLowerCase()} todavía no se inicia. Iníciala desde la lista del día o desde la ficha de la cirugía.`"
     :title="`${nombreEtapa} sin iniciar`"
   >
     <template #actions>
       <btn-primario to="/entregas">Ir a entregas y devoluciones</btn-primario>
     </template>
-  </v-empty-state>
+  </estado-vacio>
 
-  <v-empty-state
+  <estado-vacio
     v-else-if="error || !r"
     icon="$sinConexion"
+    pagina
     :text="error"
-    title="No pudimos cargar la revisión"
+    title="No se pudo cargar la revisión"
   >
     <template #actions>
-      <btn-primario @click="cargar">Reintentar</btn-primario>
+      <v-btn prepend-icon="$reintentar" @click="cargar">Reintentar</v-btn>
     </template>
-  </v-empty-state>
+  </estado-vacio>
 
   <template v-else>
     <!-- Encabezado: volver + tipo y folio -->
@@ -39,7 +41,7 @@
 
         <div>
           <p class="text-body-small text-text-muted">Entregas y devoluciones</p>
-          <h1 class="font-weight-semibold" :class="mobile ? 'text-title-large' : 'text-headline-small'">{{ nombreEtapa }} · {{ r.folio }}</h1>
+          <h1 :class="mobile ? 'text-title-large' : 'text-headline-small'">{{ nombreEtapa }} · {{ r.folio }}</h1>
         </div>
       </v-col>
 
@@ -48,7 +50,7 @@
           <v-card-item>
             <v-row align="center">
               <v-col cols="12" sm>
-                <h2 class="text-title-large font-weight-semibold">{{ r.procedimiento }} · {{ r.hospital.nombre }}</h2>
+                <h2 class="text-title-large">{{ r.procedimiento }} · {{ r.hospital.nombre }}</h2>
 
                 <p class="text-body-medium text-text-muted">
                   {{ fechaLarga(r.fecha) }}, {{ hora(r.hora) }} ·
@@ -86,7 +88,7 @@
                 <v-list-subheader>{{ g.titulo }}</v-list-subheader>
 
                 <v-list-item v-for="i in g.items" :key="i.id">
-                  <v-list-item-title class="text-wrap font-weight-medium">{{ i.nombre }}</v-list-item-title>
+                  <v-list-item-title class="text-wrap text-title-small">{{ i.nombre }}</v-list-item-title>
                   <v-list-item-subtitle class="text-wrap">{{ subtitulo(i) }}</v-list-item-subtitle>
 
                   <!-- Devolución: piezas que retornan (tope en las llevadas) -->
@@ -162,13 +164,12 @@
             <v-card-actions>
               <span class="text-body-small text-text-muted">{{ nota }}</span>
               <v-spacer />
-              <v-btn :disabled="enviando" size="large" @click="volver">Volver</v-btn>
+              <v-btn :disabled="enviando" @click="volver">Volver</v-btn>
 
               <btn-primario
                 v-if="abierta"
                 :disabled="faltan > 0 || enviando"
                 :loading="enviando"
-                size="large"
                 @click="confirmar"
               >
                 {{ enviando ? 'Cargando' : `Confirmar ${nombreEtapa.toLowerCase()}` }}
@@ -189,13 +190,12 @@
           block
           :disabled="faltan > 0 || enviando"
           :loading="enviando"
-          size="large"
           @click="confirmar"
         >
           {{ enviando ? 'Cargando' : `Confirmar ${nombreEtapa.toLowerCase()}` }}
         </btn-primario>
 
-        <v-btn v-else block size="large" @click="volver">Volver</v-btn>
+        <v-btn v-else block @click="volver">Volver</v-btn>
       </div>
     </v-footer>
   </template>
@@ -206,6 +206,7 @@
   import { computed, ref, watch } from 'vue'
   import { useRoute, useRouter } from 'vue-router'
   import { useDisplay } from 'vuetify'
+  import EstadoVacio from '@/components/EstadoVacio.vue'
   import { ApiError } from '@/services/api'
   import { entregas, type Etapa, type ItemRevision, type Revision } from '@/services/entregas'
   import { nombrePuesto } from '@/services/tecnicos'
@@ -252,7 +253,7 @@
       if (error_ instanceof ApiError && error_.status === 404) {
         noIniciada.value = true
       } else {
-        error.value = error_ instanceof ApiError ? error_.mensaje : 'Algo salió mal. Intenta de nuevo.'
+        error.value = error_ instanceof ApiError ? error_.mensaje : 'Algo salió mal. Reintente.'
       }
     } finally {
       cargando.value = false
@@ -336,7 +337,7 @@
           i.retornados = antes.retornados
         }
       }
-      avisos.error(error_ instanceof ApiError ? error_.mensaje : 'No pudimos guardar el cambio. Intenta de nuevo.')
+      avisos.error(error_ instanceof ApiError ? error_.mensaje : 'No se pudo guardar el cambio. Reintente.')
       // La etapa ya no está abierta (se confirmó en otro dispositivo): se recarga.
       if (error_ instanceof ApiError && error_.status === 409) {
         cargar()
@@ -382,7 +383,7 @@
       if (error_ instanceof ApiError && error_.status === 422) {
         errorPersona.value = error_.detalles.find(d => d.field === 'recibe' || d.field === 'entrega')?.message ?? error_.mensaje
       } else {
-        avisos.error(error_ instanceof ApiError ? error_.mensaje : 'Algo salió mal. Intenta de nuevo.')
+        avisos.error(error_ instanceof ApiError ? error_.mensaje : 'Algo salió mal. Reintente.')
         if (error_ instanceof ApiError && error_.status === 409) {
           cargar() // faltan elementos o cambió el estado: se ve lo vigente
         }

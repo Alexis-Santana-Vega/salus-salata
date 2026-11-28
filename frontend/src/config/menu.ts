@@ -34,12 +34,13 @@ export const menu: SeccionMenu[] = [
         icono: '$cirugias',
         roles: ['SYSADMIN', 'ADMIN'],
         hijos: [
-          { titulo: 'Agenda semanal', to: '/agenda' },
+          { titulo: 'Semanal', to: '/agenda' },
           { titulo: 'Cirugías', to: '/cirugias' },
-          { titulo: 'Programar cirugía', to: '/cirugias/programar' },
+          { titulo: 'Programar', to: '/cirugias/programar' },
         ],
       },
-      { titulo: 'Entregas y devoluciones', icono: '$entregas', to: '/entregas', roles: ['SYSADMIN', 'ADMIN'] },
+      { titulo: 'Entregas', icono: '$entregas', to: '/entregas', roles: ['SYSADMIN', 'ADMIN'] },
+      { titulo: 'Gastos', icono: '$gastos', to: '/gastos', roles: ['SYSADMIN', 'ADMIN'] },
     ],
   },
   {
@@ -50,8 +51,8 @@ export const menu: SeccionMenu[] = [
         icono: '$equipo',
         roles: ['SYSADMIN', 'ADMIN'],
         hijos: [
-          { titulo: 'Equipos y mantenimiento', to: '/equipos' },
-          { titulo: 'Alta de equipo', to: '/equipos/alta' },
+          { titulo: 'Listado', to: '/equipos' },
+          { titulo: 'Nuevo equipo', to: '/equipos/alta' },
         ],
       },
       {
@@ -60,7 +61,7 @@ export const menu: SeccionMenu[] = [
         roles: ['SYSADMIN', 'ADMIN'],
         hijos: [
           { titulo: 'Inventario', to: '/insumos' },
-          { titulo: 'Alta de insumo', to: '/insumos/alta' },
+          { titulo: 'Nuevo insumo', to: '/insumos/alta' },
         ],
       },
     ],
@@ -73,13 +74,14 @@ export const menu: SeccionMenu[] = [
         icono: '$catalogos',
         roles: ['SYSADMIN', 'ADMIN'],
         hijos: [
-          { titulo: 'Catálogos', to: '/catalogos' },
-          { titulo: 'Alta de hospital', to: '/catalogos/hospitales/alta' },
-          { titulo: 'Alta de doctor', to: '/catalogos/doctores/alta' },
-          { titulo: 'Alta de técnico', to: '/catalogos/tecnicos/alta' },
-          { titulo: 'Alta de procedimiento', to: '/catalogos/procedimientos/alta' },
+          { titulo: 'Todos', to: '/catalogos' },
+          { titulo: 'Nuevo hospital', to: '/catalogos/hospitales/alta' },
+          { titulo: 'Nuevo doctor', to: '/catalogos/doctores/alta' },
+          { titulo: 'Nuevo técnico', to: '/catalogos/tecnicos/alta' },
+          { titulo: 'Nuevo procedimiento', to: '/catalogos/procedimientos/alta' },
         ],
       },
+      { titulo: 'Proveedores', icono: '$proveedores', to: '/proveedores', roles: ['SYSADMIN', 'ADMIN'] },
     ],
   },
   {
@@ -90,8 +92,8 @@ export const menu: SeccionMenu[] = [
         icono: '$usuarios',
         roles: ['SYSADMIN'],
         hijos: [
-          { titulo: 'Usuarios', to: '/usuarios' },
-          { titulo: 'Alta de usuario', to: '/usuarios/alta' },
+          { titulo: 'Todos', to: '/usuarios' },
+          { titulo: 'Nuevo usuario', to: '/usuarios/alta' },
         ],
       },
     ],

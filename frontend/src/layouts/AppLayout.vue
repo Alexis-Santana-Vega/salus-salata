@@ -2,6 +2,7 @@
   <app-drawer />
   <app-header />
   <app-avisos />
+  <dev-inspector v-if="DevInspector" />
 
   <v-main>
     <v-container class="fill-height align-start">
@@ -13,12 +14,15 @@
 </template>
 
 <script lang="ts" setup>
-  import { watch } from 'vue'
+  import { defineAsyncComponent, watch } from 'vue'
   import { useRoute, useRouter } from 'vue-router'
   import AppAvisos from '@/components/AppAvisos.vue'
   import AppDrawer from '@/components/AppDrawer.vue'
   import AppHeader from '@/components/AppHeader.vue'
   import { useAuthStore } from '@/stores/auth'
+
+  // Inspector de espacios: solo en desarrollo; en producción ni se incluye.
+  const DevInspector = import.meta.env.DEV ? defineAsyncComponent(() => import('@/components/DevInspector.vue')) : undefined
 
   const auth = useAuthStore()
   const router = useRouter()

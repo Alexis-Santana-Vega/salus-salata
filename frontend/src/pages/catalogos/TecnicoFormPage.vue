@@ -8,8 +8,6 @@
     :error="error"
     :etiqueta-guardar="esEdicion ? 'Guardar cambios' : 'Guardar técnico'"
     :guardando="guardando"
-    :migas="[{ title: 'Catálogos', to: '/catalogos/tecnicos' }, { title: titulo }]"
-    subtitulo="Personal de apoyo que entrega el material y asiste en la cirugía."
     :titulo="titulo"
     @cancelar="volver"
     @guardar="guardar"
@@ -18,7 +16,7 @@
       <v-btn :block="mobile" color="error" prepend-icon="$eliminar" @click="baja.pedir({ id: id! })">Eliminar</v-btn>
     </template>
 
-    <seccion-formulario ayuda="Se usa para asignar personal y detectar choques de horario." primera titulo="Datos del técnico">
+    <seccion-formulario primera titulo="Datos del técnico">
       <v-col cols="12" md="6">
         <v-text-field
           v-model="datos.nombre"
@@ -61,7 +59,7 @@
           v-model="datos.correo"
           autocomplete="email"
           :error-messages="errores.correo"
-          hint="Opcional. El doctor lo ve como contacto en el seguimiento."
+          hint="Opcional"
           inputmode="email"
           label="Correo"
           maxlength="254"

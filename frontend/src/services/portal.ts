@@ -50,7 +50,7 @@ export function estadoMaterial (e: string) {
 export interface ConceptoDoctor {
   descripcion: string
   cantidad: number
-  unidad: 'HORA' | 'PIEZA'
+  unidad: 'HORA' | 'PIEZA' | 'SERVICIO' // SERVICIO: gasto cobrable
   importe: number
 }
 

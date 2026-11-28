@@ -7,7 +7,7 @@
   <v-card class="h-100" :color="color" variant="tonal">
     <v-card-text class="d-flex flex-column">
       <span class="text-label-large">{{ etiqueta }}</span>
-      <span class="text-headline-large font-weight-semibold">{{ valor }}</span>
+      <span class="text-headline-large">{{ valor }}</span>
       <span v-if="contexto" class="text-body-small">{{ contexto }}</span>
     </v-card-text>
   </v-card>

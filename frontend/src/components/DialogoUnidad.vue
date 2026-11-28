@@ -126,14 +126,13 @@
 
       <v-card-actions>
         <v-spacer v-if="!mobile" />
-        <v-btn :class="{ 'flex-1-1': mobile }" :disabled="enviando" size="large" @click="abierto = false">Cancelar</v-btn>
+        <v-btn :class="{ 'flex-1-1': mobile }" :disabled="enviando" @click="abierto = false">Cancelar</v-btn>
 
         <btn-primario
           :class="{ 'flex-1-1': mobile }"
           :disabled="enviando"
           :form="idForm"
           :loading="enviando"
-          size="large"
           type="submit"
         >
           {{ enviando ? 'Cargando' : textos.boton }}
@@ -279,7 +278,7 @@
 
   function mostrarError (e: unknown) {
     if (!(e instanceof ApiError)) {
-      error.value = 'Algo salió mal. Intenta de nuevo.'
+      error.value = 'Algo salió mal. Reintente.'
       return
     }
     // Reservas que no tienen otra unidad libre: se dice qué folios.
@@ -295,7 +294,7 @@
       for (const d of e.detalles) {
         errores[d.field] = [d.message]
       }
-      error.value = 'Revisa los campos marcados.'
+      error.value = 'Revise los campos marcados.'
       return
     }
     error.value = e.mensaje

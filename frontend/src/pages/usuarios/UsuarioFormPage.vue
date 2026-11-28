@@ -13,8 +13,6 @@
     :error="error"
     :etiqueta-guardar="esEdicion ? 'Guardar cambios' : 'Crear usuario'"
     :guardando="guardando"
-    :migas="[{ title: 'Usuarios', to: '/usuarios' }, { title: titulo }]"
-    subtitulo="Solo el Sysadmin crea usuarios y asigna roles."
     :titulo="titulo"
     @cancelar="volver"
     @guardar="guardar"
@@ -27,7 +25,7 @@
     </template>
 
     <seccion-formulario
-      ayuda="Al crear el usuario verás una contraseña temporal para compartirla; deberá cambiarla al entrar."
+
       primera
       titulo="Datos de acceso"
     >
@@ -49,7 +47,7 @@
           autocapitalize="none"
           autocomplete="off"
           :error-messages="errores.usuario"
-          hint="En minúsculas y sin espacios. No se puede cambiar después."
+          hint="Minúsculas, sin espacios. No editable"
           label="Usuario *"
           maxlength="50"
           :model-value="datos.usuario"
@@ -58,7 +56,7 @@
           @update:model-value="(v: string) => { datos.usuario = v.toLowerCase(); limpiarError('usuario') }"
         />
 
-        <campo-generado v-else hint="El usuario no se cambia" label="Usuario" :valor="datos.usuario" />
+        <campo-generado v-else hint="No editable" label="Usuario" :valor="datos.usuario" />
       </v-col>
 
       <v-col cols="12" md="6">
@@ -76,7 +74,7 @@
       </v-col>
     </seccion-formulario>
 
-    <seccion-formulario ayuda="Define qué puede ver y hacer en la plataforma." titulo="Rol">
+    <seccion-formulario titulo="Rol">
       <v-col cols="12" md="6">
         <v-select
           v-model="datos.rol"
@@ -254,7 +252,7 @@
       mostrarTemporal(c)
     } catch (error_) {
       restablecerAbierto.value = false
-      avisos.error(error_ instanceof ApiError ? error_.mensaje : 'Algo salió mal. Intenta de nuevo.')
+      avisos.error(error_ instanceof ApiError ? error_.mensaje : 'Algo salió mal. Reintente.')
     } finally {
       restableciendo.value = false
     }

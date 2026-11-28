@@ -44,7 +44,7 @@
       autocomplete="postal-code"
       :counter="false"
       :error-messages="errorCP"
-      hint="Llena la colonia, el municipio y el estado"
+      hint="Completa colonia, municipio y estado"
       inputmode="numeric"
       :label="obligatoria ? 'C.P. *' : 'C.P.'"
       :loading="buscando"
@@ -114,7 +114,7 @@
   const errorCP = ref<string[]>([])
 
   // Con C.P. capturado, la colonia es obligatoria (es lo que se guarda).
-  const reglaColonia = () => ((!props.obligatoria && !cpCaptura.value) || !!d.value.asentamientoId) || 'Elige la colonia'
+  const reglaColonia = () => ((!props.obligatoria && !cpCaptura.value) || !!d.value.asentamientoId) || 'Seleccione la colonia'
 
   let turno = 0
   async function buscar (valor: string) {
@@ -136,7 +136,7 @@
       colonias.value = []
       errorCP.value = [error_ instanceof ApiError && error_.status === 404
         ? 'Ese C.P. no está en el catálogo (Hidalgo y estados vecinos)'
-        : 'No pudimos consultar el C.P. Intenta de nuevo.']
+        : 'No se pudo consultar el C.P. Reintente.']
     } finally {
       if (mio === turno) buscando.value = false
     }

@@ -5,25 +5,26 @@
   La línea de tiempo es de la Fase 9. La clave de cada unidad abre la ficha de su equipo.
 -->
 <template>
-  <page-header subtitulo="Dónde está cada equipo ahora y cuándo vuelve a estar libre." titulo="Disponibilidad de equipo" />
+  <page-header subtitulo="Libre y ocupado" titulo="Disponibilidad de equipo" />
 
   <!-- Primera carga: un solo skeleton para el tablero -->
   <v-skeleton-loader v-if="!listo" type="heading, table-tbody" />
 
   <v-fade-transition v-else mode="out-in">
-    <v-empty-state
+    <estado-vacio
       v-if="error"
       key="error"
       icon="$sinConexion"
+      pagina
       :text="error"
-      title="No pudimos cargar la disponibilidad"
+      title="No se pudo cargar la disponibilidad"
     >
       <template #actions>
-        <btn-primario :disabled="cargando" :loading="cargando" @click="cargar">
+        <v-btn :disabled="cargando" :loading="cargando" prepend-icon="$reintentar" @click="cargar">
           {{ cargando ? 'Cargando' : 'Reintentar' }}
-        </btn-primario>
+        </v-btn>
       </template>
-    </v-empty-state>
+    </estado-vacio>
 
     <v-row v-else key="tablero">
       <!-- Resumen por estado -->
@@ -55,7 +56,7 @@
           </v-card-text>
 
           <v-fade-transition mode="out-in">
-            <v-empty-state
+            <estado-vacio
               v-if="visibles.length === 0"
               key="vacio"
               :icon="unidades.length > 0 ? '$sinResultados' : '$vacio'"
@@ -66,7 +67,7 @@
                 <v-btn v-if="unidades.length > 0" prepend-icon="$limpiar" @click="limpiarFiltros">Limpiar filtros</v-btn>
                 <btn-primario v-else prepend-icon="$agregar" to="/equipos">Ir a equipos</btn-primario>
               </template>
-            </v-empty-state>
+            </estado-vacio>
 
             <!-- Móvil: tarjetas -->
             <v-card-text v-else-if="mobile" key="movil" class="d-flex flex-column ga-2">
@@ -79,14 +80,14 @@
 
                 <v-card-text class="d-flex flex-column ga-2">
                   <div class="d-flex flex-wrap align-center ga-2">
-                    <v-btn size="small" :to="`/equipos/${u.equipoId}`">{{ u.clave }}</v-btn>
+                    <v-btn :to="`/equipos/${u.equipoId}`">{{ u.clave }}</v-btn>
                     <span class="text-body-medium text-text-secondary">{{ donde(u) }}</span>
                   </div>
 
                   <div class="d-flex flex-wrap align-center justify-space-between ga-2 text-body-small text-text-muted">
                     <span>Libre: <strong>{{ libre(u) }}</strong></span>
 
-                    <v-btn v-if="u.proximaReserva" size="small" :to="`/cirugias/${u.proximaReserva.cirugiaId}`">
+                    <v-btn v-if="u.proximaReserva" :to="`/cirugias/${u.proximaReserva.cirugiaId}`">
                       {{ reserva(u) }}
                     </v-btn>
 
@@ -106,14 +107,14 @@
               :items="visibles"
               :items-per-page="-1"
             >
-              <template #[`item.clave`]="{ item }"><v-btn size="small" :to="`/equipos/${item.equipoId}`">{{ item.clave }}</v-btn></template>
+              <template #[`item.clave`]="{ item }"><v-btn :to="`/equipos/${item.equipoId}`">{{ item.clave }}</v-btn></template>
               <template #[`item.modelo`]="{ item }">{{ item.equipoNombre }} · unidad {{ item.posicion }} de {{ item.numUnidades }}</template>
               <template #[`item.estado`]="{ item }"><v-chip :color="estadoUnidad(item.estado).color" :text="estadoUnidad(item.estado).title" /></template>
               <template #[`item.donde`]="{ item }">{{ donde(item) }}</template>
               <template #[`item.libre`]="{ item }">{{ libre(item) }}</template>
 
               <template #[`item.reserva`]="{ item }">
-                <v-btn v-if="item.proximaReserva" size="small" :to="`/cirugias/${item.proximaReserva.cirugiaId}`">{{ reserva(item) }}</v-btn>
+                <v-btn v-if="item.proximaReserva" :to="`/cirugias/${item.proximaReserva.cirugiaId}`">{{ reserva(item) }}</v-btn>
                 <template v-else>—</template>
               </template>
             </v-data-table>
@@ -125,8 +126,8 @@
       <v-col cols="12">
         <v-card>
           <v-card-item>
-            <h2 class="text-title-large font-weight-semibold">¿Qué está libre?</h2>
-            <p class="text-body-medium text-text-muted">Elige desde y hasta cuándo para ver qué unidades de cada modelo están libres.</p>
+            <h2 class="text-title-large">¿Qué está libre?</h2>
+            <p class="text-body-medium text-text-muted">Defina el periodo para ver unidades libres.</p>
           </v-card-item>
 
           <v-card-text>
@@ -156,7 +157,6 @@
                     :disabled="consultando"
                     :form="idConsulta"
                     :loading="consultando"
-                    size="large"
                     type="submit"
                   >
                     {{ consultando ? 'Cargando' : 'Consultar' }}
@@ -181,7 +181,7 @@
                   <div class="d-flex flex-column ga-2">
                     <div class="d-flex flex-wrap align-center justify-space-between ga-2">
                       <div>
-                        <p class="text-title-medium font-weight-semibold">{{ m.nombre }}</p>
+                        <p class="text-title-medium">{{ m.nombre }}</p>
                         <p class="text-body-small text-text-muted">{{ [m.clave, m.marcaModelo].filter(Boolean).join(' · ') }}</p>
                       </div>
 
@@ -216,6 +216,7 @@
   import type { VForm } from 'vuetify/components'
   import { computed, onMounted, reactive, ref, shallowRef, useId } from 'vue'
   import { useDisplay } from 'vuetify'
+  import EstadoVacio from '@/components/EstadoVacio.vue'
   import PageHeader from '@/components/PageHeader.vue'
   import TarjetaMetrica from '@/components/TarjetaMetrica.vue'
   import { ApiError } from '@/services/api'
@@ -250,7 +251,7 @@
     try {
       unidades.value = await disponibilidad.unidades()
     } catch (error_) {
-      error.value = error_ instanceof ApiError ? error_.mensaje : 'Algo salió mal. Intenta de nuevo.'
+      error.value = error_ instanceof ApiError ? error_.mensaje : 'Algo salió mal. Reintente.'
     } finally {
       cargando.value = false
       listo.value = true
@@ -318,7 +319,7 @@
       modelos.value = await disponibilidad.equipos({ desde: ventana.desde, hasta: ventana.hasta })
     } catch (error_) {
       modelos.value = null
-      errorConsulta.value = error_ instanceof ApiError ? error_.mensaje : 'Algo salió mal. Intenta de nuevo.'
+      errorConsulta.value = error_ instanceof ApiError ? error_.mensaje : 'Algo salió mal. Reintente.'
     } finally {
       consultando.value = false
     }

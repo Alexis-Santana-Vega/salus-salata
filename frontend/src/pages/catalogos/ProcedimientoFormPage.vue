@@ -8,8 +8,6 @@
     :error="error"
     :etiqueta-guardar="esEdicion ? 'Guardar cambios' : 'Guardar procedimiento'"
     :guardando="guardando"
-    :migas="[{ title: 'Catálogos', to: '/catalogos/procedimientos' }, { title: titulo }]"
-    subtitulo="Tipo de cirugía que se elige al programar."
     :titulo="titulo"
     @cancelar="volver"
     @guardar="guardar"
@@ -18,7 +16,7 @@
       <v-btn :block="mobile" color="error" prepend-icon="$eliminar" @click="baja.pedir({ id: id! })">Eliminar</v-btn>
     </template>
 
-    <seccion-formulario ayuda="Ej. Holep, Artroscopia / Morcelación, Cirugía General, Traumatología." primera titulo="Datos del procedimiento">
+    <seccion-formulario primera titulo="Datos del procedimiento">
       <v-col cols="12" md="6">
         <v-text-field
           v-model="datos.nombre"

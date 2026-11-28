@@ -24,7 +24,7 @@ export function maximo (n: number): Regla {
 }
 
 export const correo: Regla = v =>
-  texto(v).length === 0 || /^[^\s@<>]+@[^\s<>@][^\s.<>@]*\.[^\s<>@]+$/.test(texto(v)) || 'Escribe un correo válido'
+  texto(v).length === 0 || /^[^\s@<>]+@[^\s<>@][^\s.<>@]*\.[^\s<>@]+$/.test(texto(v)) || 'Correo inválido'
 
 // Usuario: letras, números, punto, guion y guion bajo (o un correo en el login).
 export const usuarioOCorreo: Regla = v =>
@@ -46,12 +46,12 @@ export const contrasenaNueva: Regla[] = [requerido, minimo(12), maximo(128)]
 export function sinDatosPersonales (v: string, usuario?: string, correo?: string): true | string {
   const baja = v.toLowerCase()
   const contiene = [usuario, correo].some(d => !!d && baja.includes(d.toLowerCase()))
-  return !contiene || 'No debe contener tu usuario ni tu correo'
+  return !contiene || 'No debe incluir usuario ni correo'
 }
 
 // Teléfono opcional: + inicial opcional, dígitos, espacios, guiones o paréntesis (misma regla del back).
 export const telefono: Regla = v =>
-  texto(v).trim().length === 0 || /^\+?\d[\d ()-]{6,19}$/.test(texto(v).trim()) || 'Escribe un teléfono válido (solo números, espacios, guiones o +)'
+  texto(v).trim().length === 0 || /^\+?\d[\d ()-]{6,19}$/.test(texto(v).trim()) || 'Teléfono inválido'
 
 // Código postal opcional: exactamente 5 dígitos (misma regla del back).
 export const cp: Regla = v =>
@@ -59,7 +59,7 @@ export const cp: Regla = v =>
 
 // Opción de una lista cerrada (vacío permitido; para obligatorio, junto con `requerido`).
 export function enLista (opciones: readonly { value: string }[]): Regla {
-  return v => v == null || v === '' || opciones.some(o => o.value === v) || 'Elige una opción de la lista'
+  return v => v == null || v === '' || opciones.some(o => o.value === v) || 'Opción inválida'
 }
 
 /*
@@ -97,7 +97,7 @@ export function rango (min: number, max: number, nombre: string): Regla {
 
 // Liga opcional: debe ser https://
 export const ligaHttps: Regla = v =>
-  texto(v).trim().length === 0 || /^https:\/\/[^\s<>"]+$/.test(texto(v).trim()) || 'Escribe una liga completa que empiece con https://'
+  texto(v).trim().length === 0 || /^https:\/\/[^\s<>"]+$/.test(texto(v).trim()) || 'Liga inválida (https://)'
 
 // Importe en pesos: no negativo y con a lo más 2 decimales (mismo límite del back).
 export const dinero: Regla = v => {
@@ -105,19 +105,25 @@ export const dinero: Regla = v => {
   if (t === '') {
     return true
   }
-  return (/^\d{1,10}(?:\.\d{1,2})?$/.test(t)) || 'Escribe un importe válido, con a lo más 2 decimales'
+  return (/^\d{1,10}(?:\.\d{1,2})?$/.test(t)) || 'Importe inválido (máx. 2 decimales)'
+}
+
+// Importe mayor a cero (monto de un gasto); el formato lo revisa `dinero`.
+export const dineroMayorACero: Regla = v => {
+  const t = texto(v).trim()
+  return t === '' || Number(t) > 0 || 'El monto debe ser mayor a 0'
 }
 
 // Entero no negativo (piezas en stock).
 export const enteroPositivo: Regla = v => {
   const t = texto(v).trim()
-  return t === '' || (/^\d{1,7}$/.test(t) && Number(t) <= 1_000_000) || 'Escribe un número entero de 0 a 1,000,000'
+  return t === '' || (/^\d{1,7}$/.test(t) && Number(t) <= 1_000_000) || 'Entero de 0 a 1,000,000'
 }
 
 // Entero mayor a cero (ciclo, purga cada cuántos usos).
 export const enteroMayorACero: Regla = v => {
   const t = texto(v).trim()
-  return t === '' || (/^\d{1,6}$/.test(t) && Number(t) >= 1 && Number(t) <= 100_000) || 'Escribe un número entero de 1 a 100,000'
+  return t === '' || (/^\d{1,6}$/.test(t) && Number(t) >= 1 && Number(t) <= 100_000) || 'Entero de 1 a 100,000'
 }
 
 // Número de serie opcional: letras sin acento, números y . / - (misma regla del back).
@@ -157,7 +163,7 @@ export function fechaDesde (otra: () => string | undefined, mensaje: string): Re
 export function enteroEntre (min: number, max: number): Regla {
   return v => {
     const t = texto(v).trim()
-    return t === '' || (/^\d{1,7}$/.test(t) && Number(t) >= min && Number(t) <= max) || `Escribe un número entero de ${min.toLocaleString('es-MX')} a ${max.toLocaleString('es-MX')}`
+    return t === '' || (/^\d{1,7}$/.test(t) && Number(t) >= min && Number(t) <= max) || `Entero de ${min.toLocaleString('es-MX')} a ${max.toLocaleString('es-MX')}`
   }
 }
 
@@ -172,7 +178,7 @@ export function horasCompletasDesde (entrega: () => string): Regla {
       return true
     }
     const diferencia = d ? (Number(d[1]) * 60 + Number(d[2])) - (Number(e[1]) * 60 + Number(e[2])) : -1
-    return (diferencia > 0 && diferencia % 60 === 0) || 'Elige una devolución en horas completas desde la entrega'
+    return (diferencia > 0 && diferencia % 60 === 0) || 'Horas completas desde la entrega'
   }
 }
 
@@ -196,7 +202,7 @@ export function todosEnLista (opciones: () => readonly { value: string }[]): Reg
   return v => {
     const valores = Array.isArray(v) ? v : []
     const validas = new Set(opciones().map(o => o.value))
-    return valores.every(x => validas.has(String(x))) || 'Elige solo opciones de la lista'
+    return valores.every(x => validas.has(String(x))) || 'Opción inválida'
   }
 }
 

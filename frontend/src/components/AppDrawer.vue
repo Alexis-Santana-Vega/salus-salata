@@ -2,12 +2,13 @@
 <template>
   <v-navigation-drawer v-model="app.drawer">
     <template #prepend>
-      <div class="pa-4">
+      <div class="d-flex align-center justify-center ga-2 pa-4">
         <app-marca />
+        <span class="text-title-large">Salus Salata</span>
       </div>
     </template>
 
-    <v-list>
+    <v-list class="pa-4">
       <template v-for="seccion in secciones" :key="seccion.titulo">
         <v-list-subheader>{{ seccion.titulo }}</v-list-subheader>
 

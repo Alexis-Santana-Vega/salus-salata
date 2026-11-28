@@ -3,37 +3,34 @@
   semáforo). Resumen por estado, unidades con su ciclo (semáforo), usos y
   próxima reserva; al elegir una unidad, su vida (historial de uso y de
   mantenimiento) y sus acciones de servicio. QR de la unidad: Fase 8.
-  Proveedor: Fase 7.
 -->
 <template>
   <error-pagina v-if="noEncontrado" codigo="404" />
 
   <template v-else>
-    <v-breadcrumbs :items="[{ title: 'Equipos', to: '/equipos' }, { title: f?.equipo.clave ?? 'Ficha' }]" />
-
     <!-- Primera carga: un solo skeleton para la ficha -->
     <v-skeleton-loader v-if="!listo" type="heading, paragraph, table-tbody" />
 
     <v-fade-transition v-else mode="out-in">
-      <v-empty-state
+      <estado-vacio
         v-if="error || !f"
         key="error"
         icon="$sinConexion"
         :text="error"
-        title="No pudimos cargar el equipo"
+        title="No se pudo cargar el equipo"
       >
         <template #actions>
-          <btn-primario :disabled="cargando" :loading="cargando" @click="cargar">
+          <v-btn :disabled="cargando" :loading="cargando" prepend-icon="$reintentar" @click="cargar">
             {{ cargando ? 'Cargando' : 'Reintentar' }}
-          </btn-primario>
+          </v-btn>
         </template>
-      </v-empty-state>
+      </estado-vacio>
 
       <div v-else key="ficha">
         <page-header :subtitulo="`Modelo ${f.equipo.clave} · ${f.equipo.marcaModelo} · ${unidades(f.equipo.numUnidades)}`" :titulo="f.equipo.nombre">
           <template #acciones>
-            <v-btn :block="mobile" prepend-icon="$editar" size="large" :to="`/equipos/${f.equipo.id}/editar`">Editar modelo</v-btn>
-            <btn-primario :block="mobile" prepend-icon="$agregar" size="large" :to="`/equipos/${f.equipo.id}/editar?agregar`">Agregar unidades</btn-primario>
+            <v-btn :block="mobile" prepend-icon="$editar" :to="`/equipos/${f.equipo.id}/editar`">Editar modelo</v-btn>
+            <btn-primario :block="mobile" prepend-icon="$agregar" :to="`/equipos/${f.equipo.id}/editar?agregar`">Agregar unidades</btn-primario>
           </template>
         </page-header>
 
@@ -46,18 +43,18 @@
           <!-- Unidades -->
           <v-col cols="12">
             <v-card>
-              <v-card-item subtitle="Elige una unidad para ver su historial y sus acciones." title="Unidades" />
+              <v-card-item title="Unidades" />
 
-              <v-empty-state
+              <estado-vacio
                 v-if="f.unidades.length === 0"
                 icon="$vacio"
-                text="Agrega las unidades de este modelo para llevar su uso y mantenimiento."
+                text="Agregue unidades al modelo."
                 title="Este equipo aún no tiene unidades"
               >
                 <template #actions>
                   <btn-primario prepend-icon="$agregar" :to="`/equipos/${f.equipo.id}/editar?agregar`">Agregar unidades</btn-primario>
                 </template>
-              </v-empty-state>
+              </estado-vacio>
 
               <!-- Móvil: tarjetas -->
               <v-card-text v-else-if="mobile" class="d-flex flex-column ga-2">
@@ -101,7 +98,7 @@
                 show-select
                 @click:row="(_: Event, fila: { item: UnidadFicha }) => elegir(fila.item.id)"
               >
-                <template #[`item.clave`]="{ item }"><span class="font-weight-semibold">{{ item.clave }}</span></template>
+                <template #[`item.clave`]="{ item }"><span class="text-title-small">{{ item.clave }}</span></template>
                 <template #[`item.numSerie`]="{ item }">{{ item.numSerie || '—' }}</template>
                 <template #[`item.estado`]="{ item }"><v-chip :color="estadoUnidad(item.estado).color" :text="estadoUnidad(item.estado).title" /></template>
                 <template #[`item.donde`]="{ item }">{{ donde(item) }}</template>
@@ -121,7 +118,7 @@
                 <template #[`item.usos`]="{ item }">{{ entero(item.usos) }}</template>
 
                 <template #[`item.reserva`]="{ item }">
-                  <v-btn v-if="item.proximaReserva" size="small" :to="`/cirugias/${item.proximaReserva.cirugiaId}`" @click.stop>
+                  <v-btn v-if="item.proximaReserva" :to="`/cirugias/${item.proximaReserva.cirugiaId}`" @click.stop>
                     {{ reserva(item) }}
                   </v-btn>
 
@@ -152,7 +149,7 @@
                 <v-row>
                   <v-col cols="12" sm="6">
                     <div class="d-flex justify-space-between ga-2">
-                      <span class="text-title-small font-weight-semibold">Ciclo actual</span>
+                      <span class="text-title-small">Ciclo actual</span>
                       <span class="text-body-medium text-text-muted">{{ u.ciclo.usos }} / {{ u.ciclo.max }}</span>
                     </div>
 
@@ -165,7 +162,7 @@
 
                   <v-col v-for="d in datosUnidad" :key="d.etiqueta" cols="6" sm="3">
                     <p class="text-body-small text-text-muted">{{ d.etiqueta }}</p>
-                    <p class="text-body-medium font-weight-semibold">{{ d.valor }}</p>
+                    <p class="text-title-small">{{ d.valor }}</p>
                   </v-col>
 
                   <v-col v-if="u.purga" class="d-flex flex-wrap align-center ga-2" cols="12">
@@ -212,7 +209,7 @@
                 <v-tabs-window-item value="uso">
                   <v-skeleton-loader v-if="cargandoUsos" type="list-item-two-line@3" />
                   <p v-else-if="errorUsos" class="pa-4 text-body-medium text-error">{{ errorUsos }}</p>
-                  <p v-else-if="usos.length === 0" class="pa-4 text-body-medium text-text-muted">Sin cirugías todavía.</p>
+                  <p v-else-if="usos.length === 0" class="pa-4 text-body-medium text-text-muted">Sin cirugías.</p>
 
                   <v-list v-else lines="two">
                     <v-list-item
@@ -232,7 +229,7 @@
                 <v-tabs-window-item value="mantenimiento">
                   <v-skeleton-loader v-if="cargandoMantenimientos" type="list-item-three-line@3" />
                   <p v-else-if="errorMantenimientos" class="pa-4 text-body-medium text-error">{{ errorMantenimientos }}</p>
-                  <p v-else-if="mantenimientos.length === 0" class="pa-4 text-body-medium text-text-muted">Sin mantenimientos todavía.</p>
+                  <p v-else-if="mantenimientos.length === 0" class="pa-4 text-body-medium text-text-muted">Sin mantenimientos.</p>
 
                   <v-list v-else lines="three">
                     <v-list-item
@@ -288,6 +285,7 @@
   import { useDisplay, useGoTo } from 'vuetify'
   import DialogoUnidad from '@/components/DialogoUnidad.vue'
   import ErrorPagina from '@/components/ErrorPagina.vue'
+  import EstadoVacio from '@/components/EstadoVacio.vue'
   import PageHeader from '@/components/PageHeader.vue'
   import TarjetaMetrica from '@/components/TarjetaMetrica.vue'
   import { ApiError } from '@/services/api'
@@ -322,12 +320,15 @@
   const listo = ref(false)
   const error = ref('')
   const noEncontrado = ref(false)
+  const proveedor = ref('') // nombre del proveedor del modelo
 
   async function cargar () {
     cargando.value = true
     error.value = ''
     try {
-      f.value = await mantenimiento.ficha(id.value)
+      const ficha = await mantenimiento.ficha(id.value)
+      f.value = ficha
+      proveedor.value = ficha.equipo.proveedor?.nombre ?? 'Sin proveedor'
       // Se conserva la unidad elegida si sigue; si no, la primera.
       if (!f.value.unidades.some(x => x.id === seleccionId.value)) {
         seleccionId.value = f.value.unidades[0]?.id ?? null
@@ -336,7 +337,7 @@
       if (error_ instanceof ApiError && error_.status === 404) {
         noEncontrado.value = true
       } else {
-        error.value = error_ instanceof ApiError ? error_.mensaje : 'Algo salió mal. Intenta de nuevo.'
+        error.value = error_ instanceof ApiError ? error_.mensaje : 'Algo salió mal. Reintente.'
       }
     } finally {
       cargando.value = false
@@ -436,6 +437,7 @@
     }
     return [
       { etiqueta: 'Marca / modelo', valor: e.marcaModelo },
+      ...(proveedor.value ? [{ etiqueta: 'Proveedor', valor: proveedor.value }] : []),
       { etiqueta: 'Costo de renta', valor: `${moneda(e.costoHora)} por hora` },
       { etiqueta: 'Límite de ciclo', valor: `${entero(e.cicloMax)} usos por unidad` },
       { etiqueta: 'Purga', valor: e.requierePurga && e.purgaCada ? `Cada ${entero(e.purgaCada)} usos` : 'No requiere' },
@@ -465,7 +467,7 @@
     cargandoMantenimientos.value = true
     errorUsos.value = ''
     errorMantenimientos.value = ''
-    const amigable = (e: unknown) => (e instanceof ApiError ? e.mensaje : 'Algo salió mal. Intenta de nuevo.')
+    const amigable = (e: unknown) => (e instanceof ApiError ? e.mensaje : 'Algo salió mal. Reintente.')
     await Promise.all([
       mantenimiento.usos(unidadId)
         .then(r => mio === turno && (usos.value = r))
@@ -508,7 +510,7 @@
       avisos.exito(`${u.value.clave} regresó a servicio`)
       await recargar()
     } catch (error_) {
-      avisos.error(error_ instanceof ApiError ? error_.mensaje : 'Algo salió mal. Intenta de nuevo.')
+      avisos.error(error_ instanceof ApiError ? error_.mensaje : 'Algo salió mal. Reintente.')
     } finally {
       regresando.value = false
     }

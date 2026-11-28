@@ -19,7 +19,7 @@
   import lottie from 'lottie-web/build/player/lottie_light'
   import { onBeforeUnmount, onMounted, ref } from 'vue'
 
-  const props = withDefaults(defineProps<{ src: string, alto?: string }>(), { alto: '40vh' })
+  const props = withDefaults(defineProps<{ src: string, alto?: string, velocidad?: number }>(), { alto: '40vh', velocidad: 1 })
 
   const contenedor = ref<HTMLElement>()
   let animacion: AnimationItem | undefined
@@ -37,6 +37,7 @@
         animationData: datos,
         rendererSettings: { preserveAspectRatio: 'xMidYMid meet' },
       })
+      animacion.setSpeed(props.velocidad)
     } catch {
       // Sin animación no pasa nada: es decorativa.
     }

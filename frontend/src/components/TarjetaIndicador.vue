@@ -13,7 +13,7 @@
       </div>
 
       <div v-if="valor !== undefined" class="d-flex flex-wrap align-baseline ga-2">
-        <span class="text-headline-large font-weight-semibold">{{ valor }}</span>
+        <span class="text-headline-large">{{ valor }}</span>
         <span v-if="unidad" class="text-body-medium text-text-muted">{{ unidad }}</span>
       </div>
 

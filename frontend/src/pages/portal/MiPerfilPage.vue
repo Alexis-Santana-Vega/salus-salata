@@ -3,7 +3,7 @@
   solo lectura (para cambiarlos, con SALUS) y el cambio de contraseña.
 -->
 <template>
-  <page-header subtitulo="Solo consulta. Para actualizar tus datos, comunícate con SALUS." titulo="Mi perfil">
+  <page-header subtitulo="Datos de contacto" titulo="Mi perfil">
     <template #acciones>
       <btn-primario :block="mobile" prepend-icon="$restablecer" to="/cambiar-contrasena">Cambiar contraseña</btn-primario>
     </template>
@@ -11,16 +11,17 @@
 
   <v-skeleton-loader v-if="cargando" type="card, card" />
 
-  <v-empty-state
+  <estado-vacio
     v-else-if="error || !p"
     icon="$sinConexion"
+    pagina
     :text="error"
-    title="No pudimos cargar tu perfil"
+    title="No se pudo cargar el perfil"
   >
     <template #actions>
-      <btn-primario @click="cargar">Reintentar</btn-primario>
+      <v-btn prepend-icon="$reintentar" @click="cargar">Reintentar</v-btn>
     </template>
-  </v-empty-state>
+  </estado-vacio>
 
   <v-row v-else>
     <!-- Identidad -->
@@ -28,11 +29,11 @@
       <v-card class="h-100">
         <v-card-text class="d-flex flex-column align-center ga-4 text-center">
           <v-avatar color="primary" size="104" variant="tonal">
-            <span class="text-headline-medium font-weight-semibold">{{ auth.iniciales }}</span>
+            <span class="text-headline-medium">{{ auth.iniciales }}</span>
           </v-avatar>
 
           <div>
-            <h2 class="text-title-large font-weight-semibold">{{ p.doctor?.nombre ?? p.nombre }}</h2>
+            <h2 class="text-title-large">{{ p.doctor?.nombre ?? p.nombre }}</h2>
 
             <p class="text-body-medium text-text-muted">
               {{ ['Doctor', p.doctor?.numero ? `No. ${p.doctor.numero}` : ''].filter(Boolean).join(' · ') }}
@@ -46,7 +47,7 @@
     <v-col cols="12" md="8">
       <v-card class="h-100">
         <v-card-item>
-          <h2 class="text-title-large font-weight-semibold">Datos de contacto</h2>
+          <h2 class="text-title-large">Datos de contacto</h2>
         </v-card-item>
 
         <v-list lines="two">
@@ -63,6 +64,7 @@
 <script lang="ts" setup>
   import { computed, onMounted, ref, shallowRef } from 'vue'
   import { useDisplay } from 'vuetify'
+  import EstadoVacio from '@/components/EstadoVacio.vue'
   import PageHeader from '@/components/PageHeader.vue'
   import { ApiError } from '@/services/api'
   import { type MiPerfil, portal } from '@/services/portal'
@@ -81,7 +83,7 @@
     try {
       p.value = await portal.perfil()
     } catch (error_) {
-      error.value = error_ instanceof ApiError ? error_.mensaje : 'Algo salió mal. Intenta de nuevo.'
+      error.value = error_ instanceof ApiError ? error_.mensaje : 'Algo salió mal. Reintente.'
     } finally {
       cargando.value = false
     }

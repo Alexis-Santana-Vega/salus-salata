@@ -3,9 +3,9 @@
   del equipo (estado, ciclo y mantenimiento por unidad); el lápiz, la edición.
 -->
 <template>
-  <page-header subtitulo="Equipo reutilizable que se renta por hora." titulo="Equipos">
+  <page-header subtitulo="Renta por hora" titulo="Equipos">
     <template #acciones>
-      <btn-primario :block="mobile" prepend-icon="$agregar" size="large" to="/equipos/alta">Nuevo equipo</btn-primario>
+      <btn-primario :block="mobile" prepend-icon="$agregar" to="/equipos/alta">Nuevo equipo</btn-primario>
     </template>
   </page-header>
 

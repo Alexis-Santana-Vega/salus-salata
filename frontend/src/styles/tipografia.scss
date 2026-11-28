@@ -1,0 +1,49 @@
+// Ajustes de tipografía dentro de componentes de Vuetify que no exponen
+// props ni variables. Es el único CSS de texto de la app: las páginas usan
+// solo clases text-* de Vuetify (ver docs/09 › Tipografía).
+
+// Los campos nativos no heredan la fuente solos (caían en la del sistema).
+input, textarea, select {
+  font-family: inherit;
+}
+
+// Botones: Poppins semibold (el peso lo da $button-font-weight).
+.v-btn {
+  font-family: 'Poppins', system-ui, sans-serif;
+}
+
+// Sidebar: un nivel menos que el texto base, peso normal, una sola línea.
+.v-navigation-drawer {
+  .v-list-item-title {
+    font-size: .875rem;
+    font-weight: 400;
+    white-space: nowrap;
+    overflow: visible;
+    text-overflow: clip;
+  }
+
+  .v-list-subheader {
+    font-weight: 500;
+  }
+}
+
+// Menús (cuenta): texto de 14 px.
+.v-menu .v-list-item-title {
+  font-size: .875rem;
+}
+
+// Migas: semibold.
+.v-breadcrumbs-item {
+  font-weight: 600;
+}
+
+// Títulos y párrafos sin margen del navegador: el espacio sale del grid, nunca de márgenes.
+h1, h2, h3, h4, h5, h6, p {
+  margin: 0;
+}
+
+// Scroll discreto en el sidebar: delgado y casi transparente hasta que se usa.
+.v-navigation-drawer__content {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(var(--v-theme-on-surface), .15) transparent;
+}

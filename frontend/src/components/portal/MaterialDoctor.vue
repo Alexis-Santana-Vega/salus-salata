@@ -9,7 +9,7 @@
     <v-card class="h-100">
       <v-card-item>
         <div class="d-flex flex-wrap align-center ga-2">
-          <h2 class="text-title-large font-weight-semibold">Equipo médico</h2>
+          <h2 class="text-title-large">Equipo médico</h2>
           <v-chip color="primary" :text="unidades(totalEquipos)" />
         </div>
       </v-card-item>
@@ -46,7 +46,7 @@
     <v-card class="h-100">
       <v-card-item>
         <div class="d-flex flex-wrap align-center ga-2">
-          <h2 class="text-title-large font-weight-semibold">Insumos</h2>
+          <h2 class="text-title-large">Insumos</h2>
           <v-chip color="primary" :text="piezas(totalPiezas)" />
         </div>
       </v-card-item>
@@ -76,15 +76,13 @@
 
               <template v-if="conDevolucion">
                 <td class="text-end">{{ entero(n.retornados ?? 0) }}</td>
-                <td class="text-end font-weight-medium">{{ entero(n.cobrados ?? n.piezas - (n.retornados ?? 0)) }}</td>
+                <td class="text-end text-title-small">{{ entero(n.cobrados ?? n.piezas - (n.retornados ?? 0)) }}</td>
               </template>
             </tr>
           </tbody>
         </v-table>
 
-        <v-card-text v-if="!conDevolucion">
-          <p class="text-body-small text-text-muted">Al recoger el material se registran las piezas que regresan; solo se cobra lo consumido.</p>
-        </v-card-text>
+        <v-card-text v-if="!conDevolucion" />
       </template>
     </v-card>
   </v-col>

@@ -3,9 +3,9 @@
   "Nuevo" de la pestaña activa, pestañas por catálogo y su listado debajo.
 -->
 <template>
-  <page-header subtitulo="Hospitales, doctores, técnicos y procedimientos" titulo="Catálogos">
+  <page-header subtitulo="Datos base" titulo="Catálogos">
     <template v-if="activa" #acciones>
-      <btn-primario :block="mobile" prepend-icon="$agregar" size="large" :to="activa.nuevo.to">
+      <btn-primario :block="mobile" prepend-icon="$agregar" :to="activa.nuevo.to">
         {{ activa.nuevo.texto }}
       </btn-primario>
     </template>
@@ -19,7 +19,8 @@
     </v-col>
 
     <v-col cols="12">
-      <router-view />
+      <!-- La clave remonta la pestaña: Tipos de material y Categorías de gasto comparten componente -->
+      <router-view :key="route.path" />
     </v-col>
   </v-row>
 </template>

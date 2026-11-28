@@ -7,9 +7,9 @@
   <auth-layout>
     <v-form ref="form" @submit.prevent="guardar">
       <v-row>
-        <v-col class="text-center" cols="12">
-          <h1 class="font-weight-semibold" :class="mobile ? 'text-headline-medium' : 'text-display-small'">Cambia tu contraseña</h1>
-          <p class="text-body-large text-text-muted">{{ obligatorio ? 'Por seguridad, define una contraseña nueva antes de continuar.' : 'Escribe tu contraseña actual y define una nueva.' }}</p>
+        <v-col class="text-center pb-6" cols="12">
+          <h1 :class="mobile ? 'text-headline-medium' : 'text-display-small'">Cambiar contraseña</h1>
+          <p class="text-body-large text-text-muted">{{ obligatorio ? 'Elija una contraseña nueva para continuar.' : 'Contraseña actual y nueva.' }}</p>
         </v-col>
 
         <v-expand-transition>
@@ -34,7 +34,7 @@
             v-model="nueva"
             autocomplete="new-password"
             :error-messages="errores.contrasenaNueva"
-            hint="Al menos 12 caracteres, sin tu usuario ni tu correo"
+            hint="Mínimo 12 caracteres, sin usuario ni correo"
             label="Contraseña nueva"
             persistent-hint
             :rules="reglasNueva"
@@ -46,7 +46,7 @@
           <campo-contrasena
             v-model="confirmacion"
             autocomplete="new-password"
-            label="Confirma la contraseña nueva"
+            label="Confirmar contraseña nueva"
             :rules="[requerido, (v: string) => v === nueva || 'Las contraseñas no coinciden']"
           />
         </v-col>
@@ -56,7 +56,6 @@
             block
             :disabled="cargando"
             :loading="cargando"
-            size="large"
             type="submit"
           >
             {{ cargando ? 'Cargando' : 'Guardar contraseña' }}
@@ -64,8 +63,8 @@
         </v-col>
 
         <v-col cols="12">
-          <v-btn v-if="obligatorio" block size="large" @click="salir">Cerrar sesión</v-btn>
-          <v-btn v-else block size="large" @click="volver">Cancelar</v-btn>
+          <v-btn v-if="obligatorio" block @click="salir">Cerrar sesión</v-btn>
+          <v-btn v-else block @click="volver">Cancelar</v-btn>
         </v-col>
       </v-row>
     </v-form>
@@ -117,9 +116,9 @@
       // Errores por campo del servidor junto a su campo; el resto, arriba.
       if (error_ instanceof ApiError && error_.detalles.length > 0) {
         for (const d of error_.detalles) errores[d.field] = [d.message]
-        error.value = 'Revisa los campos marcados.'
+        error.value = 'Revise los campos marcados.'
       } else {
-        error.value = error_ instanceof ApiError ? error_.mensaje : 'Algo salió mal. Intenta de nuevo.'
+        error.value = error_ instanceof ApiError ? error_.mensaje : 'Algo salió mal. Reintente.'
       }
     } finally {
       cargando.value = false

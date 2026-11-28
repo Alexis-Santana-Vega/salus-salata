@@ -38,6 +38,7 @@ export interface Equipo {
   tarifas: Tarifa[] // historial (solo en el detalle), la más reciente primero
   numUnidades: number
   unidades: Unidad[] // activas, por clave (solo en el detalle)
+  proveedor: { id: string, nombre: string } | null // se conserva aunque el proveedor se dé de baja
   creadoEn: string
   actualizadoEn: string
 }
@@ -54,6 +55,7 @@ export interface DatosEquipo {
   costoHora: string
   tarifas: Tarifa[] // solo lectura
   unidades: DatosUnidad[]
+  proveedorId: string | null
 }
 
 export const equipos = crearRecurso<Equipo, DatosEquipo>('/equipos')
@@ -65,6 +67,8 @@ export function aEnvio (d: DatosEquipo) {
     cicloMax: num(d.cicloMax), costoHora: num(d.costoHora),
     purgaCada: d.requierePurga ? num(d.purgaCada) : null,
     notas: d.notas.trim(),
+    // PUT completo: sin proveedorId se quitaría.
+    proveedorId: d.proveedorId || null,
     // Estado completo: las unidades guardadas que no vengan se dan de baja.
     unidades: d.unidades.map(u => ({ id: u.id, numSerie: u.numSerie.trim(), fechaAlta: u.fechaAlta, usosPrevios: num(u.usosPrevios) })),
   }
@@ -134,6 +138,7 @@ export interface Ficha {
     purgaCada: number | null
     notas: string
     numUnidades: number
+    proveedor: { id: string, nombre: string } | null
   }
   resumen: { disponibles: number, enUso: number, mantenimiento: number, fuera: number }
   unidades: UnidadFicha[]

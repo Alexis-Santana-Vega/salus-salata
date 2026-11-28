@@ -5,9 +5,9 @@
   reciente primero, la ordena el back).
 -->
 <template>
-  <page-header subtitulo="Cirugías programadas y su estado." titulo="Cirugías">
+  <page-header subtitulo="Programación y estado" titulo="Cirugías">
     <template #acciones>
-      <btn-primario :block="mobile" prepend-icon="$agregar" size="large" to="/cirugias/programar">Programar cirugía</btn-primario>
+      <btn-primario :block="mobile" prepend-icon="$agregar" to="/cirugias/programar">Programar cirugía</btn-primario>
     </template>
   </page-header>
 
@@ -112,7 +112,7 @@
                 @click:close="quitar(a.clave)"
               />
 
-              <v-btn prepend-icon="$limpiar" size="small" @click="limpiarFiltros">Limpiar filtros</v-btn>
+              <v-btn prepend-icon="$limpiar" @click="limpiarFiltros">Limpiar filtros</v-btn>
             </div>
           </v-expand-transition>
         </v-card-text>
@@ -121,21 +121,21 @@
         <v-skeleton-loader v-if="!listo || (cargando && !cargandoMas)" :type="mobile ? 'list-item-three-line@5' : 'table-tbody'" />
 
         <v-fade-transition v-else mode="out-in">
-          <v-empty-state
+          <estado-vacio
             v-if="error && items.length === 0"
             key="error"
             icon="$sinConexion"
             :text="error"
-            title="No pudimos cargar las cirugías"
+            title="No se pudo cargar las cirugías"
           >
             <template #actions>
-              <btn-primario :disabled="cargando" :loading="cargando" @click="cargar()">
+              <v-btn :disabled="cargando" :loading="cargando" prepend-icon="$reintentar" @click="cargar()">
                 {{ cargando ? 'Cargando' : 'Reintentar' }}
-              </btn-primario>
+              </v-btn>
             </template>
-          </v-empty-state>
+          </estado-vacio>
 
-          <v-empty-state
+          <estado-vacio
             v-else-if="items.length === 0"
             key="vacio"
             :icon="hayFiltros ? '$sinResultados' : '$vacio'"
@@ -146,7 +146,7 @@
               <v-btn v-if="hayFiltros" prepend-icon="$limpiar" @click="limpiarTodo">Limpiar filtros</v-btn>
               <btn-primario v-else prepend-icon="$agregar" to="/cirugias/programar">Programar cirugía</btn-primario>
             </template>
-          </v-empty-state>
+          </estado-vacio>
 
           <!-- Móvil: tarjetas -->
           <v-list v-else-if="mobile" key="movil" lines="three">
@@ -174,7 +174,7 @@
             :items-per-page="-1"
             @click:row="(_: unknown, { item }: { item: CirugiaResumen }) => router.push(`/cirugias/${item.id}`)"
           >
-            <template #[`item.folio`]="{ item }"><span class="font-weight-medium">{{ item.folio }}</span></template>
+            <template #[`item.folio`]="{ item }"><span class="text-title-small">{{ item.folio }}</span></template>
             <template #[`item.fecha`]="{ item }">{{ fecha(item.fecha) }}</template>
             <template #[`item.horario`]="{ item }">{{ horario(item.entrega, item.devolucion) }}</template>
             <template #[`item.procedimiento`]="{ item }">{{ nombreDe(item.procedimiento) }}</template>
@@ -211,6 +211,7 @@
   import { useRouter } from 'vue-router'
   import { useDisplay } from 'vuetify'
   import { VDialog, VMenu } from 'vuetify/components'
+  import EstadoVacio from '@/components/EstadoVacio.vue'
   import PageHeader from '@/components/PageHeader.vue'
   import { useOpciones } from '@/composables/useOpciones'
   import { ApiError } from '@/services/api'
@@ -340,7 +341,7 @@
       if (mio !== turno) {
         return
       }
-      const mensaje = error_ instanceof ApiError ? error_.mensaje : 'Algo salió mal. Intenta de nuevo.'
+      const mensaje = error_ instanceof ApiError ? error_.mensaje : 'Algo salió mal. Reintente.'
       if (mas) {
         error.value = ''
         avisos.error(mensaje)

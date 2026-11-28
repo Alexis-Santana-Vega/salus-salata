@@ -1,6 +1,6 @@
 <!-- Listado de usuarios (mock: Usuarios). Solo el Sysadmin. -->
 <template>
-  <page-header subtitulo="Accesos a la plataforma y su rol. Solo visible para el Sysadmin." titulo="Usuarios">
+  <page-header subtitulo="Accesos y roles" titulo="Usuarios">
     <template #acciones>
       <btn-primario :block="mobile" prepend-icon="$agregar" to="/usuarios/alta">Nuevo usuario</btn-primario>
     </template>

@@ -43,7 +43,7 @@
         <celda-mes v-for="dia in semana" :key="dia.fecha" class="flex-1-1-0">
           <v-btn
             :aria-label="`Ver el ${fechaLarga(dia.fecha)}`"
-            :class="{ 'font-weight-bold': dia.fecha === hoy }"
+            :class="{ 'text-title-small': dia.fecha === hoy }"
             :color="dia.fecha === hoy ? 'primary' : dia.delMes ? 'on-surface' : 'text-muted'"
             size="small"
             @click="emit('dia', dia.fecha)"
@@ -99,7 +99,7 @@
         <div v-for="col in columnas" :key="col.fecha" class="flex-1-1-0 border-e">
           <v-sheet
             class="d-flex align-center justify-center border-b text-label-large"
-            :class="{ 'text-primary font-weight-bold': col.fecha === hoy }"
+            :class="{ 'text-primary text-title-small': col.fecha === hoy }"
             height="40"
           >
             {{ vista === 'dia' ? fechaLarga(col.fecha) : diaNumero(col.fecha) }}

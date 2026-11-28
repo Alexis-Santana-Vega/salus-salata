@@ -8,8 +8,6 @@
     :error="error"
     :etiqueta-guardar="esEdicion ? 'Guardar cambios' : 'Guardar doctor'"
     :guardando="guardando"
-    :migas="[{ title: 'Catálogos', to: '/catalogos/doctores' }, { title: titulo }]"
-    subtitulo="Médico encargado de las cirugías."
     :titulo="titulo"
     @cancelar="volver"
     @guardar="guardar"
@@ -18,7 +16,7 @@
       <v-btn :block="mobile" color="error" prepend-icon="$eliminar" @click="baja.pedir({ id: id! })">Eliminar</v-btn>
     </template>
 
-    <seccion-formulario ayuda="Con un usuario de rol Doctor vinculado, consulta su agenda en el portal." primera titulo="Datos del doctor">
+    <seccion-formulario primera titulo="Datos del doctor">
       <v-col cols="12" md="6">
         <v-text-field
           v-model="datos.nombre"
@@ -86,7 +84,7 @@
       </v-col>
     </seccion-formulario>
 
-    <seccion-formulario ayuda="Sirve para sugerir el hospital al programar." titulo="Hospitales donde opera">
+    <seccion-formulario titulo="Hospitales donde opera">
       <v-col cols="12">
         <v-autocomplete
           v-model="datos.hospitales"
@@ -104,7 +102,7 @@
       </v-col>
     </seccion-formulario>
 
-    <seccion-formulario ayuda="Opcional. Escribe el C.P. y elige la colonia: el municipio y el estado se llenan solos." titulo="Dirección">
+    <seccion-formulario titulo="Dirección">
       <campos-direccion v-model="datos.direccion" :errores="errores" @limpiar="limpiarError" />
     </seccion-formulario>
   </formulario-crud>

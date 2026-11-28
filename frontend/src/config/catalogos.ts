@@ -29,4 +29,14 @@ export const pestanasCatalogos: PestanaCatalogo[] = [
     to: '/catalogos/procedimientos',
     nuevo: { texto: 'Nuevo procedimiento', to: '/catalogos/procedimientos/alta' },
   },
+  {
+    titulo: 'Tipos de material',
+    to: '/catalogos/tipos-material',
+    nuevo: { texto: 'Nuevo tipo de material', to: '/catalogos/tipos-material/alta' },
+  },
+  {
+    titulo: 'Categorías de gasto',
+    to: '/catalogos/categorias-gasto',
+    nuevo: { texto: 'Nueva categoría de gasto', to: '/catalogos/categorias-gasto/alta' },
+  },
 ]

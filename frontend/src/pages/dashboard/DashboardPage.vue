@@ -6,26 +6,27 @@
 <template>
   <page-header :subtitulo="`Semana del ${periodo(semana.desde, semana.hasta)}`" titulo="Dashboard">
     <template #acciones>
-      <btn-primario :block="mobile" prepend-icon="$agregar" size="large" to="/cirugias/programar">Programar cirugía</btn-primario>
+      <btn-primario :block="mobile" prepend-icon="$agregar" to="/cirugias/programar">Programar cirugía</btn-primario>
     </template>
   </page-header>
 
   <v-skeleton-loader v-if="!listo" type="image, table-tbody" />
 
   <v-fade-transition v-else mode="out-in">
-    <v-empty-state
+    <estado-vacio
       v-if="error || !datos"
       key="error"
       icon="$sinConexion"
+      pagina
       :text="error"
-      title="No pudimos cargar el dashboard"
+      title="No se pudo cargar el dashboard"
     >
       <template #actions>
-        <btn-primario :disabled="cargando" :loading="cargando" @click="cargar">
+        <v-btn :disabled="cargando" :loading="cargando" prepend-icon="$reintentar" @click="cargar">
           {{ cargando ? 'Cargando' : 'Reintentar' }}
-        </btn-primario>
+        </v-btn>
       </template>
-    </v-empty-state>
+    </estado-vacio>
 
     <v-row v-else key="dashboard">
       <!-- Indicadores -->
@@ -113,7 +114,7 @@
                   <v-chip :color="estado(c.estado).color" :text="estado(c.estado).title" />
                 </div>
 
-                <span class="text-title-medium font-weight-semibold">{{ c.folio }} · {{ c.procedimiento }}</span>
+                <span class="text-title-medium">{{ c.folio }} · {{ c.procedimiento }}</span>
                 <span class="text-body-medium text-text-secondary">{{ c.doctor }} · {{ c.hospital }}</span>
               </v-card-text>
             </v-card>
@@ -130,7 +131,7 @@
             @click:row="(_: unknown, { item }: { item: Proxima }) => router.push(`/cirugias/${item.id}`)"
           >
             <template #[`item.folio`]="{ item }">
-              <router-link class="font-weight-medium text-primary" :to="`/cirugias/${item.id}`" @click.stop>{{ item.folio }}</router-link>
+              <router-link class="text-title-small text-primary" :to="`/cirugias/${item.id}`" @click.stop>{{ item.folio }}</router-link>
             </template>
 
             <template #[`item.ventana`]="{ item }">{{ diaCorto(item.fecha) }} · {{ horario(item.entrega, item.devolucion) }}</template>
@@ -149,7 +150,7 @@
               <strong>{{ a.titulo }}</strong> {{ a.texto }}
             </v-alert>
 
-            <v-alert v-if="alertas.length === 0" color="success" icon="$success" text="Sin alertas: insumos sobre el mínimo, sin purgas pendientes ni equipos en rojo." />
+            <v-alert v-if="alertas.length === 0" color="success" icon="$success" text="Sin alertas" />
           </v-card-text>
         </v-card>
       </v-col>
@@ -164,6 +165,7 @@
   import { computed, onMounted, ref, shallowRef } from 'vue'
   import { useRouter } from 'vue-router'
   import { useDisplay } from 'vuetify'
+  import EstadoVacio from '@/components/EstadoVacio.vue'
   import GraficaBarras from '@/components/GraficaBarras.vue'
   import GraficaDona from '@/components/GraficaDona.vue'
   import PageHeader from '@/components/PageHeader.vue'
@@ -296,7 +298,7 @@
       datos.value = await dashboard.obtener()
     } catch (error_) {
       datos.value = null
-      error.value = error_ instanceof ApiError ? error_.mensaje : 'Algo salió mal. Intenta de nuevo.'
+      error.value = error_ instanceof ApiError ? error_.mensaje : 'Algo salió mal. Reintente.'
     } finally {
       cargando.value = false
       listo.value = true

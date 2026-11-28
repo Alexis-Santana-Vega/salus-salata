@@ -1,12 +1,30 @@
-// Variables SASS de Vuetify: tipografía (Inter texto, Poppins títulos) y optimización del CSS.
+// Variables SASS de Vuetify: tipografía y optimización del CSS.
+// Dos fuentes: Poppins (700) para títulos y botones, Inter para subtítulos y texto.
+// Los tamaños son los de Vuetify (MD3); aquí solo se fijan familia y peso, de modo
+// que las clases text-* de Vuetify (nunca font-weight-*) controlan todo el texto.
 @use 'vuetify/settings' with (
   $body-font-family: ('Inter', system-ui, -apple-system, 'Segoe UI', sans-serif),
   $heading-font-family: ('Poppins', system-ui, -apple-system, 'Segoe UI', sans-serif),
 
+  $typography: (
+    'display-large': ('weight': 700),
+    'display-medium': ('weight': 700),
+    'display-small': ('weight': 700),
+    'headline-large': ('weight': 700),
+    'headline-medium': ('weight': 700),
+    'headline-small': ('weight': 700),
+    'title-large': ('weight': 700),
+    // Título de sección de card y énfasis: Poppins bold.
+    'title-medium': ('weight': 700, 'font-family': ('Poppins', system-ui, sans-serif)),
+    'title-small': ('weight': 700, 'font-family': ('Poppins', system-ui, sans-serif)),
+    // Botones: Poppins semibold.
+    'label-large': ('weight': 600, 'font-family': ('Poppins', system-ui, sans-serif)),
+  ),
+
   // Botones sin MAYÚSCULAS ni espaciado extra.
   $button-text-transform: none,
   $button-text-letter-spacing: 0,
-  $button-font-weight: 500,
+  $button-font-weight: 600,
 
   // Quita las ~1 000 clases de la paleta Material (red-lighten-2, etc.):
   // los colores salen solo del tema SALUS.

@@ -1,12 +1,10 @@
 <!--
   Página de alta y edición (guía 05 › CRUD, mock: Alta* / FormMovil).
-  Migas + PageHeader, card con secciones (slot) y FormActions al pie.
+  PageHeader, card con secciones (slot) y FormActions al pie.
   Móvil: una columna y acciones fijas abajo. Valida con v-form antes de
   emitir "guardar"; los errores del servidor llegan por la prop error.
 -->
 <template>
-  <v-breadcrumbs :items="migas" />
-
   <page-header :subtitulo="subtitulo" :titulo="titulo">
     <template v-if="$slots.acciones" #acciones>
       <slot name="acciones" />
@@ -54,7 +52,6 @@
   defineProps<{
     titulo: string
     subtitulo?: string
-    migas: { title: string, to?: string }[]
     etiquetaGuardar: string
     cargando: boolean
     guardando: boolean

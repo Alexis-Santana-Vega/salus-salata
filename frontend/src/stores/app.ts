@@ -9,6 +9,7 @@ const CLAVE_TEMA = 'salus.tema'
 export const useAppStore = defineStore('app', () => {
   const theme = useTheme()
   const drawer = ref<boolean | null>(null) // null: Vuetify decide según el ancho
+  const inspector = ref(false) // solo desarrollo: inspector de espacios
 
   // Recupera el tema guardado (si el almacenamiento está bloqueado, se ignora).
   try {
@@ -32,5 +33,5 @@ export const useAppStore = defineStore('app', () => {
     }
   })
 
-  return { drawer, alternarTema, esOscuro: () => theme.global.current.value.dark }
+  return { drawer, inspector, alternarTema, esOscuro: () => theme.global.current.value.dark }
 })

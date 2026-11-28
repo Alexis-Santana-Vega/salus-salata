@@ -8,7 +8,7 @@
 <template>
   <page-header :subtitulo="textoPeriodo" :titulo="mobile ? 'Agenda' : 'Programación de cirugías'">
     <template #acciones>
-      <btn-primario :block="mobile" prepend-icon="$agregar" size="large" to="/cirugias/programar">Programar cirugía</btn-primario>
+      <btn-primario :block="mobile" prepend-icon="$agregar" to="/cirugias/programar">Programar cirugía</btn-primario>
     </template>
   </page-header>
 
@@ -58,19 +58,19 @@
         <v-skeleton-loader v-if="cargando" :type="mobile ? 'list-item-two-line@5' : 'table-tbody'" />
 
         <v-fade-transition v-else mode="out-in">
-          <v-empty-state
+          <estado-vacio
             v-if="error"
             key="error"
             icon="$sinConexion"
             :text="error"
-            title="No pudimos cargar la agenda"
+            title="No se pudo cargar la agenda"
           >
             <template #actions>
-              <btn-primario @click="cargar">Reintentar</btn-primario>
+              <v-btn prepend-icon="$reintentar" @click="cargar">Reintentar</v-btn>
             </template>
-          </v-empty-state>
+          </estado-vacio>
 
-          <v-empty-state
+          <estado-vacio
             v-else-if="visibles.length === 0"
             key="vacio"
             :icon="numFiltros > 0 ? '$sinResultados' : '$vacio'"
@@ -81,7 +81,7 @@
               <v-btn v-if="numFiltros > 0" prepend-icon="$limpiar" @click="limpiarFiltros">Limpiar filtros</v-btn>
               <btn-primario v-else prepend-icon="$agregar" to="/cirugias/programar">Programar cirugía</btn-primario>
             </template>
-          </v-empty-state>
+          </estado-vacio>
 
           <div v-else :key="vista">
             <calendario-cirugias
@@ -114,6 +114,7 @@
   import { computed, ref, shallowRef, watch } from 'vue'
   import { useDisplay } from 'vuetify'
   import CalendarioCirugias from '@/components/CalendarioCirugias.vue'
+  import EstadoVacio from '@/components/EstadoVacio.vue'
   import PageHeader from '@/components/PageHeader.vue'
   import { useOpciones } from '@/composables/useOpciones'
   import { NOMBRE_VISTA, usePeriodo, VACIO_PERIODO, type Vista } from '@/composables/usePeriodo'
@@ -174,7 +175,7 @@
     } catch (error_) {
       if (mio === turno) {
         items.value = []
-        error.value = error_ instanceof ApiError ? error_.mensaje : 'Algo salió mal. Intenta de nuevo.'
+        error.value = error_ instanceof ApiError ? error_.mensaje : 'Algo salió mal. Reintente.'
       }
     } finally {
       if (mio === turno) {

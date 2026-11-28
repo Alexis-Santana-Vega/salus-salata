@@ -76,7 +76,7 @@ export async function api<T> (ruta: string, op: Opciones = {}): Promise<T> {
       res = await enviar()
     }
   } catch {
-    throw new ApiError(0, 'NETWORK_ERROR', 'No pudimos conectar con el servidor. Revisa tu conexión e intenta de nuevo.')
+    throw new ApiError(0, 'NETWORK_ERROR', 'Sin conexión con el servidor. Reintente.')
   }
 
   if (res.status === 204) {
@@ -101,10 +101,10 @@ function mensajeAmigable (code?: string, delServidor?: string): string {
     case 'VALIDATION_ERROR':
     case 'TOO_MANY_REQUESTS':
     case 'PASSWORD_CHANGE_REQUIRED': {
-      return delServidor ?? 'Revisa los datos e intenta de nuevo.'
+      return delServidor ?? 'Datos inválidos. Revíselos.'
     }
     case 'UNAUTHORIZED': {
-      return 'Tu sesión terminó. Inicia sesión de nuevo.'
+      return 'Sesión terminada. Inicie sesión.'
     }
     case 'FORBIDDEN': {
       return 'No tienes permiso para realizar esta acción.'
@@ -118,17 +118,24 @@ function mensajeAmigable (code?: string, delServidor?: string): string {
       // entrega…), a veces con el folio o el insumo.
       return delServidor ?? 'Ya existe un registro con esos datos.'
     }
+    case 'STOCK_INSUFICIENTE': {
+      // Entrada o ajuste que no alcanza: el servidor dice lo que hay y lo apartado.
+      return delServidor ?? 'No alcanza el stock para ese movimiento.'
+    }
     case 'FALTAN_REVISAR': {
       return 'Faltan elementos por revisar. Márcalos todos antes de confirmar.'
     }
     case 'CHOQUE': {
       return 'Hay choques de horario con otras cirugías.'
     }
+    case 'GASTOS_CERRADOS': {
+      return 'La cotización de esta cirugía ya está cerrada: sus gastos ya no se pueden registrar, editar ni borrar.'
+    }
     case 'SERVICE_UNAVAILABLE': {
-      return 'El servicio no está disponible en este momento. Intenta en unos minutos.'
+      return 'Servicio no disponible. Reintente en unos minutos.'
     }
     default: {
-      return 'Algo salió mal. Intenta de nuevo en unos minutos.'
+      return 'Algo salió mal. Reintente en unos minutos.'
     }
   }
 }

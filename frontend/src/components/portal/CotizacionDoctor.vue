@@ -7,19 +7,19 @@
   <v-card class="h-100">
     <v-card-item>
       <div class="d-flex flex-wrap align-center justify-space-between ga-2">
-        <h2 class="text-title-large font-weight-semibold">{{ final ? 'Cotización final' : 'Cotización inicial' }}</h2>
+        <h2 class="text-title-large">{{ final ? 'Cotización final' : 'Cotización inicial' }}</h2>
 
         <div v-if="final" class="d-flex flex-wrap align-center ga-4">
           <span class="text-body-medium text-text-muted">Inicial {{ moneda(inicial.total) }}</span>
-          <span class="text-headline-small font-weight-semibold text-primary">{{ moneda(final.total) }} MXN</span>
+          <span class="text-headline-small text-primary">{{ moneda(final.total) }} MXN</span>
         </div>
 
-        <span v-else class="text-headline-small font-weight-semibold text-primary">{{ moneda(inicial.total) }} MXN</span>
+        <span v-else class="text-headline-small text-primary">{{ moneda(inicial.total) }} MXN</span>
       </div>
     </v-card-item>
 
     <v-card-text v-if="filas.length === 0">
-      <p class="text-body-medium text-text-muted">Sin conceptos: la cirugía no lleva equipo ni insumos.</p>
+      <p class="text-body-medium text-text-muted">Sin conceptos.</p>
     </v-card-text>
 
     <v-table v-else>
@@ -41,20 +41,12 @@
         </tr>
 
         <tr>
-          <td class="font-weight-semibold" colspan="2">Total</td>
-          <td class="text-end font-weight-semibold">{{ moneda(inicial.total) }}</td>
-          <td v-if="final" class="text-end font-weight-semibold">{{ moneda(final.total) }}</td>
+          <td class="text-title-small" colspan="2">Total</td>
+          <td class="text-end text-title-small">{{ moneda(inicial.total) }}</td>
+          <td v-if="final" class="text-end text-title-small">{{ moneda(final.total) }}</td>
         </tr>
       </tbody>
     </v-table>
-
-    <v-card-text>
-      <p class="text-body-small text-text-muted">
-        {{ final
-          ? 'La final descuenta las piezas que regresaron y suma los gastos cobrables.'
-          : 'La final se ajusta al recoger el material: se descuenta lo que no se usó.' }}
-      </p>
-    </v-card-text>
   </v-card>
 </template>
 
@@ -65,7 +57,13 @@
 
   const props = defineProps<{ inicial: CotizacionDoctor, final: CotizacionDoctor | null }>()
 
-  const cantidad = (c: ConceptoDoctor) => (c.unidad === 'HORA' ? `${entero(c.cantidad)} h` : piezas(c.cantidad))
+  // Gasto cobrable (unidad SERVICIO): un renglón sin cantidad.
+  function cantidad (c: ConceptoDoctor) {
+    if (c.unidad === 'SERVICIO') {
+      return '—'
+    }
+    return c.unidad === 'HORA' ? `${entero(c.cantidad)} h` : piezas(c.cantidad)
+  }
 
   // Con la final, se emparejan los conceptos por descripción (la final puede
   // traer gastos que la inicial no tenía).
