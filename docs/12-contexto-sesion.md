@@ -38,7 +38,7 @@ bash scripts/usuarios-prueba.sh qa  # crea qa-admin para probar vistas (genera Q
 - App de pruebas: http://localhost:8081. API: :8080. Scalar: http://localhost:8080/docs.
 - Usuario `admin`: contraseña = `INITIAL_ADMIN_PASSWORD` de `.env`; pide cambiarla al entrar. Si se olvida, `bash scripts/usuarios-prueba.sh admin`.
 - DBeaver: `127.0.0.1:3050`, base `salus`, usuario `SALUS_APP`, contraseña `FIREBIRD_PASSWORD`. Los ID son `BINARY(16)`: leerlos con `UUID_TO_CHAR(ID)` o mostrar los binarios en hexadecimal.
-- **Producción no se ha tocado** desde que se rehízo el esquema con UUID. Su base vieja no arrancará (las migraciones 0002/0003 cambiaron). Antes de desplegar hay que respaldarla, borrar su volumen y levantarla de nuevo, **solo cuando el usuario lo pida**.
+- **Producción** recreada el 2026-12-01 con el esquema actual (0001–0035), vacía salvo el `admin` inicial (contraseña de `.env.produccion`, pide cambiarla). Respaldo de la base vieja: `respaldos/salus-produccion-20261201-000758.fbk`. Para actualizarla: `respaldar` → `up` → `probar`.
 
 ## 3. Forma de trabajo acordada con el usuario
 
@@ -160,3 +160,4 @@ Una entrada por paso o fase cerrada (fecha, qué quedó, pruebas, commit) y por 
 | 2026-11-28 | Fase 9 iniciada: plan 9.1–9.7 en `docs/06`, matriz PK/HC/FH/LT/RP/BA/EV en `docs/11`. Primera tanda en paralelo: plantillas y kits (0031), historial y cotización imprimible (0032), ficha de hospital con foto y ubicación (0033), línea de tiempo y reportes. Después: búsqueda sin acentos (9.5) y errores/estados vacíos (9.6). Deducido: un kit sumado al programar acumula cantidades; cambiar de procedimiento pregunta antes de reemplazar el material | — |
 | 2026-11-30 | Fase 9 construida (9.1–9.6) con 6 subagentes en dos tandas: plantillas y kits (0031, 0034), historial y cotización imprimible (0032), ficha de hospital con foto (0033; cuerpo de 3 MB solo en esa ruta), línea de tiempo y reportes, búsqueda sin acentos (0035, `CONTAINING` con `UNICODE_CI_AI` y `CAST` del parámetro, que además corrigió un 500 con búsquedas largas), páginas de error y aviso de conexión. Recorrido en vista (ver `docs/11`). Pendiente: revisión móvil de las pantallas nuevas | 726/726 · seguridad 43/43 |
 | 2026-12-01 | Revisión móvil de las pantallas de la Fase 9 y Gastos: enlaces con el color del tema, títulos cortos, línea de tiempo más compacta, importes sin partirse | — |
+| 2026-12-01 | **Usuario:** subir a producción. Respaldo de la base vieja (esquema 0003, solo el admin), volumen borrado con su confirmación y producción levantada con 0001–0035 | `produccion probar` 14/14 |
