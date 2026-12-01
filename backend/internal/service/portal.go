@@ -134,7 +134,7 @@ func (s *Portal) Cirugia(ctx context.Context, usuario, id model.ID) (*model.MiCi
 	for i, x := range c.Insumos {
 		insumos[i] = model.MiInsumo{Descripcion: x.Descripcion, Unidad: x.Unidad, Piezas: x.Piezas, Retornados: x.Retornados, Cobrados: x.Consumidos}
 	}
-	out := &model.MiCirugia{ID: c.ID, Folio: c.Folio, Estado: c.Estado, Procedimiento: c.Procedimiento.Nombre,
+	out := &model.MiCirugia{ID: c.ID, Folio: c.Folio, Estado: c.Estado, Procedimiento: c.Procedimiento.Nombre, Doctor: c.Doctor.Nombre,
 		Fecha: c.Fecha, Entrega: c.Entrega, Inicio: c.Inicio, Fin: c.Fin, Devolucion: c.Devolucion,
 		Hospital: model.MiHospital{Nombre: c.Hospital.Nombre, Direccion: c.Hospital.Direccion, Contacto: c.Hospital.Contacto, Telefono: tel},
 		Personal: personal, Equipos: equipos, Insumos: insumos,

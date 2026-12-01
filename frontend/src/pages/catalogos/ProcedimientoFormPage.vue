@@ -1,4 +1,4 @@
-<!-- Alta y edición de procedimiento (mock: AltaProcedimiento). -->
+<!-- Alta y edición de procedimiento con su plantilla base (mock: AltaProcedimiento). -->
 <template>
   <error-pagina v-if="noEncontrado" codigo="404" />
 
@@ -42,7 +42,30 @@
           @update:model-value="limpiarError('duracionHoras')"
         />
       </v-col>
+
+      <v-col cols="12">
+        <v-textarea
+          v-model="datos.descripcion"
+          auto-grow
+          :error-messages="errores.descripcion"
+          label="Descripción"
+          maxlength="500"
+          rows="2"
+          :rules="[maximo(500), textoGeneral]"
+          @update:model-value="limpiarError('descripcion')"
+        />
+      </v-col>
     </seccion-formulario>
+
+    <!-- Se precarga al programar y se puede ajustar (docs/09 §18). -->
+    <editor-plantilla
+      v-model="datos.plantilla"
+      campo="plantilla"
+      :errores="errores"
+      texto-vacio="Agregue el equipo y los insumos que suele llevar este procedimiento."
+      titulo="Plantilla base (opcional)"
+      @limpiar="limpiarError"
+    />
   </formulario-crud>
 
   <dialogo-eliminar
@@ -59,12 +82,14 @@
   import { useRoute, useRouter } from 'vue-router'
   import { useDisplay } from 'vuetify'
   import DialogoEliminar from '@/components/DialogoEliminar.vue'
+  import EditorPlantilla from '@/components/EditorPlantilla.vue'
   import ErrorPagina from '@/components/ErrorPagina.vue'
   import FormularioCrud from '@/components/FormularioCrud.vue'
   import SeccionFormulario from '@/components/SeccionFormulario.vue'
   import { useBaja } from '@/composables/useBaja'
   import { useFormulario } from '@/composables/useFormulario'
-  import { aEnvio, procedimientos } from '@/services/procedimientos'
+  import { aFilas } from '@/services/plantillas'
+  import { aEnvio, type DatosProcedimiento, procedimientos } from '@/services/procedimientos'
   import { enteroEntre, maximo, requerido, textoGeneral } from '@/utils/rules'
 
   const route = useRoute()
@@ -75,8 +100,13 @@
   const { datos, errores, error, cargando, guardando, noEncontrado, esEdicion, guardar, limpiarError }
     = useFormulario(procedimientos, {
       id,
-      vacio: () => ({ nombre: '', duracionHoras: '' }),
-      desde: p => ({ nombre: p.nombre, duracionHoras: p.duracionHoras == null ? '' : String(p.duracionHoras) }),
+      vacio: (): DatosProcedimiento => ({ nombre: '', duracionHoras: '', descripcion: '', plantilla: [] }),
+      desde: p => ({
+        nombre: p.nombre,
+        duracionHoras: p.duracionHoras == null ? '' : String(p.duracionHoras),
+        descripcion: p.descripcion ?? '',
+        plantilla: aFilas(p.plantilla),
+      }),
       enviar: aEnvio,
       mensajes: { creado: 'Procedimiento dado de alta', actualizado: 'Procedimiento actualizado' },
       alGuardar: volver,

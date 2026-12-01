@@ -28,8 +28,8 @@ type hospitalReq struct {
 	Nombre    string               `json:"nombre" validate:"required,max=150,textogeneral"`
 	Telefono  string               `json:"telefono" validate:"omitempty,telefono"`
 	Direccion direccionHospitalReq `json:"direccion"`
-	Latitud   *float64             `json:"latitud" validate:"omitempty,gte=-90,lte=90"`
-	Longitud  *float64             `json:"longitud" validate:"omitempty,gte=-180,lte=180"`
+	Latitud   *float64             `json:"latitud" validate:"required_with=Longitud,omitempty,gte=-90,lte=90,seisdecimales"`
+	Longitud  *float64             `json:"longitud" validate:"required_with=Latitud,omitempty,gte=-180,lte=180,seisdecimales"`
 	LigaMapa  string               `json:"ligaMapa" validate:"omitempty,max=500,url,startswith=https://"`
 	Contactos []contactoReq        `json:"contactos" validate:"max=20,dive"`
 }

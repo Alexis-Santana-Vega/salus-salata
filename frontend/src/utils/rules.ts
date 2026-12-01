@@ -95,6 +95,39 @@ export function rango (min: number, max: number, nombre: string): Regla {
   }
 }
 
+// Coordenada opcional (latitud o longitud) en rango y con a lo más 6 decimales
+// (NUMERIC(9,6); mismo límite del back: gte/lte + seisdecimales).
+export function coordenada (min: number, max: number, nombre: string): Regla {
+  return v => {
+    const t = texto(v).trim()
+    if (t === '') {
+      return true
+    }
+    const n = Number(t)
+    return (/^-?\d{1,3}(?:\.\d{1,6})?$/.test(t) && n >= min && n <= max) || `${nombre} entre ${min} y ${max}, hasta 6 decimales`
+  }
+}
+
+// Latitud y longitud van juntas: si la otra tiene valor, esta también (back: required_with).
+export function juntoCon (otra: () => string, mensaje: string): Regla {
+  return v => texto(v).trim() !== '' || otra().trim() === '' || mensaje
+}
+
+// Archivo de imagen opcional: tipo permitido y tamaño máximo (el back revisa
+// además los bytes, no el tipo que dice el navegador).
+export function imagen (tipos: readonly string[], maxBytes: number): Regla {
+  return v => {
+    const f = (Array.isArray(v) ? v[0] : v) as File | null | undefined
+    if (!f) {
+      return true
+    }
+    if (!tipos.includes(f.type)) {
+      return 'Solo fotos JPEG, PNG o WebP'
+    }
+    return f.size <= maxBytes || `La foto pesa más de ${Math.round(maxBytes / 1024 / 1024)} MB`
+  }
+}
+
 // Liga opcional: debe ser https://
 export const ligaHttps: Regla = v =>
   texto(v).trim().length === 0 || /^https:\/\/[^\s<>"]+$/.test(texto(v).trim()) || 'Liga inválida (https://)'

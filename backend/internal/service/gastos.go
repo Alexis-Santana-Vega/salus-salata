@@ -79,14 +79,16 @@ func (s *Gastos) Crear(ctx context.Context, d DatosGasto, usuario model.ID) (*mo
 			return err
 		}
 		var err error
-		out, err = repo.PorID(ctx, g.ID)
-		return err
+		if out, err = repo.PorID(ctx, g.ID); err != nil {
+			return err
+		}
+		return registrar(ctx, tx, d.CirugiaID, model.HistorialGastoAlta, "Gasto registrado: "+textoGasto(out), nil, usuario, g.Ahora)
 	})
 	return out, err
 }
 
 // Actualizar: el gasto sigue en su cirugía (CirugiaID se ignora).
-func (s *Gastos) Actualizar(ctx context.Context, id model.ID, d DatosGasto) (*model.Gasto, error) {
+func (s *Gastos) Actualizar(ctx context.Context, id model.ID, d DatosGasto, usuario model.ID) (*model.Gasto, error) {
 	var out *model.Gasto
 	err := enTx(ctx, s.db, func(tx *sql.Tx) error {
 		repo := repository.NewGastos(tx)
@@ -104,14 +106,17 @@ func (s *Gastos) Actualizar(ctx context.Context, id model.ID, d DatosGasto) (*mo
 		if err := repo.Actualizar(ctx, g); err != nil {
 			return err
 		}
-		out, err = repo.PorID(ctx, id)
-		return err
+		if out, err = repo.PorID(ctx, id); err != nil {
+			return err
+		}
+		return registrar(ctx, tx, actual.CirugiaID, model.HistorialGastoEdicion, "Gasto editado: "+out.Concepto,
+			CambiosGasto(actual, out), usuario, g.Ahora)
 	})
 	return out, err
 }
 
 // Baja lógica del gasto.
-func (s *Gastos) Baja(ctx context.Context, id model.ID) error {
+func (s *Gastos) Baja(ctx context.Context, id, usuario model.ID) error {
 	return enTx(ctx, s.db, func(tx *sql.Tx) error {
 		repo := repository.NewGastos(tx)
 		actual, err := repo.PorID(ctx, id)
@@ -121,7 +126,11 @@ func (s *Gastos) Baja(ctx context.Context, id model.ID) error {
 		if err := bloquearCirugia(ctx, tx, actual.CirugiaID, ""); err != nil {
 			return err
 		}
-		return repo.Baja(ctx, id, time.Now().UTC())
+		ahora := time.Now().UTC()
+		if err := repo.Baja(ctx, id, ahora); err != nil {
+			return err
+		}
+		return registrar(ctx, tx, actual.CirugiaID, model.HistorialGastoBaja, "Gasto borrado: "+textoGasto(actual), nil, usuario, ahora)
 	})
 }
 

@@ -41,6 +41,7 @@ export const menu: SeccionMenu[] = [
       },
       { titulo: 'Entregas', icono: '$entregas', to: '/entregas', roles: ['SYSADMIN', 'ADMIN'] },
       { titulo: 'Gastos', icono: '$gastos', to: '/gastos', roles: ['SYSADMIN', 'ADMIN'] },
+      { titulo: 'Reportes', icono: '$reportes', to: '/reportes', roles: ['SYSADMIN', 'ADMIN'] },
     ],
   },
   {
@@ -79,6 +80,7 @@ export const menu: SeccionMenu[] = [
           { titulo: 'Nuevo doctor', to: '/catalogos/doctores/alta' },
           { titulo: 'Nuevo técnico', to: '/catalogos/tecnicos/alta' },
           { titulo: 'Nuevo procedimiento', to: '/catalogos/procedimientos/alta' },
+          { titulo: 'Nuevo kit', to: '/catalogos/kits/alta' },
         ],
       },
       { titulo: 'Proveedores', icono: '$proveedores', to: '/proveedores', roles: ['SYSADMIN', 'ADMIN'] },

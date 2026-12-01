@@ -81,6 +81,10 @@ func mensaje(fe validator.FieldError) string {
 		return "No puede ser " + fe.Param()
 	case "dosdecimales":
 		return "Usa a lo más 2 decimales"
+	case "seisdecimales":
+		return "Usa a lo más 6 decimales"
+	case "required_with":
+		return "Capture latitud y longitud juntas"
 	case "datetime":
 		return "Escribe una fecha válida"
 	case "url":

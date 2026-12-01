@@ -2,7 +2,8 @@
   Programar y reprogramar cirugía (mock: Programar / ProgramarMovil).
   Bloques 1 Procedimiento, 2 Lugar y equipo humano, 3 Fecha y horario; tarjetas
   de Equipo e Insumos y la cotización inicial en vivo (vista previa del back).
-  Sin plantillas por procedimiento: aún no existen (el procedimiento no precarga material).
+  El procedimiento precarga su plantilla (pregunta antes de reemplazar material ya
+  capturado) y "Agregar kit" suma sus elementos; todo sigue ajustable (docs/09 §18).
   La devolución es de horas completas y antes de elegir se consulta la disponibilidad
   de la ventana: no se programa con equipo o personal ocupado (docs/09 › Choque).
 -->
@@ -76,6 +77,15 @@
                           />
                         </v-chip-group>
                       </v-input>
+
+                      <!-- Aviso discreto: elementos dados de baja que no se precargaron (PK6) -->
+                      <v-expand-transition>
+                        <p v-if="avisoPlantilla" class="text-body-small text-text-muted">{{ avisoPlantilla }}</p>
+                      </v-expand-transition>
+                    </v-col>
+
+                    <v-col cols="12">
+                      <v-btn :disabled="cargandoPlantilla" prepend-icon="$agregar" @click="dialogoKit = true">Agregar kit</v-btn>
                     </v-col>
                   </seccion-formulario>
 
@@ -439,6 +449,58 @@
         </v-row>
       </v-form>
 
+      <!-- Cambiar de procedimiento con material capturado: se pregunta antes de reemplazar (PK7) -->
+      <v-dialog v-model="reemplazo.abierto">
+        <v-card>
+          <v-card-item>
+            <v-card-title>¿Reemplazar el material?</v-card-title>
+          </v-card-item>
+
+          <v-card-text>
+            <p class="text-body-medium text-text-secondary">
+              El equipo y los insumos capturados se cambian por la plantilla de «{{ reemplazo.nombre }}».
+            </p>
+          </v-card-text>
+
+          <v-card-actions>
+            <v-spacer />
+            <v-btn @click="reemplazo.abierto = false">Conservar</v-btn>
+            <btn-primario @click="confirmarReemplazo">Reemplazar</btn-primario>
+          </v-card-actions>
+        </v-card>
+      </v-dialog>
+
+      <!-- Agregar kit: suma sus elementos al material (PK5) -->
+      <v-dialog v-model="dialogoKit" :persistent="cargandoPlantilla">
+        <v-card>
+          <v-card-item>
+            <v-card-title>Agregar kit</v-card-title>
+          </v-card-item>
+
+          <v-card-text>
+            <v-autocomplete
+              v-model="kitElegido"
+              :error-messages="errorKit ? [errorKit] : []"
+              :items="kits.opciones.value"
+              label="Kit *"
+              :loading="kits.cargando.value"
+              no-data-text="No hay kits con ese nombre"
+              :rules="[requerido]"
+              @update:model-value="errorKit = ''"
+            />
+          </v-card-text>
+
+          <v-card-actions>
+            <v-spacer />
+            <v-btn :disabled="cargandoPlantilla" @click="dialogoKit = false">Cancelar</v-btn>
+
+            <btn-primario :disabled="!kitElegido || cargandoPlantilla" :loading="cargandoPlantilla" @click="agregarKit">
+              {{ cargandoPlantilla ? 'Cargando' : 'Agregar' }}
+            </btn-primario>
+          </v-card-actions>
+        </v-card>
+      </v-dialog>
+
       <!-- Móvil: total y acciones fijas abajo -->
       <v-footer v-if="mobile" app border="t">
         <div class="d-flex flex-column w-100">
@@ -455,6 +517,7 @@
 </template>
 
 <script lang="ts" setup>
+  import type { ElementoPlantilla } from '@/services/plantillas'
   import type { VForm } from 'vuetify/components'
   import { computed, nextTick, onMounted, reactive, ref, shallowRef, useId, watch } from 'vue'
   import { useRoute, useRouter } from 'vue-router'
@@ -474,6 +537,7 @@
   import { equipos as apiEquipos } from '@/services/equipos'
   import { hospitales as apiHospitales } from '@/services/hospitales'
   import { insumos as apiInsumos } from '@/services/insumos'
+  import { kits as apiKits } from '@/services/kits'
   import { procedimientos as apiProcedimientos } from '@/services/procedimientos'
   import { tecnicos as apiTecnicos, nombrePuesto } from '@/services/tecnicos'
   import { useAvisosStore } from '@/stores/avisos'
@@ -571,6 +635,113 @@
       limpiarError('fin')
     }
   })
+
+  // Plantilla y kits (docs/09 §18). Solo se precargan los elementos activos;
+  // los dados de baja se avisan sin bloquear. Todo pasa después por la misma
+  // disponibilidad y el mismo tope de stock de los renglones capturados a mano.
+  const kits = useOpciones(apiKits.listar, 'nombre', k => ({ value: k.id, title: k.nombre, subtitle: k.clave }))
+  const avisoPlantilla = ref('')
+  const cargandoPlantilla = ref(false)
+  const dialogoKit = ref(false)
+  const kitElegido = ref<string | null>(null)
+  const errorKit = ref('')
+  const reemplazo = reactive({ abierto: false, nombre: '', elementos: [] as ElementoPlantilla[] })
+
+  const hayMaterial = () => datos.equipos.some(e => e.equipoId) || datos.insumos.some(n => n.insumoId)
+
+  // Separa activos y dados de baja; deja las opciones listas para los autocompletes.
+  function activos (els: ElementoPlantilla[], origen: string) {
+    const bajas = els.filter(e => !e.activo)
+    avisoPlantilla.value = bajas.length === 0
+      ? ''
+      : `No se agregaron de ${origen} por estar dados de baja: ${bajas.map(e => e.nombre).join(', ')}.`
+    const lista = els.filter(e => e.activo)
+    for (const e of lista) {
+      if (e.equipoId) {
+        equipos.asegurar({ value: e.equipoId, title: e.nombre, subtitle: e.clave })
+      } else if (e.insumoId) {
+        insumos.asegurar({ value: e.insumoId, title: e.nombre, subtitle: e.clave })
+      }
+    }
+    return lista
+  }
+
+  function reemplazarMaterial (els: ElementoPlantilla[]) {
+    datos.equipos = els.filter(e => e.equipoId).map(e => ({ fila: ++filas, equipoId: e.equipoId, cantidad: e.cantidad }))
+    datos.insumos = els.filter(e => e.insumoId).map(e => ({ fila: ++filas, insumoId: e.insumoId, piezas: e.cantidad }))
+  }
+
+  // Suma al material: si el elemento ya está, suma la cantidad.
+  function sumarMaterial (els: ElementoPlantilla[]) {
+    for (const e of els) {
+      if (e.equipoId) {
+        const fila = datos.equipos.find(x => x.equipoId === e.equipoId)
+        if (fila) {
+          fila.cantidad = (Number(fila.cantidad) || 0) + e.cantidad
+        } else {
+          datos.equipos.push({ fila: ++filas, equipoId: e.equipoId, cantidad: e.cantidad })
+        }
+      } else if (e.insumoId) {
+        const fila = datos.insumos.find(x => x.insumoId === e.insumoId)
+        if (fila) {
+          fila.piezas = (Number(fila.piezas) || 0) + e.cantidad
+        } else {
+          datos.insumos.push({ fila: ++filas, insumoId: e.insumoId, piezas: e.cantidad })
+        }
+      }
+    }
+  }
+
+  // Al elegir procedimiento se precarga su plantilla; con material capturado, se pregunta.
+  watch(() => datos.procedimientoId, async procedimientoId => {
+    avisoPlantilla.value = ''
+    if (llenando || !procedimientoId) {
+      return
+    }
+    cargandoPlantilla.value = true
+    try {
+      const p = await apiProcedimientos.obtener(procedimientoId)
+      if (datos.procedimientoId !== procedimientoId) {
+        return
+      }
+      const els = activos(p.plantilla ?? [], 'la plantilla')
+      if (els.length === 0) {
+        return
+      }
+      if (hayMaterial()) {
+        Object.assign(reemplazo, { abierto: true, nombre: p.nombre, elementos: els })
+      } else {
+        reemplazarMaterial(els)
+      }
+    } catch {
+      // Solo es una precarga: si falla, el material se captura a mano.
+    } finally {
+      cargandoPlantilla.value = false
+    }
+  })
+
+  function confirmarReemplazo () {
+    reemplazarMaterial(reemplazo.elementos)
+    reemplazo.abierto = false
+  }
+
+  async function agregarKit () {
+    if (!kitElegido.value) {
+      return
+    }
+    cargandoPlantilla.value = true
+    errorKit.value = ''
+    try {
+      const k = await apiKits.obtener(kitElegido.value)
+      sumarMaterial(activos(k.elementos ?? [], `«${k.nombre}»`))
+      dialogoKit.value = false
+      kitElegido.value = null
+    } catch (error_) {
+      errorKit.value = error_ instanceof ApiError ? error_.mensaje : 'No se pudo cargar el kit. Reintente.'
+    } finally {
+      cargandoPlantilla.value = false
+    }
+  }
 
   // Hospitales donde opera el doctor: van primero y, si es uno solo, se propone.
   const hospitalesDoctor = ref<string[]>([])
@@ -957,6 +1128,21 @@
   watch(() => [datos.entrega, datos.inicio, datos.fin, datos.devolucion], () => {
     if (intentado.value) {
       form.value?.validate()
+    }
+  })
+
+  // "Programar cirugía aquí" (ficha de hospital): ?hospital=<id> lo preelige.
+  onMounted(async () => {
+    const hospitalId = route.query.hospital
+    if (id.value || typeof hospitalId !== 'string' || !hospitalId) {
+      return
+    }
+    try {
+      const h = await apiHospitales.obtener(hospitalId)
+      hospitales.asegurar({ value: h.id, title: h.nombre, subtitle: h.clave })
+      datos.hospitalId ??= h.id
+    } catch {
+      // Hospital inexistente o dado de baja: se elige a mano.
     }
   })
 

@@ -5,6 +5,7 @@ import (
 	"errors"
 	"log/slog"
 	"net"
+	"regexp"
 	"strings"
 	"time"
 
@@ -64,6 +65,7 @@ func Register(app *fiber.App, cfg config.Config, log *slog.Logger) {
 	}
 
 	app.Use(RequireUserAgent())
+	app.Use(LimiteCuerpo())
 	app.Use(RequireJSON())
 
 	// Límite general y límite extra para escrituras, por IP.
@@ -103,10 +105,43 @@ func RequireUserAgent() fiber.Handler {
 	}
 }
 
+// Límites de cuerpo: 1 MB en general y 3 MB solo en la subida de foto (2 MB
+// de imagen + el sobre del multipart). El servidor admite hasta LimiteArchivo
+// (BodyLimit) y LimiteCuerpo recorta lo demás a LimiteJSON.
+const (
+	LimiteJSON    = 1 << 20
+	LimiteArchivo = 3 << 20
+)
+
+// rutaFoto: única ruta que recibe un archivo (PUT multipart, docs/09 §20).
+var rutaFoto = regexp.MustCompile(`^/api/v1/hospitales/[^/]+/foto$`)
+
+// SubidaArchivo dice si la petición es la subida de la foto de un hospital.
+func SubidaArchivo(c fiber.Ctx) bool {
+	return c.Method() == fiber.MethodPut && rutaFoto.MatchString(c.Path())
+}
+
+// LimiteCuerpo responde 413 si el cuerpo pasa de 1 MB fuera de la subida de foto.
+func LimiteCuerpo() fiber.Handler {
+	return func(c fiber.Ctx) error {
+		if len(c.Body()) > LimiteJSON && !SubidaArchivo(c) {
+			return response.New(fiber.StatusRequestEntityTooLarge, response.CodePayloadTooLarge, "La petición es demasiado grande")
+		}
+		return c.Next()
+	}
+}
+
 // RequireJSON exige Content-Type JSON en escrituras con cuerpo. Evita envíos
-// de formularios desde otros sitios y entradas en formatos inesperados.
+// de formularios desde otros sitios y entradas en formatos inesperados. La
+// subida de foto solo acepta multipart/form-data.
 func RequireJSON() fiber.Handler {
 	return func(c fiber.Ctx) error {
+		if SubidaArchivo(c) {
+			if !strings.HasPrefix(c.Get(fiber.HeaderContentType), fiber.MIMEMultipartForm) {
+				return response.New(fiber.StatusUnsupportedMediaType, response.CodeUnsupportedMedia, "La foto debe enviarse como archivo")
+			}
+			return c.Next()
+		}
 		if esEscritura(c.Method()) && len(c.Body()) > 0 &&
 			!strings.HasPrefix(c.Get(fiber.HeaderContentType), fiber.MIMEApplicationJSON) {
 			return response.UnsupportedMediaType()

@@ -284,6 +284,11 @@
               </v-card-text>
             </v-card>
           </v-col>
+
+          <!-- Línea de tiempo por unidad (petición propia, con su skeleton) -->
+          <v-col v-if="f.unidades.length > 0" cols="12">
+            <linea-tiempo-equipo :equipo-id="f.equipo.id" />
+          </v-col>
         </v-row>
 
         <dialogo-unidad
@@ -311,6 +316,7 @@
   import ErrorPagina from '@/components/ErrorPagina.vue'
   import EstadoVacio from '@/components/EstadoVacio.vue'
   import EtiquetasQr from '@/components/EtiquetasQr.vue'
+  import LineaTiempoEquipo from '@/components/LineaTiempoEquipo.vue'
   import PageHeader from '@/components/PageHeader.vue'
   import TarjetaMetrica from '@/components/TarjetaMetrica.vue'
   import { ApiError } from '@/services/api'

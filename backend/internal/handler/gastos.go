@@ -129,7 +129,7 @@ func (h GastosHandler) Actualizar(c fiber.Ctx) error {
 	if err := bind(c, &req); err != nil {
 		return err
 	}
-	g, err := h.Svc.Actualizar(c.Context(), id, req.datos())
+	g, err := h.Svc.Actualizar(c.Context(), id, req.datos(), middleware.Sesion(c).UsuarioID)
 	if err != nil {
 		return errorGasto(err)
 	}
@@ -142,7 +142,7 @@ func (h GastosHandler) Baja(c fiber.Ctx) error {
 	if err != nil {
 		return err
 	}
-	if err := h.Svc.Baja(c.Context(), id); err != nil {
+	if err := h.Svc.Baja(c.Context(), id, middleware.Sesion(c).UsuarioID); err != nil {
 		return errorGasto(err)
 	}
 	return response.NoContent(c)

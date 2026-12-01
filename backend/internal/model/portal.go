@@ -50,6 +50,7 @@ type MiCirugia struct {
 	Folio             string        `json:"folio"`
 	Estado            string        `json:"estado"`
 	Procedimiento     string        `json:"procedimiento"`
+	Doctor            string        `json:"doctor"` // su nombre, para la cotización impresa
 	Fecha             string        `json:"fecha"`
 	Entrega           string        `json:"entrega"`
 	Inicio            string        `json:"inicio"`

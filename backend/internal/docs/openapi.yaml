@@ -46,6 +46,8 @@ tags:
     description: Entradas, ajustes y movimientos de insumo y resumen del inventario (Sysadmin y Admin)
   - name: Gastos
     description: Gastos por cirugía y resumen del periodo (Sysadmin y Admin)
+  - name: Kits
+    description: Kits de equipo e insumos que se suman al programar (Sysadmin y Admin)
 paths:
   /health:
     get:
@@ -346,6 +348,73 @@ paths:
         '204': { description: Dado de baja }
         '404': { $ref: '#/components/responses/Error' }
 
+  /kits:
+    get:
+      tags: [Kits]
+      summary: Listar kits activos con su número de elementos (Sysadmin y Admin)
+      operationId: listarKits
+      security: [{ bearer: [] }]
+      parameters:
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/PageSize'
+        - { name: q, in: query, description: Busca en clave o nombre (sin acentos ni mayúsculas), schema: { type: string, maxLength: 100 } }
+        - { name: sort, in: query, description: 'clave, nombre, creadoEn; con "-" adelante es descendente', schema: { type: string, default: nombre } }
+      responses:
+        '200':
+          description: Página de kits (sin elementos; numElementos los cuenta)
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { type: array, items: { $ref: '#/components/schemas/Kit' } }
+                  meta: { $ref: '#/components/schemas/Meta' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+    post:
+      tags: [Kits]
+      summary: Alta de kit (clave KIT-001 generada; al menos un elemento)
+      operationId: crearKit
+      security: [{ bearer: [] }]
+      requestBody: { $ref: '#/components/requestBodies/Kit' }
+      responses:
+        '201': { $ref: '#/components/responses/Kit' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '409': { description: Ya existe un kit activo con ese nombre (409 en nombre), content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+        '422': { description: 'Datos inválidos; los de un renglón van en elementos[N].equipoId / insumoId / cantidad (repetido, dado de baja, cantidad fuera de rango)', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+  /kits/{id}:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    get:
+      tags: [Kits]
+      summary: Consultar un kit con sus elementos
+      operationId: obtenerKit
+      security: [{ bearer: [] }]
+      responses:
+        '200': { $ref: '#/components/responses/Kit' }
+        '404': { $ref: '#/components/responses/Error' }
+    put:
+      tags: [Kits]
+      summary: Editar un kit (sin elementos no se tocan; con ellos, lista completa)
+      operationId: actualizarKit
+      security: [{ bearer: [] }]
+      requestBody: { $ref: '#/components/requestBodies/Kit' }
+      responses:
+        '200': { $ref: '#/components/responses/Kit' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+    delete:
+      tags: [Kits]
+      summary: Baja lógica (conserva sus elementos)
+      operationId: bajaKit
+      security: [{ bearer: [] }]
+      responses:
+        '204': { description: Dado de baja }
+        '404': { $ref: '#/components/responses/Error' }
+
   /tecnicos:
     get:
       tags: [Tecnicos]
@@ -543,6 +612,76 @@ paths:
         '204': { description: Dado de baja }
         '404': { $ref: '#/components/responses/Error' }
 
+
+  /hospitales/{id}/ficha:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    get:
+      tags: [Hospitales]
+      summary: Ficha del hospital (Sysadmin y Admin)
+      description: "Datos con contactos y foto, mosaicos (cirugías no canceladas del mes en curso de México con sus folios, unidades En hospital ahí ahora con la regla del tablero, doctores ligados o con cirugías ahí) y la primera página de sus cirugías (entrega más reciente primero; las siguientes en /hospitales/{id}/cirugias con nextCursor). Sin N+1."
+      operationId: fichaHospital
+      security: [{ bearer: [] }]
+      parameters:
+        - { name: pageSize, in: query, description: 'Cirugías de la primera página (1–100)', schema: { type: integer, default: 20 } }
+      responses:
+        '200': { description: Ficha, content: { application/json: { schema: { type: object, properties: { data: { $ref: '#/components/schemas/FichaHospital' } } } } } }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+  /hospitales/{id}/cirugias:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    get:
+      tags: [Hospitales]
+      summary: Cirugías del hospital por cursor (recientes y próximas)
+      operationId: cirugiasHospital
+      security: [{ bearer: [] }]
+      parameters:
+        - { name: pageSize, in: query, schema: { type: integer, default: 20, maximum: 100 } }
+        - { name: cursor, in: query, description: nextCursor de la página anterior, schema: { type: string } }
+      responses:
+        '200': { description: Página, content: { application/json: { schema: { type: object, properties: { data: { type: array, items: { $ref: '#/components/schemas/CirugiaDeHospital' } }, meta: { $ref: '#/components/schemas/CursorMeta' } } } } } }
+        '404': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+  /hospitales/{id}/foto:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    get:
+      tags: [Hospitales]
+      summary: Foto del hospital (la imagen, no JSON)
+      description: "Responde los bytes con su tipo (image/jpeg, image/png o image/webp), Cache-Control private y X-Content-Type-Options nosniff. El front la pide con el token y agrega ?v=<foto.actualizadaEn> para no tomar una copia vieja."
+      operationId: fotoHospital
+      security: [{ bearer: [] }]
+      responses:
+        '200': { description: Imagen, content: { image/jpeg: { schema: { type: string, format: binary } }, image/png: { schema: { type: string, format: binary } }, image/webp: { schema: { type: string, format: binary } } } }
+        '404': { description: Hospital inexistente, dado de baja o sin foto, content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+    put:
+      tags: [Hospitales]
+      summary: Poner o reemplazar la foto (multipart)
+      description: "Única escritura que no es JSON: multipart/form-data con el campo foto. Solo JPEG, PNG o WebP según sus bytes mágicos (no el Content-Type ni la extensión), hasta 2 MB. El cuerpo puede llegar hasta 3 MB en esta ruta (nginx y API); en el resto sigue el tope de 1 MB."
+      operationId: subirFotoHospital
+      security: [{ bearer: [] }]
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema: { type: object, required: [foto], properties: { foto: { type: string, format: binary } } }
+      responses:
+        '200': { $ref: '#/components/responses/Hospital' }
+        '404': { $ref: '#/components/responses/Error' }
+        '413': { description: Cuerpo de más de 3 MB, content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+        '415': { description: No viene como multipart/form-data, content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+        '422': { description: 'Sin archivo, otro formato o más de 2 MB (details en foto)', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+    delete:
+      tags: [Hospitales]
+      summary: Quitar la foto
+      operationId: quitarFotoHospital
+      security: [{ bearer: [] }]
+      responses:
+        '204': { description: Sin foto (también si no tenía) }
+        '404': { $ref: '#/components/responses/Error' }
 
   /insumos:
     get:
@@ -960,6 +1099,27 @@ paths:
         '404': { $ref: '#/components/responses/Error' }
         '409': { $ref: '#/components/responses/Error' }
 
+  /cirugias/{id}/historial:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    get:
+      tags: [Cirugías]
+      summary: Historial de cambios
+      description: |
+        Un evento por operación (alta, reprogramación con antes → después, pasos de entrega y devolución, cierre,
+        cancelación y gastos), escrito en la misma transacción de la operación. Lo más reciente primero, por cursor.
+        Solo Sysadmin y Admin (Doctor → 403). Cirugía inexistente → 404.
+      operationId: historialCirugia
+      security: [{ bearer: [] }]
+      parameters:
+        - { name: pageSize, in: query, schema: { type: integer, minimum: 1, maximum: 100, default: 20 } }
+        - { name: cursor, in: query, description: 'Cursor opaco de la página anterior (meta.nextCursor). Inválido → 422', schema: { type: string } }
+      responses:
+        '200': { description: Página, content: { application/json: { schema: { type: object, properties: { data: { type: array, items: { $ref: '#/components/schemas/EventoHistorial' } }, meta: { $ref: '#/components/schemas/CursorMeta' } } } } } }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+
   /cirugias/{id}/entrega/inicio:
     parameters:
       - $ref: '#/components/parameters/Id'
@@ -1271,6 +1431,60 @@ paths:
           content:
             application/json:
               schema: { type: object, properties: { data: { type: array, items: { $ref: '#/components/schemas/AgendaCirugia' } } } }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+
+  /equipos/{id}/linea-tiempo:
+    get:
+      tags: [Dashboard y agenda]
+      summary: Línea de tiempo del equipo (unidades × días)
+      description: |
+        Unidades activas del modelo (por clave) con: las cirugías no canceladas cuya ventana entrega → devolución
+        traslapa el periodo (`entrega` y `devolucion` en hora de México, `AAAA-MM-DDTHH:MM`; pueden empezar o terminar
+        fuera del periodo), su servicio actual (ACTIVA, MANTENIMIENTO con desde y regreso estimado, FUERA con desde) y
+        los mantenimientos registrados con fecha en el periodo. Fechas obligatorias, `desde` ≤ `hasta`, máximo 42 días
+        (422). Modelo inexistente o dado de baja → 404. Sysadmin y Admin.
+      operationId: lineaTiempoEquipo
+      security: [{ bearer: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: desde, in: query, required: true, description: AAAA-MM-DD, schema: { type: string, format: date } }
+        - { name: hasta, in: query, required: true, description: AAAA-MM-DD (≤ desde + 41 días), schema: { type: string, format: date } }
+      responses:
+        '200':
+          description: Línea de tiempo
+          content:
+            application/json:
+              schema: { type: object, properties: { data: { $ref: '#/components/schemas/LineaTiempo' } } }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+
+  /reportes/resumen:
+    get:
+      tags: [Dashboard y agenda]
+      summary: Reportes del periodo
+      description: |
+        Cirugías con fecha en `desde`…`hasta` (por defecto el mes en curso; si solo viene una fecha, su mes; máximo
+        366 días). **Uso por equipo**: todos los modelos y unidades activos (en cero si no se usaron) más los que tengan
+        usos; `usos` = renglones unidad × cirugía no cancelada, `horas` = suma de las ventanas entrega → devolución
+        (las horas que se cobran), `cirugias` = cirugías distintas del modelo. **Cirugías** por estado, en total, por
+        hospital y por doctor (más cirugías primero): `total` sin canceladas y `canceladas` aparte. **Económico** por
+        cirugía no cancelada: cotización final si ya se devolvió (`NETA`), si no inicial (`ESTIMADA`), ya con los
+        cobrables; gastos activos; ganancia = cotización − gastos (igual que la ficha). Sysadmin y Admin.
+      operationId: reportes
+      security: [{ bearer: [] }]
+      parameters:
+        - { name: desde, in: query, description: AAAA-MM-DD, schema: { type: string, format: date } }
+        - { name: hasta, in: query, description: AAAA-MM-DD, schema: { type: string, format: date } }
+      responses:
+        '200':
+          description: Reportes
+          content:
+            application/json:
+              schema: { type: object, properties: { data: { $ref: '#/components/schemas/Reporte' } } }
         '401': { $ref: '#/components/responses/Error' }
         '403': { $ref: '#/components/responses/Error' }
         '422': { $ref: '#/components/responses/Error' }
@@ -1756,8 +1970,8 @@ components:
               nombre: { type: string, maxLength: 150 }
               telefono: { type: string, maxLength: 20 }
               direccion: { $ref: "#/components/schemas/Direccion", description: "calle y asentamientoId obligatorios" }
-              latitud: { type: [number, "null"], minimum: -90, maximum: 90 }
-              longitud: { type: [number, "null"], minimum: -180, maximum: 180 }
+              latitud: { type: [number, "null"], minimum: -90, maximum: 90, description: "Hasta 6 decimales; va con longitud (las dos o ninguna, 422 en la que falte)" }
+              longitud: { type: [number, "null"], minimum: -180, maximum: 180, description: "Hasta 6 decimales; va con latitud" }
               ligaMapa: { type: string, maxLength: 500, pattern: "^https://" }
               contactos: { type: array, maxItems: 20, items: { $ref: "#/components/schemas/Contacto" } }
     Doctor:
@@ -1796,6 +2010,27 @@ components:
             properties:
               nombre: { type: string, maxLength: 120, example: Holep }
               duracionHoras: { type: [integer, "null"], minimum: 1, maximum: 24, example: 2, description: "Duración típica en horas enteras (opcional)" }
+              descripcion: { type: string, maxLength: 500, description: Opcional }
+              plantilla:
+                type: array
+                maxItems: 100
+                description: 'Plantilla base, lista completa (se reemplaza en la misma transacción). Omitida en la edición = no se toca. Errores por renglón en plantilla[N].equipoId / insumoId / cantidad'
+                items: { $ref: "#/components/schemas/ElementoPlantillaEntrada" }
+    Kit:
+      required: true
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [nombre]
+            properties:
+              nombre: { type: string, maxLength: 120, example: Instrumental de laparoscopia, description: Único entre los kits activos }
+              elementos:
+                type: array
+                minItems: 1
+                maxItems: 100
+                description: Lista completa; obligatoria en el alta (al menos uno). Omitida en la edición = no se toca
+                items: { $ref: "#/components/schemas/ElementoPlantillaEntrada" }
   securitySchemes:
     bearer:
       type: http
@@ -2083,9 +2318,55 @@ components:
         latitud: { type: [number, "null"] }
         longitud: { type: [number, "null"] }
         ligaMapa: { type: string }
+        foto: { $ref: "#/components/schemas/FotoHospital" }
         contactos: { type: array, items: { $ref: "#/components/schemas/Contacto" } }
         creadoEn: { type: string, format: date-time }
         actualizadoEn: { type: string, format: date-time }
+    FotoHospital:
+      type: [object, "null"]
+      description: "null = sin foto; la imagen va en GET /hospitales/{id}/foto"
+      properties:
+        tipo: { type: string, enum: [image/jpeg, image/png, image/webp] }
+        tamano: { type: integer, description: bytes }
+        actualizadaEn: { type: string, format: date-time }
+    FichaHospital:
+      type: object
+      properties:
+        hospital: { $ref: "#/components/schemas/Hospital" }
+        cirugiasMes:
+          type: object
+          properties:
+            mes: { type: string, example: 2026-11 }
+            total: { type: integer }
+            folios: { type: array, items: { type: object, properties: { cirugiaId: { type: string, format: uuid }, folio: { type: string } } } }
+        equipoAhora:
+          type: array
+          items:
+            type: object
+            properties:
+              unidadId: { type: string, format: uuid }
+              clave: { type: string, example: EQ-001-01 }
+              equipoId: { type: string, format: uuid }
+              equipoNombre: { type: string }
+              cirugiaId: { type: string, format: uuid }
+              folio: { type: string }
+        doctores: { type: array, items: { type: object, properties: { id: { type: string, format: uuid }, nombre: { type: string } } } }
+        cirugias:
+          type: object
+          properties:
+            data: { type: array, items: { $ref: "#/components/schemas/CirugiaDeHospital" } }
+            nextCursor: { type: [string, "null"] }
+    CirugiaDeHospital:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        folio: { type: string }
+        estado: { type: string }
+        fecha: { type: string, format: date }
+        entrega: { type: string, example: "06:00" }
+        procedimiento: { type: string }
+        doctor: { type: object, properties: { id: { type: string, format: uuid }, nombre: { type: string } } }
+        equipos: { type: array, items: { type: string }, description: Modelos de equipo sin repetir }
     Direccion:
       type: object
       description: "Dirección de México. Se envían calle, números y asentamientoId (colonia del catálogo); cp, colonia, municipio, estado y estadoNombre son solo de lectura."
@@ -2232,6 +2513,114 @@ components:
             desde: { type: integer }
             cada: { type: integer }
             pendiente: { type: boolean }
+    LineaTiempo:
+      type: object
+      properties:
+        desde: { type: string, format: date }
+        hasta: { type: string, format: date }
+        equipo: { type: object, properties: { id: { type: string, format: uuid }, clave: { type: string }, nombre: { type: string } } }
+        unidades:
+          type: array
+          items:
+            type: object
+            properties:
+              id: { type: string, format: uuid }
+              clave: { type: string, example: EQ-001-01 }
+              servicio:
+                type: object
+                properties:
+                  estado: { type: string, enum: [ACTIVA, MANTENIMIENTO, FUERA] }
+                  desde: { type: string, format: date, nullable: true }
+                  regreso: { type: string, format: date, nullable: true }
+                  motivo: { type: string, nullable: true }
+              rentas:
+                type: array
+                items:
+                  type: object
+                  properties:
+                    cirugiaId: { type: string, format: uuid }
+                    folio: { type: string }
+                    estado: { $ref: '#/components/schemas/EstadoCirugia' }
+                    hospital: { type: string }
+                    entrega: { type: string, example: '2026-11-30T07:00' }
+                    devolucion: { type: string, example: '2026-11-30T13:00' }
+              mantenimientos:
+                type: array
+                items:
+                  type: object
+                  properties:
+                    id: { type: string, format: uuid }
+                    tipo: { type: string, enum: [PREVENTIVO, CORRECTIVO, PURGA] }
+                    fecha: { type: string, format: date }
+    ConteoCirugias:
+      type: object
+      properties:
+        porEstado: { type: object, description: Los 5 estados (sin CANCELADA), additionalProperties: { type: integer } }
+        total: { type: integer, description: Sin canceladas }
+        canceladas: { type: integer }
+    Reporte:
+      type: object
+      properties:
+        desde: { type: string, format: date }
+        hasta: { type: string, format: date }
+        usoEquipo:
+          type: array
+          items:
+            type: object
+            properties:
+              equipoId: { type: string, format: uuid }
+              clave: { type: string }
+              nombre: { type: string }
+              cirugias: { type: integer }
+              usos: { type: integer }
+              horas: { type: number }
+              unidades:
+                type: array
+                items:
+                  type: object
+                  properties:
+                    unidadId: { type: string, format: uuid }
+                    clave: { type: string }
+                    usos: { type: integer }
+                    horas: { type: number }
+        cirugias: { $ref: '#/components/schemas/ConteoCirugias' }
+        porHospital:
+          type: array
+          items:
+            allOf:
+              - { type: object, properties: { id: { type: string, format: uuid }, nombre: { type: string } } }
+              - { $ref: '#/components/schemas/ConteoCirugias' }
+        porDoctor:
+          type: array
+          items:
+            allOf:
+              - { type: object, properties: { id: { type: string, format: uuid }, nombre: { type: string } } }
+              - { $ref: '#/components/schemas/ConteoCirugias' }
+        economico:
+          type: object
+          properties:
+            cotizacion: { type: number }
+            gastos: { type: number }
+            cobrables: { type: number }
+            ganancia: { type: number }
+            estimadas: { type: integer }
+            netas: { type: integer }
+            porCirugia:
+              type: array
+              items:
+                type: object
+                properties:
+                  cirugiaId: { type: string, format: uuid }
+                  folio: { type: string }
+                  fecha: { type: string, format: date }
+                  estado: { $ref: '#/components/schemas/EstadoCirugia' }
+                  procedimiento: { type: string }
+                  hospital: { type: string }
+                  cotizacion: { type: number }
+                  gastos: { type: number }
+                  cobrables: { type: number }
+                  ganancia: { type: number }
+                  tipo: { type: string, enum: [ESTIMADA, NETA] }
     AgendaCirugia:
       type: object
       properties:
@@ -2448,8 +2837,39 @@ components:
         id: { type: string, format: uuid }
         nombre: { type: string, example: Holep }
         duracionHoras: { type: [integer, "null"], minimum: 1, maximum: 24, description: Duración típica en horas }
+        descripcion: { type: string, description: Vacía si no se capturó }
+        numElementos: { type: integer, description: Renglones de la plantilla }
+        plantilla: { type: array, items: { $ref: "#/components/schemas/ElementoPlantilla" }, description: "Solo en el detalle (siempre presente; puede ir vacía)" }
         creadoEn: { type: string, format: date-time }
         actualizadoEn: { type: string, format: date-time }
+    Kit:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        clave: { type: string, example: KIT-001, description: Generada; no cambia }
+        nombre: { type: string, example: Instrumental de laparoscopia }
+        numElementos: { type: integer }
+        elementos: { type: array, items: { $ref: "#/components/schemas/ElementoPlantilla" }, description: Solo en el detalle }
+        creadoEn: { type: string, format: date-time }
+        actualizadoEn: { type: string, format: date-time }
+    ElementoPlantillaEntrada:
+      type: object
+      required: [cantidad]
+      description: Exactamente uno de equipoId (modelo) o insumoId; sin repetir en la lista; activo (uno dado de baja solo se conserva si ya estaba)
+      properties:
+        equipoId: { type: [string, "null"], format: uuid }
+        insumoId: { type: [string, "null"], format: uuid }
+        cantidad: { type: integer, minimum: 1, maximum: 9999, description: "Equipo: 1 a 20 unidades; insumo: 1 a 9999 piezas" }
+    ElementoPlantilla:
+      type: object
+      properties:
+        tipo: { type: string, enum: [EQUIPO, INSUMO] }
+        equipoId: { type: [string, "null"], format: uuid }
+        insumoId: { type: [string, "null"], format: uuid }
+        clave: { type: string, example: EQ-001 }
+        nombre: { type: string, description: Nombre del equipo o descripción del insumo }
+        cantidad: { type: integer }
+        activo: { type: boolean, description: false si el equipo o insumo se dio de baja (no se precarga al programar) }
     Health:
       type: object
       required: [status, database, version, time]
@@ -2523,6 +2943,23 @@ components:
               unidad: { type: string, enum: [HORA, PIEZA] }
               importe: { type: number }
         total: { type: number }
+    EventoHistorial:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        tipo: { type: string, enum: [ALTA, REPROGRAMACION, ESTADO, CANCELACION, GASTO_ALTA, GASTO_EDICION, GASTO_BAJA] }
+        detalle: { type: string, description: 'Texto legible, p. ej. "Cirugía programada · cotización inicial $16,400.00"' }
+        cambios:
+          type: array
+          items:
+            type: object
+            properties:
+              campo: { type: string, description: 'fecha, horario, ventana, procedimiento, hospital, doctor, personal, equipo, unidades, insumos, cotizacion, estado, concepto, categoria, monto, cobrable' }
+              etiqueta: { type: string }
+              antes: { type: string, nullable: true }
+              despues: { type: string, nullable: true }
+        usuario: { type: string, description: Nombre de quien hizo la operación }
+        creadoEn: { type: string, format: date-time }
     MiCirugia:
       type: object
       properties:
@@ -2530,6 +2967,7 @@ components:
         folio: { type: string }
         estado: { $ref: '#/components/schemas/EstadoCirugia' }
         procedimiento: { type: string }
+        doctor: { type: string, description: Nombre del doctor (para la cotización impresa) }
         fecha: { type: string, format: date }
         entrega: { type: string }
         inicio: { type: string }
@@ -2779,6 +3217,11 @@ components:
       content:
         application/json:
           schema: { type: object, properties: { data: { $ref: "#/components/schemas/Procedimiento" } } }
+    Kit:
+      description: Kit con sus elementos
+      content:
+        application/json:
+          schema: { type: object, properties: { data: { $ref: "#/components/schemas/Kit" } } }
     Sesion:
       description: Sesión iniciada. El refresh viaja en la cookie `salus_refresh` (httpOnly, SameSite=Strict).
       headers:

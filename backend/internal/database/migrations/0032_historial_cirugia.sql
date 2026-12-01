@@ -1,0 +1,22 @@
+-- 0032 · Historial de la cirugía (paso 9.2, docs/09 §19).
+-- Un evento por operación (alta, reprogramación, pasos de entrega y
+-- devolución, cierre, cancelación y gastos), escrito en la misma transacción
+-- que la operación. DETALLE es el texto legible; CAMBIOS, la lista JSON de
+-- datos con su valor antes → después. No se edita ni se borra.
+CREATE TABLE HISTORIAL_CIRUGIA (
+  ID          BINARY(16)    NOT NULL,
+  CIRUGIA_ID  BINARY(16)    NOT NULL,
+  TIPO        VARCHAR(20)   NOT NULL,
+  DETALLE     VARCHAR(300)  CHARACTER SET UTF8 NOT NULL,
+  CAMBIOS     VARCHAR(8000) CHARACTER SET UTF8,
+  USUARIO_ID  BINARY(16)    NOT NULL,
+  CREADO_EN   TIMESTAMP WITH TIME ZONE NOT NULL,
+  CONSTRAINT PK_HISTORIAL_CIRUGIA PRIMARY KEY (ID),
+  CONSTRAINT FK_HISTORIAL_CIRUGIA_CIRUGIA FOREIGN KEY (CIRUGIA_ID) REFERENCES CIRUGIA (ID),
+  CONSTRAINT FK_HISTORIAL_CIRUGIA_USUARIO FOREIGN KEY (USUARIO_ID) REFERENCES USUARIO (ID),
+  CONSTRAINT CK_HISTORIAL_CIRUGIA_TIPO CHECK (TIPO IN ('ALTA', 'REPROGRAMACION', 'ESTADO', 'CANCELACION',
+    'GASTO_ALTA', 'GASTO_EDICION', 'GASTO_BAJA'))
+);
+
+-- Historial de una cirugía, lo más reciente primero (keyset).
+CREATE DESCENDING INDEX IX_HISTORIAL_CIRUGIA ON HISTORIAL_CIRUGIA (CIRUGIA_ID, CREADO_EN, ID);

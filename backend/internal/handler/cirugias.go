@@ -215,7 +215,7 @@ func (h CirugiasHandler) Reprogramar(c fiber.Ctx) error {
 	if err != nil {
 		return err
 	}
-	x, err := h.Svc.Reprogramar(c.Context(), id, d)
+	x, err := h.Svc.Reprogramar(c.Context(), id, d, middleware.Sesion(c).UsuarioID)
 	if err != nil {
 		return errorCirugia(err)
 	}
@@ -228,7 +228,7 @@ func (h CirugiasHandler) Cancelar(c fiber.Ctx) error {
 	if err != nil {
 		return err
 	}
-	x, err := h.Svc.Cancelar(c.Context(), id)
+	x, err := h.Svc.Cancelar(c.Context(), id, middleware.Sesion(c).UsuarioID)
 	if err != nil {
 		return errorCirugia(err)
 	}

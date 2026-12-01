@@ -1,0 +1,118 @@
+// Cotización imprimible (components/cirugia/ImprimirCotizacion.vue). Como las
+// etiquetas QR (codigos.scss): la hoja solo existe al imprimir, siempre en
+// blanco y negro (aunque la app esté en modo oscuro) y la app se oculta
+// mientras tanto. El navegador ofrece "Guardar como PDF".
+.hoja-cotizacion {
+  display: none;
+}
+
+@media print {
+  html:has(> body.imprimiendo-cotizacion),
+  body.imprimiendo-cotizacion {
+    background: #fff !important;
+  }
+
+  body.imprimiendo-cotizacion > :not(.hoja-cotizacion) {
+    display: none !important;
+  }
+
+  .hoja-cotizacion {
+    display: flex;
+    flex-direction: column;
+    gap: 6mm;
+    color: #000;
+    background: #fff;
+    font-family: 'Inter', system-ui, sans-serif;
+    font-size: 10pt;
+    line-height: 1.35;
+
+    h1,
+    p,
+    dl,
+    dd {
+      margin: 0;
+    }
+  }
+
+  .cotizacion__cabecera {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6mm;
+    padding-bottom: 4mm;
+    border-bottom: .4mm solid #000;
+  }
+
+  .cotizacion__logo {
+    width: 18mm;
+    height: auto;
+    filter: grayscale(1) contrast(1.2);
+  }
+
+  .cotizacion__titulo {
+    text-align: right;
+
+    h1 {
+      font-family: 'Poppins', system-ui, sans-serif;
+      font-size: 16pt;
+      font-weight: 700;
+    }
+  }
+
+  .cotizacion__datos {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 3mm 8mm;
+
+    dt {
+      font-size: 8pt;
+      text-transform: uppercase;
+      letter-spacing: .04em;
+    }
+
+    dd {
+      font-weight: 600;
+    }
+  }
+
+  .cotizacion__tabla {
+    width: 100%;
+    border-collapse: collapse;
+
+    th,
+    td {
+      padding: 2mm 1.5mm;
+      text-align: left;
+      vertical-align: top;
+      border-bottom: .2mm solid #000;
+    }
+
+    th {
+      font-size: 8pt;
+      text-transform: uppercase;
+      letter-spacing: .04em;
+      border-bottom-width: .4mm;
+    }
+
+    tr {
+      break-inside: avoid;
+    }
+
+    tfoot td {
+      font-family: 'Poppins', system-ui, sans-serif;
+      font-size: 12pt;
+      font-weight: 700;
+      border-bottom: none;
+      border-top: .4mm solid #000;
+    }
+  }
+
+  .cotizacion__tabla .cotizacion__importe {
+    text-align: right;
+    white-space: nowrap;
+  }
+
+  .cotizacion__nota {
+    font-size: 8pt;
+  }
+}

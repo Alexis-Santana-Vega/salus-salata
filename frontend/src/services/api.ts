@@ -49,6 +49,8 @@ interface Opciones {
   cuerpo?: unknown
   sinRenovar?: boolean // para /auth/*: no reintentar con refresh
   completa?: boolean // devuelve {data, meta} en lugar de solo data (listados)
+  formulario?: FormData // cuerpo multipart (subida de archivos); el navegador pone el Content-Type
+  binario?: boolean // devuelve el Blob de la respuesta (imágenes)
 }
 
 export async function api<T> (ruta: string, op: Opciones = {}): Promise<T> {
@@ -61,10 +63,13 @@ export async function api<T> (ruta: string, op: Opciones = {}): Promise<T> {
     if (op.cuerpo !== undefined) {
       headers['Content-Type'] = 'application/json'
     }
+    if (op.binario) {
+      headers.Accept = 'image/*'
+    }
     return fetch(BASE + ruta, {
       method: op.metodo ?? 'GET',
       headers,
-      body: op.cuerpo === undefined ? undefined : JSON.stringify(op.cuerpo),
+      body: op.formulario ?? (op.cuerpo === undefined ? undefined : JSON.stringify(op.cuerpo)),
       credentials: 'same-origin', // la cookie del refresh solo viaja en /api/v1/auth
     })
   }
@@ -82,10 +87,15 @@ export async function api<T> (ruta: string, op: Opciones = {}): Promise<T> {
   if (res.status === 204) {
     return undefined as T
   }
+  if (op.binario && res.ok) {
+    return await res.blob() as T
+  }
   const json = await res.json().catch(() => null)
   if (!res.ok) {
     const e = json?.error ?? {}
-    throw new ApiError(res.status, e.code ?? 'INTERNAL_ERROR', mensajeAmigable(e.code, e.message), e.details ?? [])
+    // nginx responde 413 sin el JSON de la API.
+    const code = e.code ?? (res.status === 413 ? 'PAYLOAD_TOO_LARGE' : 'INTERNAL_ERROR')
+    throw new ApiError(res.status, code, mensajeAmigable(code, e.message), e.details ?? [])
   }
   return (op.completa ? json : json?.data) as T
 }
@@ -134,6 +144,9 @@ function mensajeAmigable (code?: string, delServidor?: string): string {
     }
     case 'GASTOS_CERRADOS': {
       return 'La cotización de esta cirugía ya está cerrada: sus gastos ya no se pueden registrar, editar ni borrar.'
+    }
+    case 'PAYLOAD_TOO_LARGE': {
+      return 'El archivo es demasiado grande.'
     }
     case 'SERVICE_UNAVAILABLE': {
       return 'Servicio no disponible. Reintente en unos minutos.'

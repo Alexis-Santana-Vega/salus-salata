@@ -64,6 +64,7 @@ export interface MiCirugia {
   folio: string
   estado: Estado
   procedimiento: string
+  doctor?: string // su nombre (para la cotización impresa)
   fecha: string
   entrega: string
   inicio: string

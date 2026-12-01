@@ -8,9 +8,9 @@
 import type { IconAliases, IconSet } from 'vuetify'
 import {
   AlertCircle, AlertTriangle, ArrowDown, ArrowLeft, ArrowRight, ArrowUp, ArrowUpDown, Ban, Banknote,
-  BookOpen, Calendar, CalendarClock, CalendarDays, CalendarX, CameraOff, Check, CheckCircle2, ChevronDown, ChevronLeft, ChevronRight,
+  BookOpen, Calendar, CalendarClock, CalendarDays, CalendarX, CameraOff, ChartColumn, Check, CheckCircle2, ChevronDown, ChevronLeft, ChevronRight,
   ChevronsLeft, ChevronsRight, ChevronUp, Circle, CircleCheckBig, CircleDot, ClipboardCheck, ClipboardList, ClipboardPlus, Clock,
-  Command, Copy, CornerDownLeft, Delete, Droplets, Eye, EyeOff, File, Flashlight, FlashlightOff, Hospital, Info, Keyboard, KeyRound, LayoutDashboard, ListChecks, Loader2, LogOut, Mail, MapPin, Menu, Minus, Monitor,
+  Command, Copy, CornerDownLeft, Delete, Droplets, Eye, EyeOff, File, Flashlight, FlashlightOff, Hospital, ImageIcon, ImageOff, Info, Keyboard, KeyRound, LayoutDashboard, ListChecks, Loader2, LogOut, Mail, MapPin, Menu, Minus, Monitor,
   Moon, Package, PackagePlus, Pencil, Phone, Pipette, Plus, Printer, QrCode, RefreshCw, RotateCcw, ScanLine, ScanSearch, Search, SearchX, SlidersHorizontal, Square, SquareCheck, SquareMinus,
   Star, StarHalf, Store, Sun, Tag, Trash2, Truck, Undo2, Upload, User, UserPlus, Users,
   WifiOff, Wrench, X, XCircle,
@@ -71,6 +71,7 @@ const registro: Record<string, Component> = {
   inspector: ScanSearch,
   reintentar: RefreshCw,
   gastos: Banknote,
+  reportes: ChartColumn,
   entrada: PackagePlus,
   ajuste: ArrowUpDown,
   quitar: Minus,
@@ -82,6 +83,9 @@ const registro: Record<string, Component> = {
   sinCamara: CameraOff,
   qr: QrCode,
   imprimir: Printer,
+  foto: ImageIcon,
+  quitarFoto: ImageOff,
+  mapa: MapPin,
   // Internos de Vuetify (botones de cerrar, checkboxes, paginación, etc.)
   collapse: ChevronUp, complete: Check, cancel: XCircle, close: X, delete: Trash2,
   clear: XCircle, success: CheckCircle2, info: Info, warning: AlertTriangle, error: AlertCircle,

@@ -19,11 +19,14 @@ var (
 	indicesProcedimientos = map[string]string{"UQ_PROCEDIMIENTO_NOMBRE": "nombre"}
 )
 
-const selectProcedimiento = `SELECT ID, NOMBRE, DURACION_HORAS, CREADO_EN, ACTUALIZADO_EN FROM PROCEDIMIENTO`
+var selectProcedimiento = `SELECT ID, NOMBRE, DURACION_HORAS, DESCRIPCION, CREADO_EN, ACTUALIZADO_EN, ` +
+	numElementos("PROCEDIMIENTO_ID", "PROCEDIMIENTO") + ` FROM PROCEDIMIENTO`
 
 func scanProcedimiento(s interface{ Scan(...any) error }) (*model.Procedimiento, error) {
 	var p model.Procedimiento
-	err := s.Scan(&p.ID, &p.Nombre, &p.DuracionHoras, &p.CreadoEn, &p.ActualizadoEn)
+	var desc sql.NullString
+	err := s.Scan(&p.ID, &p.Nombre, &p.DuracionHoras, &desc, &p.CreadoEn, &p.ActualizadoEn, &p.NumElementos)
+	p.Descripcion = desc.String
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, ErrNoEncontrado
 	}
@@ -73,16 +76,16 @@ func (r *Procedimientos) PorID(ctx context.Context, id model.ID) (*model.Procedi
 
 func (r *Procedimientos) Crear(ctx context.Context, p model.Procedimiento) error {
 	_, err := r.db.ExecContext(ctx, `
-		INSERT INTO PROCEDIMIENTO (ID, NOMBRE, DURACION_HORAS, CREADO_EN, ACTUALIZADO_EN) VALUES (?, ?, ?, ?, ?)`,
-		p.ID, p.Nombre, p.DuracionHoras, p.CreadoEn, p.ActualizadoEn)
+		INSERT INTO PROCEDIMIENTO (ID, NOMBRE, DURACION_HORAS, DESCRIPCION, CREADO_EN, ACTUALIZADO_EN) VALUES (?, ?, ?, ?, ?, ?)`,
+		p.ID, p.Nombre, p.DuracionHoras, nulo(p.Descripcion), p.CreadoEn, p.ActualizadoEn)
 	return duplicado(err, indicesProcedimientos)
 }
 
 // Actualizar cambia un procedimiento activo; ErrNoEncontrado si no existe.
 func (r *Procedimientos) Actualizar(ctx context.Context, p model.Procedimiento) error {
 	res, err := r.db.ExecContext(ctx, `
-		UPDATE PROCEDIMIENTO SET NOMBRE = ?, DURACION_HORAS = ?, ACTUALIZADO_EN = ? WHERE ID = ? AND ACTIVO = TRUE`,
-		p.Nombre, p.DuracionHoras, p.ActualizadoEn, p.ID)
+		UPDATE PROCEDIMIENTO SET NOMBRE = ?, DURACION_HORAS = ?, DESCRIPCION = ?, ACTUALIZADO_EN = ? WHERE ID = ? AND ACTIVO = TRUE`,
+		p.Nombre, p.DuracionHoras, nulo(p.Descripcion), p.ActualizadoEn, p.ID)
 	if err != nil {
 		return duplicado(err, indicesProcedimientos)
 	}

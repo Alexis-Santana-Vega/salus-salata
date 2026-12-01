@@ -92,8 +92,8 @@ func run() error {
 	app := fiber.New(fiber.Config{
 		AppName:      "SALUS API",
 		ErrorHandler: response.ErrorHandler(log),
-		BodyLimit:    1 << 20, // 1 MB
-		Concurrency:  2048,    // tope de conexiones simultáneas
+		BodyLimit:    middleware.LimiteArchivo, // 3 MB solo en la foto; JSON 1 MB (middleware.LimiteCuerpo)
+		Concurrency:  2048,                     // tope de conexiones simultáneas
 		ReadTimeout:  10 * time.Second,
 		WriteTimeout: 15 * time.Second,
 		IdleTimeout:  30 * time.Second,
@@ -109,6 +109,7 @@ func run() error {
 		Config: cfg, DB: db, Version: version,
 		Tokens: tokens, Auth: authSvc, Usuarios: usuariosSvc,
 		Procedimientos: service.NewProcedimientos(db),
+		Kits:           service.NewKits(db),
 		Tecnicos:       service.NewTecnicos(db),
 		Doctores:       service.NewDoctores(db),
 		Direcciones:    service.NewDirecciones(db),

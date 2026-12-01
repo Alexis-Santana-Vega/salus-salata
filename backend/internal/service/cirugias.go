@@ -428,7 +428,14 @@ func (s *Cirugias) Crear(ctx context.Context, d DatosCirugia, usuario model.ID) 
 		if err := repo.Crear(ctx, f); err != nil {
 			return err
 		}
-		return repo.GuardarDetalle(ctx, id, p.detalle)
+		if err := repo.GuardarDetalle(ctx, id, p.detalle); err != nil {
+			return err
+		}
+		var total int64
+		for _, k := range p.detalle.Conceptos {
+			total += k.Importe
+		}
+		return registrar(ctx, tx, id, model.HistorialAlta, "Cirugía programada · cotización inicial "+Dinero(total), nil, usuario, ahora)
 	})
 	if err != nil {
 		return nil, err
@@ -439,7 +446,7 @@ func (s *Cirugias) Crear(ctx context.Context, d DatosCirugia, usuario model.ID) 
 // Reprogramar cambia datos, horario, personal, equipo e insumos de una
 // cirugía PROGRAMADA y recalcula unidades y cotización (UNA transacción).
 // Conserva sus unidades si siguen libres. Folio y estado no cambian.
-func (s *Cirugias) Reprogramar(ctx context.Context, id model.ID, d DatosCirugia) (*model.Cirugia, error) {
+func (s *Cirugias) Reprogramar(ctx context.Context, id model.ID, d DatosCirugia, usuario model.ID) (*model.Cirugia, error) {
 	ahora := time.Now().UTC()
 	err := enTx(ctx, s.db, func(tx *sql.Tx) error {
 		repo := repository.NewCirugias(tx)
@@ -449,6 +456,11 @@ func (s *Cirugias) Reprogramar(ctx context.Context, id model.ID, d DatosCirugia)
 		}
 		if estado != model.EstadoProgramada {
 			return ErrEstado{"Solo se puede reprogramar una cirugía programada"}
+		}
+		// La ficha antes del cambio, para el historial (antes → después).
+		antes, err := repo.PorID(ctx, id)
+		if err != nil {
+			return err
 		}
 		if err := repo.BloquearEquipos(ctx, d.equiposPedidos()); err != nil {
 			return err
@@ -472,7 +484,14 @@ func (s *Cirugias) Reprogramar(ctx context.Context, id model.ID, d DatosCirugia)
 		if err := repo.BorrarDetalle(ctx, id); err != nil {
 			return err
 		}
-		return repo.GuardarDetalle(ctx, id, p.detalle)
+		if err := repo.GuardarDetalle(ctx, id, p.detalle); err != nil {
+			return err
+		}
+		despues, err := repo.PorID(ctx, id)
+		if err != nil {
+			return err
+		}
+		return registrar(ctx, tx, id, model.HistorialReprogramacion, "Cirugía reprogramada", CambiosReprogramacion(antes, despues), usuario, ahora)
 	})
 	if err != nil {
 		return nil, err
@@ -482,7 +501,8 @@ func (s *Cirugias) Reprogramar(ctx context.Context, id model.ID, d DatosCirugia)
 
 // Cancelar pasa una cirugía PROGRAMADA a CANCELADA: deja de ocupar unidades
 // y técnicos (los renglones quedan como historial).
-func (s *Cirugias) Cancelar(ctx context.Context, id model.ID) (*model.Cirugia, error) {
+func (s *Cirugias) Cancelar(ctx context.Context, id, usuario model.ID) (*model.Cirugia, error) {
+	ahora := time.Now().UTC()
 	err := enTx(ctx, s.db, func(tx *sql.Tx) error {
 		repo := repository.NewCirugias(tx)
 		estado, err := repo.BloquearCirugia(ctx, id)
@@ -492,7 +512,11 @@ func (s *Cirugias) Cancelar(ctx context.Context, id model.ID) (*model.Cirugia, e
 		if estado != model.EstadoProgramada {
 			return ErrEstado{"Solo se puede cancelar una cirugía programada"}
 		}
-		return repo.CambiarEstado(ctx, id, model.EstadoCancelada, time.Now().UTC())
+		if err := repo.CambiarEstado(ctx, id, model.EstadoCancelada, ahora); err != nil {
+			return err
+		}
+		return registrar(ctx, tx, id, model.HistorialCancelacion, "Cirugía cancelada",
+			CambioEstado(model.EstadoProgramada, model.EstadoCancelada), usuario, ahora)
 	})
 	if err != nil {
 		return nil, err

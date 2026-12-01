@@ -263,7 +263,11 @@ func (s *Cirugias) IniciarEntrega(ctx context.Context, id, usuario model.ID) (*m
 		if err := repo.CrearItems(ctx, id, model.EtapaEntrega, renglones); err != nil {
 			return err
 		}
-		return repo.IniciarEntrega(ctx, id, usuario, ahora)
+		if err := repo.IniciarEntrega(ctx, id, usuario, ahora); err != nil {
+			return err
+		}
+		return registrar(ctx, tx, id, model.HistorialEstado, "Entrega iniciada: el material salió del almacén",
+			CambioEstado(model.EstadoProgramada, model.EstadoEnEntrega), usuario, ahora)
 	})
 	if err != nil {
 		return nil, err
@@ -294,7 +298,10 @@ func (s *Cirugias) IniciarDevolucion(ctx context.Context, id, usuario model.ID) 
 		if err := repo.CrearItems(ctx, id, model.EtapaDevolucion, renglones); err != nil {
 			return err
 		}
-		return repo.IniciarDevolucion(ctx, id, usuario, ahora)
+		if err := repo.IniciarDevolucion(ctx, id, usuario, ahora); err != nil {
+			return err
+		}
+		return registrar(ctx, tx, id, model.HistorialEstado, "Devolución iniciada", nil, usuario, ahora)
 	})
 	if err != nil {
 		return nil, err
@@ -440,7 +447,12 @@ func (s *Cirugias) ConfirmarEntrega(ctx context.Context, id model.ID, recibe str
 		if n > 0 {
 			return ErrFaltanRevisar{n}
 		}
-		return repo.ConfirmarEntrega(ctx, id, usuario, recibe, time.Now().UTC())
+		ahora := time.Now().UTC()
+		if err := repo.ConfirmarEntrega(ctx, id, usuario, recibe, ahora); err != nil {
+			return err
+		}
+		return registrar(ctx, tx, id, model.HistorialEstado, "Entrega confirmada · recibió "+recibe,
+			CambioEstado(model.EstadoEnEntrega, model.EstadoEnHospital), usuario, ahora)
 	})
 	if err != nil {
 		return nil, err
@@ -495,10 +507,24 @@ func (s *Cirugias) ConfirmarDevolucion(ctx context.Context, id model.ID, entrega
 		if err != nil {
 			return err
 		}
-		if err := repo.GuardarConceptos(ctx, id, "FINAL", CotizacionFinal(inicial, retornados)); err != nil {
+		final := CotizacionFinal(inicial, retornados)
+		if err := repo.GuardarConceptos(ctx, id, "FINAL", final); err != nil {
 			return err
 		}
-		return repo.ConfirmarDevolucion(ctx, id, usuario, entrega, ahora)
+		if err := repo.ConfirmarDevolucion(ctx, id, usuario, entrega, ahora); err != nil {
+			return err
+		}
+		// Total de la final con los gastos cobrables, como se lee en la ficha.
+		gastos, err := repository.NewGastos(tx).DeCirugia(ctx, id)
+		if err != nil {
+			return err
+		}
+		var total int64
+		for _, k := range append(final, repository.ConceptosGasto(gastos)...) {
+			total += k.Importe
+		}
+		return registrar(ctx, tx, id, model.HistorialEstado, "Devolución confirmada · entregó "+entrega+" · cotización final "+Dinero(total),
+			CambioEstado(model.EstadoEnHospital, model.EstadoDevuelta), usuario, ahora)
 	})
 	if err != nil {
 		return nil, err
@@ -517,7 +543,12 @@ func (s *Cirugias) Cerrar(ctx context.Context, id, usuario model.ID) (*model.Cir
 		if f.Estado != model.EstadoDevuelta {
 			return errEstado(f.Estado, "cerrar")
 		}
-		return repo.Cerrar(ctx, id, usuario, time.Now().UTC())
+		ahora := time.Now().UTC()
+		if err := repo.Cerrar(ctx, id, usuario, ahora); err != nil {
+			return err
+		}
+		return registrar(ctx, tx, id, model.HistorialEstado, "Cirugía cerrada",
+			CambioEstado(model.EstadoDevuelta, model.EstadoCerrada), usuario, ahora)
 	})
 	if err != nil {
 		return nil, err

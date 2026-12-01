@@ -95,6 +95,8 @@ export default createVuetify({
     CeldaMes: VSheet, // día en la vista Mes de la agenda
     CampoEscaneo: VTextField, // código leído con el lector USB o tecleado (Enter lo registra)
     BtnEscanear: VBtn, // abre el lector con la cámara (móvil)
+    BarraRenta: VCard, // ventana de renta de una unidad en la línea de tiempo del equipo
+    FranjaServicio: VCard, // mantenimiento o fuera de servicio en la línea de tiempo
   },
 
   // Estilo por defecto de cada componente. Aquí viven las decisiones de diseño.
@@ -119,6 +121,10 @@ export default createVuetify({
     // celda del mes y selector Día / Semana / Mes.
     BloqueAgenda: { variant: 'tonal', rounded: 'xl', border: false, VCardText: { class: 'pa-2 text-body-small' } },
     CeldaMes: { minHeight: 112, class: 'd-flex flex-column ga-1 pa-2 border-e border-b' },
+    // Línea de tiempo del equipo: barra por cirugía (color por estado lo pone
+    // el componente) y franja de servicio detrás de las barras.
+    BarraRenta: { variant: 'tonal', rounded: 'lg', border: false, VCardText: { class: 'pa-1 text-label-small text-truncate' } },
+    FranjaServicio: { variant: 'tonal', rounded: 0, border: false, VCardText: { class: 'pa-1 text-label-small text-truncate' } },
     VBtnToggle: { color: 'primary', variant: 'outlined', divided: true, rounded: 'xl', mandatory: true },
 
     // Campos: siempre outlined con la etiqueta en el borde.

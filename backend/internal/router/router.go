@@ -25,6 +25,7 @@ type Deps struct {
 	Usuarios *service.Usuarios
 
 	Procedimientos *service.Procedimientos
+	Kits           *service.Kits
 	Tecnicos       *service.Tecnicos
 	Doctores       *service.Doctores
 	Direcciones    *service.Direcciones
@@ -72,9 +73,16 @@ func Setup(app *fiber.App, d Deps) {
 	// inexistente sigue respondiendo 404 y no 401.
 	admin := []any{sesion, middleware.RequireRole(model.RolSysadmin, model.RolAdmin)}
 	crud(v1, "/procedimientos", admin, handler.ProcedimientosHandler{Svc: d.Procedimientos})
+	crud(v1, "/kits", admin, handler.KitsHandler{Svc: d.Kits})
 	crud(v1, "/tecnicos", admin, handler.TecnicosHandler{Svc: d.Tecnicos})
 	crud(v1, "/doctores", admin, handler.DoctoresHandler{Svc: d.Doctores})
-	crud(v1, "/hospitales", admin, handler.HospitalesHandler{Svc: d.Hospitales})
+	hos := handler.HospitalesHandler{Svc: d.Hospitales}
+	hg := crud(v1, "/hospitales", admin, hos)
+	hg.Get("/:id/ficha", hos.Ficha)
+	hg.Get("/:id/cirugias", hos.Cirugias)
+	hg.Get("/:id/foto", hos.Foto)
+	hg.Put("/:id/foto", hos.SubirFoto) // multipart: única escritura sin JSON (middleware.SubidaArchivo)
+	hg.Delete("/:id/foto", hos.QuitarFoto)
 	ins := handler.InsumosHandler{Svc: d.Insumos}
 	// Antes del crud: /por-codigo/:codigo no debe caer en /:id/... .
 	v1.Group("/insumos/por-codigo", admin...).Get("/:codigo", ins.PorCodigo)
@@ -120,6 +128,7 @@ func Setup(app *fiber.App, d Deps) {
 	cg.Get("/:id", cir.Obtener)
 	cg.Put("/:id", cir.Reprogramar)
 	cg.Post("/:id/cancelacion", cir.Cancelar)
+	cg.Get("/:id/historial", cir.Historial)
 
 	// --- Entregas y devoluciones (Sysadmin y Admin) ---
 	cg.Post("/:id/entrega/inicio", cir.IniciarEntrega)
@@ -143,6 +152,10 @@ func Setup(app *fiber.App, d Deps) {
 	tab := handler.TablerosHandler{Svc: d.Tableros}
 	v1.Group("/dashboard", admin...).Get("", tab.Dashboard)
 	v1.Group("/agenda", admin...).Get("", tab.Agenda)
+
+	// --- Línea de tiempo y reportes (Sysadmin y Admin, docs/09 §21) ---
+	eg.Get("/:id/linea-tiempo", tab.LineaTiempo)
+	v1.Group("/reportes", admin...).Get("/resumen", tab.Reporte)
 
 	// --- Portal Doctor (solo rol Doctor; sus cirugías) ---
 	portal := handler.PortalHandler{Svc: d.Portal}

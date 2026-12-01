@@ -23,15 +23,19 @@ var (
 
 var selectHospital = `
 SELECT H.ID, H.CLAVE, H.NOMBRE, H.TELEFONO, ` + columnasDireccion("H") + `,
-       H.LATITUD, H.LONGITUD, H.LIGA_MAPA, H.CREADO_EN, H.ACTUALIZADO_EN
-FROM HOSPITAL H` + joinDireccion("H")
+       H.LATITUD, H.LONGITUD, H.LIGA_MAPA, H.CREADO_EN, H.ACTUALIZADO_EN,
+       HF.TIPO, HF.TAMANO, HF.ACTUALIZADO_EN
+FROM HOSPITAL H` + joinDireccion("H") + `
+LEFT JOIN HOSPITAL_FOTO HF ON HF.HOSPITAL_ID = H.ID`
 
 func scanHospital(s interface{ Scan(...any) error }) (*model.Hospital, error) {
 	var h model.Hospital
-	var tel, lat, lon, liga sql.NullString
+	var tel, lat, lon, liga, fotoTipo sql.NullString
+	var fotoTamano sql.NullInt64
+	var fotoEn sql.NullTime
 	var dir direccionScan
 	dest := append([]any{&h.ID, &h.Clave, &h.Nombre, &tel}, dir.destinos()...)
-	dest = append(dest, &lat, &lon, &liga, &h.CreadoEn, &h.ActualizadoEn)
+	dest = append(dest, &lat, &lon, &liga, &h.CreadoEn, &h.ActualizadoEn, &fotoTipo, &fotoTamano, &fotoEn)
 	err := s.Scan(dest...)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, ErrNoEncontrado
@@ -41,6 +45,9 @@ func scanHospital(s interface{ Scan(...any) error }) (*model.Hospital, error) {
 	}
 	h.Telefono, h.LigaMapa, h.Direccion = tel.String, liga.String, dir.modelo()
 	h.Latitud, h.Longitud = decimal(lat), decimal(lon)
+	if fotoTipo.Valid {
+		h.Foto = &model.FotoRef{Tipo: fotoTipo.String, Tamano: int(fotoTamano.Int64), ActualizadaEn: fotoEn.Time.UTC()}
+	}
 	h.Contactos = []model.Contacto{}
 	return &h, nil
 }

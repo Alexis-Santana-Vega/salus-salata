@@ -77,8 +77,11 @@ DELETE FROM COTIZACION_CONCEPTO;
 DELETE FROM CIRUGIA_INSUMO;
 DELETE FROM CIRUGIA_EQUIPO;
 DELETE FROM CIRUGIA_PERSONAL;
+DELETE FROM HISTORIAL_CIRUGIA;
 DELETE FROM CIRUGIA;
 DELETE FROM CONSECUTIVO;
+DELETE FROM PLANTILLA_DETALLE;
+DELETE FROM KIT;
 DELETE FROM MANTENIMIENTO;
 DELETE FROM EQUIPO_UNIDAD;
 DELETE FROM TARIFA_EQUIPO;
@@ -87,6 +90,7 @@ DELETE FROM INSUMO;
 DELETE FROM PROVEEDOR;
 DELETE FROM CLAVE_CATALOGO;
 UPDATE USUARIO SET DOCTOR_ID = NULL, ACTIVO = FALSE WHERE DOCTOR_ID IS NOT NULL;
+DELETE FROM HOSPITAL_FOTO;
 DELETE FROM CONTACTO_HOSPITAL;\nDELETE FROM DOCTOR_HOSPITAL;\nDELETE FROM HOSPITAL;\nDELETE FROM DOCTOR;\nDELETE FROM TECNICO;\nDELETE FROM PROCEDIMIENTO;\nCOMMIT;
 ' | sql
 echo "DELETE FROM TIPO_MATERIAL WHERE NOMBRE STARTING WITH 'Prueba'; DELETE FROM CATEGORIA_GASTO WHERE NOMBRE STARTING WITH 'Prueba'; COMMIT;" | sql >/dev/null
@@ -796,7 +800,7 @@ FP=$(dia 40)
 probar "cirugía del doctor con equipo, insumo y personal → 201" 201 "$(cod -H "$AU" -H "$J" -d "$(DOCTOR=$DS cir $FP 09:00 10:00 11:00 12:00 "{\"equipoId\":\"$EQS\",\"cantidad\":1}" "{\"insumoId\":\"$GP\",\"piezas\":3}" "\"$T2\"")" $CI)"
 PC=$(id1); PCF=$(grep -oE '"folio":"[^"]+"' $T/r | head -1 | cut -d'"' -f4)
 probar "PD1 la nueva sale en su agenda" 1 "$(cod -H "$MU" "$MI/agenda?desde=$FP&hasta=$FP" >/dev/null; grep -c "\"id\":\"$PC\",\"folio\":\"$PCF\"" $T/r)"
-probar "PD3 detalle: hospital, horario, personal, material por modelo, insumos y cotización" 1 "$(cod -H "$MU" $MI/cirugias/$PC >/dev/null; grep -cE "^\{\"data\":\{\"id\":\"$PC\",\"folio\":\"$PCF\",\"estado\":\"PROGRAMADA\",\"procedimiento\":\"Colecistectomia\",\"fecha\":\"$FP\",\"entrega\":\"09:00\",\"inicio\":\"10:00\",\"fin\":\"11:00\",\"devolucion\":\"12:00\",\"hospital\":\{\"nombre\":\"Hospital Cirugias Pachuca\",\"direccion\":\"[^\"]+\",\"contacto\":\"Juan Perez\",\"telefono\":\"771 000 1111\"\},\"personal\":\[\{\"nombre\":\"Tecnico Dos\",\"puesto\":\"AYUDANTE\",\"telefono\":\"771 222 3333\",\"correo\":\"tecnico.dos@mail.com\"\}\],\"equipos\":\[\{\"nombre\":\"Monitor Semana\",\"marcaModelo\":\"Mindray\",\"cantidad\":1,\"estado\":\"CONFIRMADO\"\}\],\"insumos\":\[\{\"descripcion\":\"Gasa Portal\",\"unidad\":\"PIEZA\",\"piezas\":3,\"retornados\":null,\"cobrados\":null\}\],\"cotizacionInicial\":\{\"conceptos\":\[\{\"descripcion\":\"Monitor Semana\",\"cantidad\":3,\"unidad\":\"HORA\",\"importe\":300\},\{\"descripcion\":\"Gasa Portal\",\"cantidad\":3,\"unidad\":\"PIEZA\",\"importe\":15\}\],\"total\":315\},\"cotizacionFinal\":null\}\}$" $T/r)"
+probar "PD3/HC6 detalle: su nombre, hospital, horario, personal, material por modelo, insumos y cotización" 1 "$(cod -H "$MU" $MI/cirugias/$PC >/dev/null; grep -cE "^\{\"data\":\{\"id\":\"$PC\",\"folio\":\"$PCF\",\"estado\":\"PROGRAMADA\",\"procedimiento\":\"Colecistectomia\",\"doctor\":\"Dr. Semana\",\"fecha\":\"$FP\",\"entrega\":\"09:00\",\"inicio\":\"10:00\",\"fin\":\"11:00\",\"devolucion\":\"12:00\",\"hospital\":\{\"nombre\":\"Hospital Cirugias Pachuca\",\"direccion\":\"[^\"]+\",\"contacto\":\"Juan Perez\",\"telefono\":\"771 000 1111\"\},\"personal\":\[\{\"nombre\":\"Tecnico Dos\",\"puesto\":\"AYUDANTE\",\"telefono\":\"771 222 3333\",\"correo\":\"tecnico.dos@mail.com\"\}\],\"equipos\":\[\{\"nombre\":\"Monitor Semana\",\"marcaModelo\":\"Mindray\",\"cantidad\":1,\"estado\":\"CONFIRMADO\"\}\],\"insumos\":\[\{\"descripcion\":\"Gasa Portal\",\"unidad\":\"PIEZA\",\"piezas\":3,\"retornados\":null,\"cobrados\":null\}\],\"cotizacionInicial\":\{\"conceptos\":\[\{\"descripcion\":\"Monitor Semana\",\"cantidad\":3,\"unidad\":\"HORA\",\"importe\":300\},\{\"descripcion\":\"Gasa Portal\",\"cantidad\":3,\"unidad\":\"PIEZA\",\"importe\":15\}\],\"total\":315\},\"cotizacionFinal\":null\}\}$" $T/r)"
 probar "PD4 sin costo por hora, precio unitario, claves ni la unidad $SCL-01" 0 "$(grep -c "precioUnitario\|costoHora\|\"precio\"\|\"clave\"\|unidadClave\|$SCL-01\|creadoPor" $T/r)"
 probar "PD6 seguimiento de una programada: solo el primer paso, con hora y quién" 1 "$(cod -H "$MU" $MI/cirugias/$PC/seguimiento >/dev/null; grep -cE "^\{\"data\":\{\"folio\":\"$PCF\",\"estado\":\"PROGRAMADA\",\"pasos\":\[\{\"estado\":\"PROGRAMADA\",\"hecho\":true,\"en\":\"[^\"]+\",\"por\":\"[^\"]+\",\"detalle\":null\},\{\"estado\":\"EN_ENTREGA\",\"hecho\":false,\"en\":null,\"por\":null,\"detalle\":null\},\{\"estado\":\"EN_HOSPITAL\",\"hecho\":false[^}]*\},\{\"estado\":\"DEVUELTA\",\"hecho\":false[^}]*\},\{\"estado\":\"CERRADA\",\"hecho\":false[^}]*\}\],\"cancelada\":false\}\}$" $T/r)"
 probar "PD5 cirugía de otro doctor → 404 (detalle y seguimiento)" "404 404" "$(cod -H "$MU" $MI/cirugias/$S2) $(cod -H "$MU" $MI/cirugias/$S2/seguimiento)"
@@ -1088,6 +1092,105 @@ probar "refresh con la cookie (recarga de página)" 200 "$(curl -s -b $T/c -c $T
 probar "logout → 204" 204 "$(curl -s -b $T/c -c $T/c -o /dev/null -w '%{http_code}' -X POST $F/api/v1/auth/logout)"
 probar "refresh tras logout → 401" 401 "$(curl -s -b $T/c -o /dev/null -w '%{http_code}' -X POST $F/api/v1/auth/refresh)"
 
+echo "Reportes y línea de tiempo (LT1–LT3, RP2–RP5)"
+RPT=$F/api/v1/reportes/resumen; FR=2031-03-10
+cod -H "$AU" -H "$J" -d "${CUERPO_H/Angeles/Reporte}" $HC >/dev/null; HR=$(id1)
+cod -H "$AU" -H "$J" -d '{"nombre":"Dr. Reporte","correo":"reporte@mail.com"}' $DC >/dev/null; DR=$(id1)
+cod -H "$AU" -H "$J" -d '{"nombre":"Monitor Reporte","marcaModelo":"Mindray","cicloMax":10,"requierePurga":false,"costoHora":100,"unidades":[{"fechaAlta":"2026-01-15","usosPrevios":0},{"fechaAlta":"2026-01-15","usosPrevios":0}]}' $EC >/dev/null; EQR=$(id1)
+RCL=$(grep -oE '"clave":"EQ-[0-9]+"' $T/r | head -1 | cut -d'"' -f4); RU1=$(uid $RCL-01); RU2=$(uid $RCL-02)
+cod -H "$AU" -H "$J" -d "$(cs $HR $DR $FR "{\"equipoId\":\"$EQR\",\"cantidad\":1}" "")" $CI >/dev/null; R1=$(id1); R1F=$(folio)
+cod -H "$AU" -H "$J" -d "$(cs $HR $DR $FR "{\"equipoId\":\"$EQR\",\"cantidad\":1}" "")" $CI >/dev/null; R2=$(id1); R2F=$(folio)
+probar "cancelar la segunda → 200" 200 "$(cod -H "$AU" -H "$J" -d '{}' $CI/$R2/cancelacion)"
+cod -H "$AU" -H "$J" -d "{\"cirugiaId\":\"$R1\",\"concepto\":\"Traslado reporte\",\"categoriaId\":\"$CGT\",\"monto\":50,\"fecha\":\"$FR\",\"cobrable\":true}" $GC >/dev/null
+cod -H "$AU" -H "$J" -d "{\"cirugiaId\":\"$R1\",\"concepto\":\"Viaticos reporte\",\"categoriaId\":\"$CGP\",\"monto\":30,\"fecha\":\"$FR\"}" $GC >/dev/null
+LT="$EC/$EQR/linea-tiempo"
+probar "LT1 línea de tiempo → 200: unidad 01 con su renta (folio, estado, ventana) y sin la cancelada" "200 1 0" "$(cod -H "$AU" "$LT?desde=2031-03-09&hasta=2031-03-15") $(grep -c "\"unidades\":\[{\"id\":\"$RU1\",\"clave\":\"$RCL-01\",\"servicio\":{\"estado\":\"ACTIVA\",\"desde\":null,\"regreso\":null,\"motivo\":null},\"rentas\":\[{\"cirugiaId\":\"$R1\",\"folio\":\"$R1F\",\"estado\":\"PROGRAMADA\",\"hospital\":\"Hospital Reporte Pachuca\",\"entrega\":\"${FR}T06:00\",\"devolucion\":\"${FR}T08:00\"}\],\"mantenimientos\":\[\]},{\"id\":\"$RU2\",\"clave\":\"$RCL-02\",[^]]*\"rentas\":\[\]" $T/r) $(grep -c "\"$R2F\"" $T/r)"
+probar "LT3 otra semana: sin rentas" 0 "$(cod -H "$AU" "$LT?desde=2031-03-16&hasta=2031-03-22" >/dev/null; grep -c '"folio":' $T/r)"
+cod -H "$AU" -H "$J" -d "{\"tipo\":\"PREVENTIVO\",\"fecha\":\"$HOY\",\"responsable\":\"Taller Medico\"}" $UN/$RU2/mantenimientos >/dev/null
+cod -H "$AU" -H "$J" -d "{\"regresoEstimado\":\"$(date -d '+3 days' +%F)\"}" $UN/$RU2/envio-mantenimiento >/dev/null
+probar "LT2 unidad 02 en mantenimiento y su preventivo de hoy en la línea" 1 "$(cod -H "$AU" "$LT?desde=$HOY&hasta=$(date -d '+6 days' +%F)" >/dev/null; grep -c "{\"id\":\"$RU2\",\"clave\":\"$RCL-02\",\"servicio\":{\"estado\":\"MANTENIMIENTO\",\"desde\":\"$HOY\",[^}]*},\"rentas\":\[\],\"mantenimientos\":\[{\"id\":\"[^\"]*\",\"tipo\":\"PREVENTIVO\",\"fecha\":\"$HOY\"}\]}" $T/r)"
+probar "línea sin fechas → 422 en desde y hasta; 43 días → 422; equipo inexistente → 404" "2 1 404" "$(cod -H "$AU" "$LT" >/dev/null; grep -oE '"field":"(desde|hasta)"' $T/r | wc -l | tr -d ' ') $(cod -H "$AU" "$LT?desde=2031-03-01&hasta=2031-04-12" >/dev/null; grep -c '"field":"hasta"' $T/r) $(cod -H "$AU" "$EC/0193f1c2-0000-7000-8000-000000000000/linea-tiempo?desde=$FR&hasta=$FR")"
+probar "RP1 reportes sin periodo → 200 con el mes en curso" 1 "$(cod -H "$AU" $RPT >/dev/null; grep -c "^{\"data\":{\"desde\":\"$(date +%Y-%m)-01\",\"hasta\":\"$(date -d "$(date +%Y-%m)-01 +1 month -1 day" +%F)\"" $T/r)"
+cod -H "$AU" "$RPT?desde=2031-03-01&hasta=2031-03-31" >/dev/null
+probar "RP2 uso por equipo: 1 cirugía, 1 uso, 2 h; unidad 01 con 1 uso y 2 h, 02 en cero" 1 "$(grep -c "{\"equipoId\":\"$EQR\",\"clave\":\"$RCL\",\"nombre\":\"Monitor Reporte\",\"cirugias\":1,\"usos\":1,\"horas\":2,\"unidades\":\[{\"unidadId\":\"$RU1\",\"clave\":\"$RCL-01\",\"usos\":1,\"horas\":2},{\"unidadId\":\"$RU2\",\"clave\":\"$RCL-02\",\"usos\":0,\"horas\":0}\]}" $T/r)"
+probar "RP3 por hospital y por doctor: 1 programada, total 1, 1 cancelada aparte" "1 1" "$(grep -c "\"nombre\":\"Hospital Reporte Pachuca\",\"porEstado\":{\"CERRADA\":0,\"DEVUELTA\":0,\"EN_ENTREGA\":0,\"EN_HOSPITAL\":0,\"PROGRAMADA\":1},\"total\":1,\"canceladas\":1}" $T/r) $(grep -c "{\"id\":\"$DR\",\"nombre\":\"Dr. Reporte\",\"porEstado\":{[^}]*\"PROGRAMADA\":1},\"total\":1,\"canceladas\":1}" $T/r)"
+probar "RP4 económico: inicial 200 + cobrable 50; gastos 80; ganancia estimada 170; sin la cancelada" "1 0" "$(grep -c "{\"cirugiaId\":\"$R1\",\"folio\":\"$R1F\",\"fecha\":\"$FR\",\"estado\":\"PROGRAMADA\",\"procedimiento\":\"Colecistectomia\",\"hospital\":\"Hospital Reporte Pachuca\",\"cotizacion\":250,\"gastos\":80,\"cobrables\":50,\"ganancia\":170,\"tipo\":\"ESTIMADA\"}" $T/r) $(grep -c "\"cirugiaId\":\"$R2\"" $T/r)"
+probar "reportes: hasta antes de desde → 422; más de 366 días → 422" "1 1" "$(cod -H "$AU" "$RPT?desde=2031-03-10&hasta=2031-03-01" >/dev/null; grep -c '"field":"hasta"' $T/r) $(cod -H "$AU" "$RPT?desde=2030-01-01&hasta=2031-03-01" >/dev/null; grep -c '"field":"hasta"' $T/r)"
+probar "RP5 rol Doctor no ve reportes ni la línea de tiempo → 403" "403 403" "$(cod -H "Authorization: Bearer $AD" $RPT) $(cod -H "Authorization: Bearer $AD" "$LT?desde=$FR&hasta=$FR")"
+probar "reportes sin sesión → 401" 401 "$(cod $RPT)"
+
+reiniciar_limites
+echo "Historial de la cirugía (HC1–HC4)"
+HI() { cod -H "$AU" "$CI/$1/historial${2:-}"; }
+probar "HC1 historial → 200; el evento más antiguo es el alta con usuario y hora" "200 1" "$(HI $C1ID) $(grep -cE '\{"id":"[^"]+","tipo":"ALTA","detalle":"Cirug[^"]*a programada [^"]* cotizaci[^"]*n inicial \$[0-9,.]+","cambios":\[\],"usuario":"[^"]+","creadoEn":"[^"]+"\}\],"meta"' $T/r)"
+probar "HC2 reprogramar deja antes → después de la ventana y la cotización" "1 1" "$(grep -c '"campo":"ventana","etiqueta":"[^"]*","antes":"9:20 [^"]* 14:20","despues":"6:00 [^"]* 9:00"' $T/r) $(grep -c '"tipo":"REPROGRAMACION","detalle":"Cirug[^"]*a reprogramada","cambios":\[[^]]*"campo":"cotizacion"' $T/r)"
+probar "HC3 cancelar: Programada → Cancelada con usuario" 1 "$(HI $C4ID >/dev/null; grep -c '"tipo":"CANCELACION","detalle":"Cirug[^"]*a cancelada","cambios":\[{"campo":"estado","etiqueta":"Estado","antes":"Programada","despues":"Cancelada"}\],"usuario":"[^"]\+"' $T/r)"
+probar "HC3 flujo completo: 5 pasos de estado y el cierre es lo más reciente" "5 1" "$(HI $GX >/dev/null; grep -o '"tipo":"ESTADO"' $T/r | wc -l | tr -d ' ') $(grep -c '^{"data":\[{"id":"[^"]*","tipo":"ESTADO","detalle":"Cirug[^"]*a cerrada","cambios":\[{"campo":"estado","etiqueta":"Estado","antes":"Devuelta","despues":"Cerrada"}\]' $T/r)"
+probar "HC3 confirmar entrega dice quién recibió; la devolución, quién entregó" "1 1" "$(grep -c '"detalle":"Entrega confirmada [^"]* recibi[^"]* Juan Perez"' $T/r) $(grep -c '"detalle":"Devoluci[^"]*n confirmada [^"]* entreg[^"]* Luis Mora [^"]* final \$400.50"' $T/r)"
+probar "HC4 gastos: 3 altas, 1 edición (monto antes → después) y 1 borrado" "3 1 1" "$(grep -o '"tipo":"GASTO_ALTA"' $T/r | wc -l | tr -d ' ') $(grep -c '"tipo":"GASTO_EDICION","detalle":"Gasto editado: Viaticos del tecnico","cambios":\[{"campo":"monto","etiqueta":"Monto","antes":"\$200.00","despues":"\$100.00"}\]' $T/r) $(grep -c '"tipo":"GASTO_BAJA","detalle":"Gasto borrado: Viaticos del tecnico [^"]* \$100.00"' $T/r)"
+probar "historial por cursor: 4 + 4 + 3 eventos, sin cursor al final" "4 4 3 1" "$(HI $GX '?pageSize=4' >/dev/null; grep -o '"tipo":' $T/r | wc -l | tr -d ' ') $(K=$(grep -oE '"nextCursor":"[^"]+"' $T/r | cut -d'"' -f4); HI $GX "?pageSize=4&cursor=$K" >/dev/null; grep -o '"tipo":' $T/r | wc -l | tr -d ' ') $(K=$(grep -oE '"nextCursor":"[^"]+"' $T/r | cut -d'"' -f4); HI $GX "?pageSize=4&cursor=$K" >/dev/null; grep -o '"tipo":' $T/r | wc -l | tr -d ' ') $(grep -c '"nextCursor":null' $T/r)"
+probar "historial: cirugía inexistente → 404; cursor inválido → 422; Doctor → 403" "404 422 403" "$(HI 0193f1c2-0000-7000-8000-000000000000) $(HI $GX '?cursor=xx') $(cod -H "Authorization: Bearer $AD" $CI/$GX/historial)"
+
+reiniciar_limites
+echo "Plantillas y kits (PK1–PK3, PK6)"
+KT=$F/api/v1/kits
+cod -H "$AU" -H "$J" -d '{"nombre":"Morcelador Plantilla","marcaModelo":"Wolf","cicloMax":50,"costoHora":500,"unidades":[{"fechaAlta":"2026-01-15","usosPrevios":0}]}' $EC >/dev/null; PEQ=$(id1)
+cod -H "$AU" -H "$J" -d '{"descripcion":"Sonda plantilla","unidad":"PIEZA","precio":10,"stockActual":5,"stockMinimo":0}' $IC >/dev/null; PIN=$(id1)
+EP="{\"equipoId\":\"$PEQ\",\"cantidad\":1}"; IP="{\"insumoId\":\"$PIN\",\"cantidad\":3}"
+probar "PK1 alta de procedimiento con plantilla (equipo e insumo) → 201 con 2 elementos" "201 1 1 1" "$(cod -H "$AU" -H "$J" -d "{\"nombre\":\"Holep Plantilla\",\"descripcion\":\"Con laser\",\"plantilla\":[$EP,$IP]}" $P) $(grep -c '"numElementos":2' $T/r) $(grep -c "\"tipo\":\"EQUIPO\",\"equipoId\":\"$PEQ\",\"insumoId\":null,\"clave\":\"EQ-[0-9]*\",\"nombre\":\"Morcelador Plantilla\",\"cantidad\":1,\"activo\":true" $T/r) $(grep -c "\"tipo\":\"INSUMO\",\"equipoId\":null,\"insumoId\":\"$PIN\",[^}]*\"cantidad\":3,\"activo\":true" $T/r)"
+PPL=$(id1)
+probar "PK1 editar sin plantilla no la toca; el listado trae numElementos sin la lista" "1 1 0" "$(cod -X PUT -H "$AU" -H "$J" -d '{"nombre":"Holep Plantilla"}' $P/$PPL >/dev/null; grep -c '"numElementos":2' $T/r) $(cod -H "$AU" "$P?q=Holep%20Plantilla" >/dev/null; grep -c '"numElementos":2' $T/r) $(grep -c '"plantilla"' $T/r)"
+probar "PK1 guardar con plantilla vacía la quita" "200 1" "$(cod -X PUT -H "$AU" -H "$J" -d '{"nombre":"Holep Plantilla","plantilla":[]}' $P/$PPL) $(grep -c '"numElementos":0,"plantilla":\[\]' $T/r)"
+probar "PK2 elemento repetido → 422 en su renglón" "422 1" "$(cod -X PUT -H "$AU" -H "$J" -d "{\"nombre\":\"Holep Plantilla\",\"plantilla\":[$EP,$IP,$EP]}" $P/$PPL) $(grep -c '"field":"plantilla\[2\].equipoId"' $T/r)"
+probar "PK1 cantidad 0, equipo con 21 y renglón sin elemento → 422 en el renglón" "1 1 1" "$(cod -X PUT -H "$AU" -H "$J" -d "{\"nombre\":\"Holep Plantilla\",\"plantilla\":[{\"insumoId\":\"$PIN\",\"cantidad\":0}]}" $P/$PPL >/dev/null; grep -c '"field":"plantilla\[0\].cantidad"' $T/r) $(cod -X PUT -H "$AU" -H "$J" -d "{\"nombre\":\"Holep Plantilla\",\"plantilla\":[{\"equipoId\":\"$PEQ\",\"cantidad\":21}]}" $P/$PPL >/dev/null; grep -c '"field":"plantilla\[0\].cantidad"' $T/r) $(cod -X PUT -H "$AU" -H "$J" -d '{"nombre":"Holep Plantilla","plantilla":[{"cantidad":1}]}' $P/$PPL >/dev/null; grep -c '"field":"plantilla\[0\].equipoId"' $T/r)"
+probar "PK1 la plantilla rechazada no cambió nada" 1 "$(cod -H "$AU" $P/$PPL >/dev/null; grep -c '"numElementos":0' $T/r)"
+cod -X PUT -H "$AU" -H "$J" -d "{\"nombre\":\"Holep Plantilla\",\"plantilla\":[$EP,$IP]}" $P/$PPL >/dev/null
+probar "PK3 alta de kit → 201 con clave KIT-001 y sus elementos" "201 1 1" "$(cod -H "$AU" -H "$J" -d "{\"nombre\":\"Instrumental laparoscopia\",\"elementos\":[$EP,$IP]}" $KT) $(grep -c '"clave":"KIT-001","nombre":"Instrumental laparoscopia"' $T/r) $(grep -c '"numElementos":2,"elementos":\[{' $T/r)"
+KID=$(id1)
+probar "PK3 nombre repetido (sin importar mayúsculas) → 409 en nombre; sin elementos → 422" "409 1 422 1" "$(cod -H "$AU" -H "$J" -d "{\"nombre\":\"INSTRUMENTAL LAPAROSCOPIA\",\"elementos\":[$EP]}" $KT) $(grep -c '"field":"nombre"' $T/r) $(cod -H "$AU" -H "$J" -d '{"nombre":"Kit vacio","elementos":[]}' $KT) $(grep -c '"field":"elementos"' $T/r)"
+probar "PK3 el siguiente kit es KIT-002; el listado busca por clave" "201 1" "$(cod -H "$AU" -H "$J" -d "{\"nombre\":\"Accesorios morcelador\",\"elementos\":[$EP]}" $KT) $(cod -H "$AU" "$KT?q=KIT-002" >/dev/null; grep -c '"clave":"KIT-002","nombre":"Accesorios morcelador",[^}]*"numElementos":1' $T/r)"
+probar "PK3 editar el nombre conserva clave y elementos" "200 1" "$(cod -X PUT -H "$AU" -H "$J" -d '{"nombre":"Instrumental laparoscopico"}' $KT/$KID) $(grep -c '"clave":"KIT-001","nombre":"Instrumental laparoscopico",[^}]*"numElementos":2' $T/r)"
+probar "PK6 baja del insumo: la plantilla y el kit lo marcan inactivo" "204 1 1" "$(cod -X DELETE -H "$AU" $IC/$PIN) $(cod -H "$AU" $P/$PPL >/dev/null; grep -c "\"insumoId\":\"$PIN\",[^}]*\"activo\":false" $T/r) $(cod -H "$AU" $KT/$KID >/dev/null; grep -c "\"insumoId\":\"$PIN\",[^}]*\"activo\":false" $T/r)"
+probar "PK6 el que ya estaba se conserva al guardar; en otro procedimiento → 422" "200 422 1" "$(cod -X PUT -H "$AU" -H "$J" -d "{\"nombre\":\"Holep Plantilla\",\"plantilla\":[$EP,$IP]}" $P/$PPL) $(cod -H "$AU" -H "$J" -d "{\"nombre\":\"Otro Plantilla\",\"plantilla\":[$IP]}" $P) $(grep -c '"field":"plantilla\[0\].insumoId"' $T/r)"
+probar "kits: baja → 204 y ya no se consulta (404); Doctor → 403; sin sesión → 401" "204 404 403 401" "$(cod -X DELETE -H "$AU" $KT/$KID) $(cod -H "$AU" $KT/$KID) $(cod -H "Authorization: Bearer $AD" $KT) $(cod $KT)"
+
+reiniciar_limites
+echo "Ficha de hospital (FH1–FH5)"
+FC=2031-05-10
+probar "FH2 latitud sin longitud → 422 en longitud; 7 decimales → 422 en latitud" "1 1" "$(cod -H "$AU" -H "$J" -d "${CUERPO_H/,\"longitud\":-98.7/}" $HC >/dev/null; grep -c '"field":"longitud"' $T/r) $(cod -H "$AU" -H "$J" -d "${CUERPO_H/20.1/20.1234567}" $HC >/dev/null; grep -c '"field":"latitud"' $T/r)"
+cod -H "$AU" -H "$J" -d "${CUERPO_H/Angeles/Ficha}" $HC >/dev/null; HF=$(id1)
+probar "FH2 alta con coordenadas y sin foto" 1 "$(grep -c '"latitud":20.1,"longitud":-98.7,"ligaMapa":"https://maps.google.com/?q=pachuca","foto":null' $T/r)"
+cod -H "$AU" -H "$J" -d '{"nombre":"Dr. Ficha","correo":"ficha@mail.com"}' $DC >/dev/null; DF=$(id1)
+cod -H "$AU" -H "$J" -d '{"nombre":"Monitor Ficha","marcaModelo":"Mindray","cicloMax":10,"requierePurga":false,"costoHora":100,"unidades":[{"fechaAlta":"2026-01-15","usosPrevios":0}]}' $EC >/dev/null; EQF=$(id1)
+FCL=$(grep -oE '"clave":"EQ-[0-9]+"' $T/r | head -1 | cut -d'"' -f4)
+FC1=$(cod -H "$AU" -H "$J" -d "$(cs $HF $DF $HOY "{\"equipoId\":\"$EQF\",\"cantidad\":1}" "")" $CI); F1=$(id1); F1F=$(folio)
+FC2=$(cod -H "$AU" -H "$J" -d "$(cs $HF $DF $FC "" "")" $CI); F2=$(id1); F2F=$(folio)
+probar "FH1 programar en el hospital hoy y en 2031 → 201" "201 201" "$FC1 $FC2"
+echo "UPDATE CIRUGIA SET ESTADO = 'EN_HOSPITAL' WHERE ID = CHAR_TO_UUID('$F1'); COMMIT;" | sql >/dev/null
+FH=$HC/$HF
+probar "FH1 ficha → 200 con datos y contactos" "200 1" "$(cod -H "$AU" "$FH/ficha?pageSize=1") $(grep -c "^{\"data\":{\"hospital\":{\"id\":\"$HF\",[^]]*\"contactos\":\[{\"nombre\":\"Juan Perez\",\"puesto\":\"Quirofano\",\"telefono\":\"771 000 1111\"},{\"nombre\":\"Ana Lopez\"" $T/r)"
+probar "FH1 cirugías del mes: solo la de hoy (la de 2031 no)" 1 "$(grep -c "\"cirugiasMes\":{\"mes\":\"$(date +%Y-%m)\",\"total\":1,\"folios\":\[{\"cirugiaId\":\"$F1\",\"folio\":\"$F1F\"}\]}" $T/r)"
+probar "FH5 equipo aquí ahora: la unidad En hospital con su folio" 1 "$(grep -c "\"equipoAhora\":\[{\"unidadId\":\"[^\"]*\",\"clave\":\"$FCL-01\",\"equipoId\":\"$EQF\",\"equipoNombre\":\"Monitor Ficha\",\"cirugiaId\":\"$F1\",\"folio\":\"$F1F\"}\]" $T/r)"
+probar "FH1 doctores que operan" 1 "$(grep -c "\"doctores\":\[{\"id\":\"$DF\",\"nombre\":\"Dr. Ficha\"}\]" $T/r)"
+probar "FH1 cirugías por cursor: primero la próxima (2031) con cursor; luego la de hoy con su equipo y sin cursor" "1 1 1" "$(grep -c "\"cirugias\":{\"data\":\[{\"id\":\"$F2\",\"folio\":\"$F2F\",\"estado\":\"PROGRAMADA\",\"fecha\":\"$FC\",\"entrega\":\"06:00\"" $T/r) $(grep -c '"nextCursor":"' $T/r) $(K=$(grep -oE '"nextCursor":"[^"]+"' $T/r | cut -d'"' -f4); cod -H "$AU" "$FH/cirugias?pageSize=1&cursor=$K" >/dev/null; grep -c "^{\"data\":\[{\"id\":\"$F1\",[^]]*\"equipos\":\[\"Monitor Ficha\"\]}\],\"meta\":{\"pageSize\":1,\"nextCursor\":null}}" $T/r)"
+probar "ficha: hospital inexistente → 404; cursor inválido → 422" "404 422" "$(cod -H "$AU" $HC/0193f1c2-0000-7000-8000-000000000000/ficha) $(cod -H "$AU" "$FH/cirugias?cursor=xx")"
+# Imágenes de prueba: el tipo lo dicen los bytes, no la extensión ni el Content-Type.
+# curl -F con ";type=" no entiende rutas /tmp de Git Bash: se pasa la ruta de Windows.
+arch() { cygpath -w "$1" 2>/dev/null || echo "$1"; }
+printf '\x89PNG\r\n\x1a\n\x00\x00\x00\x0dIHDR\x00\x00\x00\x01\x00\x00\x00\x01\x08\x06\x00\x00\x00' > "$T/foto.png"
+printf '<svg xmlns="http://www.w3.org/2000/svg"><script>alert(1)</script></svg>' > "$T/falsa.jpg"
+{ printf '\xff\xd8\xff\xe0'; head -c 2200000 /dev/zero; } > "$T/grande.jpg"
+probar "FH3 subir PNG → 200 con su tipo y tamaño" "200 1" "$(cod -X PUT -H "$AU" -F "foto=@$(arch $T/foto.png);type=image/png" $FH/foto) $(grep -c "\"foto\":{\"tipo\":\"image/png\",\"tamano\":$(wc -c < "$T/foto.png" | tr -d ' '),\"actualizadaEn\":\"[^\"]*\"}" $T/r)"
+probar "FH3 GET foto: mismos bytes, image/png, nosniff y caché privada" "200 1 1 1 1" "$(curl -s -D $T/h -o $T/descarga -w '%{http_code}' -H "$AU" $FH/foto) $(cmp -s $T/descarga $T/foto.png && echo 1 || echo 0) $(grep -ci '^content-type: image/png' $T/h) $(grep -qi '^x-content-type-options: nosniff' $T/h && echo 1 || echo 0) $(grep -ci '^cache-control: private' $T/h)"
+probar "FH4 SVG con extensión .jpg y tipo image/jpeg → 422 en foto" "422 1" "$(cod -X PUT -H "$AU" -F "foto=@$(arch $T/falsa.jpg);type=image/jpeg" $FH/foto) $(grep -c '"field":"foto","message":"La foto debe ser JPEG, PNG o WebP"' $T/r)"
+probar "FH4 JPEG de 2.1 MB → 422 en foto (pasa nginx, lo frena la API)" "422 1" "$(cod -X PUT -H "$AU" -F "foto=@$(arch $T/grande.jpg);type=image/jpeg" $FH/foto) $(grep -c '"field":"foto","message":"La foto pesa m' $T/r)"
+probar "FH4 la foto rechazada no cambió la guardada" 1 "$(cod -H "$AU" $FH >/dev/null; grep -c '"foto":{"tipo":"image/png"' $T/r)"
+probar "foto: sin archivo → 422; como JSON → 415; JSON de más de 1 MB fuera de la foto → 413" "422 415 413" "$(cod -X PUT -H "$AU" -F 'otro=x' $FH/foto) $(cod -X PUT -H "$AU" -H "$J" -d '{}' $FH/foto) $(cod -X PUT -H "$AU" -H "$J" --data-binary @"$T/grande.jpg" $B/api/v1/hospitales/$HF)"
+probar "foto: Doctor → 403 (ver, subir y ficha); sin sesión → 401" "403 403 403 401" "$(cod -H "Authorization: Bearer $AD" $FH/foto) $(cod -X PUT -H "Authorization: Bearer $AD" -F "foto=@$(arch $T/foto.png)" $FH/foto) $(cod -H "Authorization: Bearer $AD" $FH/ficha) $(cod $FH/foto)"
+probar "quitar foto → 204; luego GET foto → 404 y el hospital sin foto" "204 404 1" "$(cod -X DELETE -H "$AU" $FH/foto) $(cod -H "$AU" $FH/foto) $(cod -H "$AU" $FH >/dev/null; grep -c '"foto":null' $T/r)"
+cod -X PUT -H "$AU" -F "foto=@$(arch $T/foto.png)" $FH/foto >/dev/null
+probar "hospital dado de baja: su foto y su ficha → 404" "204 404 404" "$(cod -X DELETE -H "$AU" $FH) $(cod -H "$AU" $FH/foto) $(cod -H "$AU" $FH/ficha)"
+
 echo "Limpieza"
 printf 'DELETE FROM CHECKLIST_ITEM;
 DELETE FROM GASTO;
@@ -1096,8 +1199,11 @@ DELETE FROM COTIZACION_CONCEPTO;
 DELETE FROM CIRUGIA_INSUMO;
 DELETE FROM CIRUGIA_EQUIPO;
 DELETE FROM CIRUGIA_PERSONAL;
+DELETE FROM HISTORIAL_CIRUGIA;
 DELETE FROM CIRUGIA;
 DELETE FROM CONSECUTIVO;
+DELETE FROM PLANTILLA_DETALLE;
+DELETE FROM KIT;
 DELETE FROM MANTENIMIENTO;
 DELETE FROM EQUIPO_UNIDAD;
 DELETE FROM TARIFA_EQUIPO;
@@ -1106,6 +1212,7 @@ DELETE FROM INSUMO;
 DELETE FROM PROVEEDOR;
 DELETE FROM CLAVE_CATALOGO;
 UPDATE USUARIO SET DOCTOR_ID = NULL WHERE ID NOT IN ('"$CONSERVAR"');
+DELETE FROM HOSPITAL_FOTO;
 DELETE FROM CONTACTO_HOSPITAL;\nDELETE FROM DOCTOR_HOSPITAL;\nDELETE FROM HOSPITAL;\nDELETE FROM DOCTOR;\nDELETE FROM TECNICO;\nDELETE FROM PROCEDIMIENTO;\nDELETE FROM AUDITORIA_ACCESO WHERE USUARIO_ID IS NULL OR USUARIO_ID NOT IN ('"$CONSERVAR"');\nDELETE FROM SESION WHERE USUARIO_ID NOT IN ('"$CONSERVAR"');\nDELETE FROM USUARIO WHERE ID NOT IN ('"$CONSERVAR"');\nCOMMIT;\n' | sql
 echo "DELETE FROM TIPO_MATERIAL WHERE NOMBRE STARTING WITH 'Prueba'; DELETE FROM CATEGORIA_GASTO WHERE NOMBRE STARTING WITH 'Prueba'; COMMIT;" | sql >/dev/null
 docker compose restart backend >/dev/null 2>&1

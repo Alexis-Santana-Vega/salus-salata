@@ -14,7 +14,7 @@ interface Opciones<T, D> {
   vacio: () => D // valores iniciales del alta
   desde: (registro: T) => D // registro → campos del formulario
   mensajes: { creado: string, actualizado: string }
-  alGuardar: (registro: T) => void // p. ej. volver al listado
+  alGuardar: (registro: T) => unknown // p. ej. volver al listado (o subir un archivo y luego volver)
 }
 
 export function useFormulario<T, D extends object> (recurso: Recurso<T, D>, op: Opciones<T, D>) {
@@ -57,7 +57,7 @@ export function useFormulario<T, D extends object> (recurso: Recurso<T, D>, op: 
       const d = (op.enviar ? op.enviar(crudo) : crudo) as D
       const registro = op.id.value ? await recurso.actualizar(op.id.value, d) : await recurso.crear(d)
       avisos.exito(op.id.value ? op.mensajes.actualizado : op.mensajes.creado)
-      op.alGuardar(registro)
+      await op.alGuardar(registro)
     } catch (error_) {
       // Errores por campo junto a su campo; el resto, en la alerta de arriba.
       if (error_ instanceof ApiError && error_.detalles.length > 0) {

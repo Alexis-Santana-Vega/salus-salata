@@ -30,6 +30,7 @@
         <template #acciones>
           <div class="d-flex flex-column flex-sm-row align-sm-center ga-2">
             <v-chip :color="estado(c.estado).color" :text="estado(c.estado).title" />
+            <imprimir-cotizacion :mi-cirugia="c" />
             <btn-primario append-icon="$abrir" :block="mobile" :to="`/mi/cirugias/${c.id}/seguimiento`">Ver seguimiento completo</btn-primario>
           </div>
         </template>
@@ -104,6 +105,7 @@
   import { computed, ref, shallowRef, watch } from 'vue'
   import { useRoute } from 'vue-router'
   import { useDisplay } from 'vuetify'
+  import ImprimirCotizacion from '@/components/cirugia/ImprimirCotizacion.vue'
   import ErrorPagina from '@/components/ErrorPagina.vue'
   import EstadoVacio from '@/components/EstadoVacio.vue'
   import PageHeader from '@/components/PageHeader.vue'

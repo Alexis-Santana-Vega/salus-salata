@@ -1,10 +1,11 @@
-<!-- Listado de hospitales (pestaña de Catálogos; mock: Catálogos › Hospitales). La foto llega en la Fase 9. -->
+<!-- Listado de hospitales (pestaña de Catálogos; mock: Catálogos › Hospitales). La fila abre la ficha. -->
 <template>
   <listado-crud
     v-model:busqueda="busqueda"
     v-model:orden="orden"
     v-model:pagina="pagina"
     v-model:por-pagina="porPagina"
+    abrible
     campo-titulo="nombre"
     :cargando="cargando"
     :columnas="columnas"
@@ -18,7 +19,8 @@
     texto-vacio="Dé de alta los hospitales a los que se renta el equipo."
     titulo-vacio="Aún no hay hospitales"
     :total="total"
-    @editar="h => router.push(`/catalogos/hospitales/${h.id}`)"
+    @abrir="h => router.push(`/catalogos/hospitales/${h.id}`)"
+    @editar="h => router.push(`/catalogos/hospitales/${h.id}/editar`)"
     @eliminar="h => pedir(h)"
     @reintentar="cargar"
   >

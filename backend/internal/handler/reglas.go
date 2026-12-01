@@ -68,6 +68,12 @@ func nuevoValidador() *validator.Validate {
 		f := fl.Field().Float()
 		return f == math.Trunc(f)
 	})
+	// "seisdecimales": coordenadas con a lo más 6 decimales (NUMERIC(9,6)), igual que
+	// la regla coordenada del front.
+	_ = v.RegisterValidation("seisdecimales", func(fl validator.FieldLevel) bool {
+		c := fl.Field().Float() * 1e6
+		return math.Abs(c-math.Round(c)) < 1e-3
+	})
 	// "dosdecimales": importes con a lo más 2 decimales (centavos).
 	_ = v.RegisterValidation("dosdecimales", func(fl validator.FieldLevel) bool {
 		c := fl.Field().Float() * 100

@@ -443,3 +443,47 @@ La cámara del celular requiere HTTPS (o `localhost`): en pruebas desde otro dis
 | QR4 | Modo oscuro | La hoja de impresión sale en blanco y negro | Pendiente |
 
 Recorrido 2026-11-28 (Fases 7 y 8) con `qa-admin`, web y móvil: entrada por código (clave del insumo con Enter) que queda "por escaneo", ajuste que rechaza dejar el stock negativo y ajuste con motivo, ficha con saldo, proveedor con validaciones y "surte" de ambos, tipo de material y proveedor en la edición del insumo (el stock no cambia), proveedor desactivado que el insumo conserva y se puede seguir guardando, tipo de material repetido sin importar mayúsculas; cirugía CIR-001-26 con gasto cobrable ($800, renglón "Gasto cobrable" en la cotización) e interno desde la pantalla Gastos (resumen del periodo y cirugías con más gasto), entrega revisada con el campo del lector (correcto, repetido, ajeno), salida de stock con folio, gastos congelados tras confirmar la entrega (409 y sin botones), devolución con 2 retornadas: cotización final $5,300 y ganancia neta $2,000; inventario con retornadas 2 de 6 y stock = suma de movimientos; QR de todas las unidades (una etiqueta por unidad). Corregido al probar: Enter en el campo del lector USB no registraba (ahora `@keydown.enter`); textos que tuteaban (reglas de formato, "Revise los campos marcados", estados vacíos). Pendiente: cámara real en un celular por HTTPS (ES8, EB3, QR3), impresión en modo oscuro (QR4), serie repetida leída (EB4) y revisión móvil de Gastos (GA12).
+
+## 9.1–9.6 Detalles y pulido
+
+| # | Caso | Esperado | Resultado |
+|---|---|---|---|
+| PK1 | Plantilla en el procedimiento | Agregar equipo (modelo) e insumos con cantidad ≥ 1; quitar; guardar sin plantilla | |
+| PK2 | Elemento repetido en la plantilla | Error en su renglón | |
+| PK3 | Alta de kit | Clave `KIT-001` generada, nombre, elementos; nombre repetido → error | |
+| PK4 | Programar con un procedimiento con plantilla | Equipo e insumos precargados, ajustables; respeta disponibilidad y stock | |
+| PK5 | "Agregar kit" al programar | Suma sus elementos (si ya estaba, suma cantidades) | |
+| PK6 | Elemento de plantilla dado de baja | No se precarga; aviso discreto | |
+| PK7 | Cambiar de procedimiento con material ya capturado | Pregunta antes de reemplazar | |
+| PK8 | Kits y plantillas en móvil | Una columna; renglones en lista | |
+| HC1 | Alta de cirugía | Historial: "Programada" con usuario y hora | |
+| HC2 | Reprogramar | Historial con antes → después (fecha, horario, hospital, material) | |
+| HC3 | Cambios de estado y cancelación | Cada uno con usuario y hora | |
+| HC4 | Gasto registrado, editado o borrado | Queda en el historial | |
+| HC5 | Imprimir cotización | Hoja con logo, folio, hospital, doctor, fecha, renglones y total; inicial o final; blanco y negro | |
+| HC6 | Doctor imprime su cotización | Igual, sin costos internos | |
+| FH1 | Ficha desde Hospitales | Mosaicos, datos, contactos y cirugías del hospital | |
+| FH2 | Ubicación | Latitud/longitud validadas; "Abrir mapa" abre el mapa | |
+| FH3 | Subir foto | JPEG/PNG/WebP hasta el tope; se ve en la ficha | |
+| FH4 | Foto con otro formato o muy grande | Error amigable | |
+| FH5 | Equipo ahí ahora | Unidades En hospital en ese hospital | |
+| FH6 | "Programar cirugía aquí" | Abre Programar con el hospital elegido | |
+| FH7 | Móvil | Foto arriba, mosaicos en 3 columnas, botón fijo abajo | |
+| LT1 | Línea de tiempo del equipo | Una fila por unidad, días del periodo, barras de renta con folio | |
+| LT2 | Mantenimiento o fuera de servicio | Se distingue en la línea | |
+| LT3 | Navegar periodo | Semana / mes anterior y siguiente | |
+| LT4 | Clic en una barra | Abre la ficha de la cirugía | |
+| RP1 | Reportes: elegir periodo | Mes en curso por defecto | |
+| RP2 | Uso por equipo | Usos y horas rentadas por modelo y unidad | |
+| RP3 | Cirugías por hospital y por doctor | Conteo por estado (sin canceladas en el total) | |
+| RP4 | Cotización, gastos y ganancia | Totales del periodo (final si existe, si no inicial) | |
+| RP5 | Doctor | 403 / sin opción en el menú | |
+| RP6 | Móvil | Tablas con scroll o en lista | |
+| BA1 | Buscar `cirugia` en procedimientos | Encuentra "Cirugía General" | |
+| BA2 | Buscar `pena` en doctores | Encuentra "Peña" | |
+| BA3 | Buscar en insumos, hospitales, técnicos, proveedores y cirugías | Sin importar acentos ni mayúsculas | |
+| BA4 | Nombres repetidos | "Cirugia general" choca con "Cirugía General" | |
+| EV1 | 404 y 403 dentro del panel | Centrados en el contenido, con acciones | |
+| EV2 | Error del servidor (500) o mantenimiento (503) | Página amigable con Reintentar | |
+| EV3 | Conexión perdida | Aviso arriba sin bloquear; Reintentar | |
+| EV4 | Listados vacíos | `EstadoVacio` con prosa neutra | |

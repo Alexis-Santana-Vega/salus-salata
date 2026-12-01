@@ -298,6 +298,10 @@
                 Equipo: horas de la ventana × costo por hora. La inicial se calcula al programar con los insumos planeados; la final solo descuenta lo que regresó.
               </p>
             </v-card-text>
+
+            <v-card-actions>
+              <imprimir-cotizacion :cirugia="c" />
+            </v-card-actions>
           </v-card>
         </v-col>
 
@@ -308,6 +312,11 @@
 
         <v-col v-if="c.economico" cols="12" md="5">
           <resumen-economico :economico="c.economico" />
+        </v-col>
+
+        <!-- Historial de cambios (Fase 9) -->
+        <v-col cols="12">
+          <historial-cirugia :cirugia="c" />
         </v-col>
       </v-row>
 
@@ -389,6 +398,8 @@
   import { useRoute, useRouter } from 'vue-router'
   import { useDisplay } from 'vuetify'
   import GastosCirugia from '@/components/cirugia/GastosCirugia.vue'
+  import HistorialCirugia from '@/components/cirugia/HistorialCirugia.vue'
+  import ImprimirCotizacion from '@/components/cirugia/ImprimirCotizacion.vue'
   import ResumenEconomico from '@/components/cirugia/ResumenEconomico.vue'
   import Dato from '@/components/Dato.vue'
   import ErrorPagina from '@/components/ErrorPagina.vue'
