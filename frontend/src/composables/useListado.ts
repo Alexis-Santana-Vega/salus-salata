@@ -49,7 +49,7 @@ export function useListado<T> (listar: (p: ParametrosListado) => Promise<Pagina<
       if (mio !== turno) {
         return
       }
-      error.value = error_ instanceof ApiError ? error_.mensaje : 'Algo salió mal. Intenta de nuevo.'
+      error.value = error_ instanceof ApiError ? error_.mensaje : 'Algo salió mal. Reintente.'
     } finally {
       if (mio === turno) {
         cargando.value = false

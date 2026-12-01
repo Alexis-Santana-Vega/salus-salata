@@ -72,10 +72,9 @@ func (r *Hospitales) Listar(ctx context.Context, q Consulta) ([]model.Hospital, 
 		return nil, 0, err
 	}
 	where, args := " WHERE H.ACTIVO = TRUE", []any{}
-	if q.Q != "" {
-		where += " AND (H.NOMBRE CONTAINING ? OR H.CLAVE CONTAINING ? OR M.NOMBRE CONTAINING ?)"
-		args = append(args, q.Q, q.Q, q.Q)
-	}
+	filtro, valores := buscar(q.Q, "H.NOMBRE", "H.CLAVE", "M.NOMBRE")
+	where += filtro
+	args = append(args, valores...)
 
 	var total int
 	if err := r.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM HOSPITAL H`+joinDireccion("H")+where, args...).Scan(&total); err != nil {

@@ -1,6 +1,6 @@
 <!-- Alta y edición de doctor (mock: AltaDoctor). El acceso al portal se ve aquí y se da en Usuarios. -->
 <template>
-  <error-pagina v-if="noEncontrado" codigo="404" />
+  <error-pagina v-if="codigoError" :codigo="codigoError" @reintentar="cargar" />
 
   <formulario-crud
     v-else
@@ -145,7 +145,7 @@
 
   const hospitales = useOpciones(apiHospitales.listar, 'nombre', h => ({ value: h.id, title: `${h.nombre} · ${h.clave}` }))
 
-  const { datos, errores, error, cargando, guardando, noEncontrado, esEdicion, guardar, limpiarError }
+  const { datos, errores, error, cargando, guardando, codigoError, esEdicion, cargar, guardar, limpiarError }
     = useFormulario(doctores, {
       id,
       vacio: () => ({ numero: '', nombre: '', correo: '', telPersonal: '', telConsultorio: '', direccion: direccionVacia(), hospitales: [] }),

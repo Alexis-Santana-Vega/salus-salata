@@ -1,6 +1,6 @@
 <!-- Alta y edición de técnico (mock: AltaTecnico). -->
 <template>
-  <error-pagina v-if="noEncontrado" codigo="404" />
+  <error-pagina v-if="codigoError" :codigo="codigoError" @reintentar="cargar" />
 
   <formulario-crud
     v-else
@@ -99,7 +99,7 @@
   const { mobile } = useDisplay()
   const id = computed(() => (route.params.id as string | undefined) || undefined)
 
-  const { datos, errores, error, cargando, guardando, noEncontrado, esEdicion, guardar, limpiarError }
+  const { datos, errores, error, cargando, guardando, codigoError, esEdicion, cargar, guardar, limpiarError }
     = useFormulario(tecnicos, {
       id,
       vacio: () => ({ nombre: '', puesto: null, telefono: '', correo: '' }),

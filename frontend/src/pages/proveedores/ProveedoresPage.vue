@@ -27,7 +27,7 @@
         :listo="listo"
         placeholder="Buscar proveedor"
         :subtitulo="p => [surte(p.surte).title, p.contacto, p.telefono, ligados(p)].filter(Boolean).join(' · ')"
-        texto-vacio="Registre quién surte el equipo médico y los insumos."
+        texto-vacio="Dé de alta el primero."
         titulo-vacio="Aún no hay proveedores"
         :total="total"
         @editar="p => abrir(p)"

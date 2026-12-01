@@ -5,7 +5,7 @@
   por hora ni claves de unidad. Si no es suya, el back responde 404.
 -->
 <template>
-  <error-pagina v-if="noEncontrado" codigo="404" />
+  <error-pagina v-if="codigoError" :codigo="codigoError" @reintentar="cargar" />
 
   <template v-else>
     <v-skeleton-loader v-if="cargando" type="heading, text, card, card" />
@@ -112,7 +112,7 @@
   import CotizacionDoctor from '@/components/portal/CotizacionDoctor.vue'
   import MaterialDoctor from '@/components/portal/MaterialDoctor.vue'
   import PersonalDoctor from '@/components/portal/PersonalDoctor.vue'
-  import { ApiError } from '@/services/api'
+  import { ApiError, type CodigoError, codigoPagina } from '@/services/api'
   import { estado } from '@/services/cirugias'
   import { type MiCirugia, portal } from '@/services/portal'
   import { fechaLarga, hora, horario } from '@/utils/formato'
@@ -123,17 +123,17 @@
   const c = shallowRef<MiCirugia>()
   const cargando = ref(true)
   const error = ref('')
-  const noEncontrado = ref(false)
+  const codigoError = ref<CodigoError | null>(null) // 404/403/500/503 al cargar
 
   async function cargar () {
     cargando.value = true
     error.value = ''
+    codigoError.value = null
     try {
       c.value = await portal.cirugia(String(route.params.id))
     } catch (error_) {
-      if (error_ instanceof ApiError && error_.status === 404) {
-        noEncontrado.value = true
-      } else {
+      codigoError.value = codigoPagina(error_)
+      if (!codigoError.value) {
         error.value = error_ instanceof ApiError ? error_.mensaje : 'Algo salió mal. Reintente.'
       }
     } finally {

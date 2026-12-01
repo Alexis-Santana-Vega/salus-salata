@@ -14,7 +14,7 @@
     </v-card-item>
 
     <v-card-text v-if="cirugia.gastos.length === 0">
-      <p class="text-body-medium text-text-muted">Sin gastos ligados.</p>
+      <estado-vacio icon="$gastos" sin-padding title="Sin gastos ligados" />
     </v-card-text>
 
     <!-- Móvil: lista -->
@@ -93,6 +93,7 @@
   import { ref, shallowRef } from 'vue'
   import { useDisplay } from 'vuetify'
   import DialogoEliminar from '@/components/DialogoEliminar.vue'
+  import EstadoVacio from '@/components/EstadoVacio.vue'
   import DialogoGasto from '@/components/gastos/DialogoGasto.vue'
   import { useBaja } from '@/composables/useBaja'
   import { type Gasto, gastos } from '@/services/gastos'

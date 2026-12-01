@@ -124,3 +124,8 @@ export function periodo (desde: string, hasta: string) {
 export function unirY (xs: string[]) {
   return xs.length <= 1 ? (xs[0] ?? '') : `${xs.slice(0, -1).join(', ')} y ${xs.at(-1)}`
 }
+
+/** Texto en minúsculas y sin acentos, para comparar búsquedas locales. */
+export function sinAcentos (texto: string): string {
+  return texto.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase()
+}

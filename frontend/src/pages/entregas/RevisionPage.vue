@@ -14,7 +14,7 @@
     v-else-if="noIniciada"
     icon="$revision"
     pagina
-    :text="`Esta ${nombreEtapa.toLowerCase()} todavía no se inicia. Iníciala desde la lista del día o desde la ficha de la cirugía.`"
+    :text="`Esta ${nombreEtapa.toLowerCase()} todavía no se inicia. Iníciela desde la lista del día o desde la ficha de la cirugía.`"
     :title="`${nombreEtapa} sin iniciar`"
   >
     <template #actions>

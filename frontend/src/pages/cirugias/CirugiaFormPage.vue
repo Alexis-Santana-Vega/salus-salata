@@ -8,7 +8,7 @@
   de la ventana: no se programa con equipo o personal ocupado (docs/09 › Choque).
 -->
 <template>
-  <error-pagina v-if="noEncontrado" codigo="404" />
+  <error-pagina v-if="codigoError" :codigo="codigoError" />
 
   <template v-else>
     <page-header :subtitulo="subtitulo" :titulo="titulo">
@@ -273,9 +273,13 @@
 
                       <p v-else-if="errorDisp" key="error" class="text-body-medium text-error">{{ errorDisp }}</p>
 
-                      <p v-else-if="datos.equipos.length === 0" key="vacio" class="text-body-medium text-text-muted">
-                        Sin equipo agregado.
-                      </p>
+                      <estado-vacio
+                        v-else-if="datos.equipos.length === 0"
+                        key="vacio"
+                        icon="$equipo"
+                        sin-padding
+                        title="Sin equipo agregado"
+                      />
                     </v-fade-transition>
 
                     <v-row v-for="(e, i) in datos.equipos" :key="e.fila">
@@ -335,9 +339,7 @@
                   </v-card-item>
 
                   <v-card-text>
-                    <p v-if="datos.insumos.length === 0" class="text-body-medium text-text-muted">
-                      Sin insumos agregados.
-                    </p>
+                    <estado-vacio v-if="datos.insumos.length === 0" icon="$insumos" sin-padding title="Sin insumos agregados" />
 
                     <v-row v-for="(n, i) in datos.insumos" :key="n.fila">
                       <v-col cols="12" md="7">
@@ -506,7 +508,10 @@
         <div class="d-flex flex-column w-100">
           <div class="d-flex justify-space-between ga-2 text-body-medium">
             <span class="text-text-muted">Cotización inicial</span>
-            <strong class="text-primary">{{ previa && ventana ? `${moneda(previa.cotizacion.total)} MXN` : '—' }}</strong>
+
+            <strong class="text-primary">
+              <dato vacio="Sin calcular" :valor="previa && ventana ? `${moneda(previa.cotizacion.total)} MXN` : ''" />
+            </strong>
           </div>
 
           <form-actions :etiqueta="etiquetaGuardar" :form="idForm" :guardando="guardando" @cancelar="volver" />
@@ -522,13 +527,14 @@
   import { computed, nextTick, onMounted, reactive, ref, shallowRef, useId, watch } from 'vue'
   import { useRoute, useRouter } from 'vue-router'
   import { useDisplay } from 'vuetify'
+  import Dato from '@/components/Dato.vue'
   import ErrorPagina from '@/components/ErrorPagina.vue'
   import EstadoVacio from '@/components/EstadoVacio.vue'
   import FormActions from '@/components/FormActions.vue'
   import PageHeader from '@/components/PageHeader.vue'
   import SeccionFormulario from '@/components/SeccionFormulario.vue'
   import { useOpciones } from '@/composables/useOpciones'
-  import { ApiError } from '@/services/api'
+  import { ApiError, type CodigoError, codigoPagina } from '@/services/api'
   import { calculo, cirugias, type DatosCirugia, type Previsualizacion } from '@/services/cirugias'
   import {
     disponibilidad, type DisponibilidadEquipo, type DisponibilidadTecnico, libresDe, sinLibres,
@@ -594,7 +600,7 @@
   const error = ref('')
   const cargando = ref(false)
   const guardando = ref(false)
-  const noEncontrado = ref(false)
+  const codigoError = ref<CodigoError | null>(null) // 404/403/500/503 al cargar
   const editable = ref(true) // al reprogramar: solo si sigue PROGRAMADA
   const folio = ref('')
   const intentado = ref(false) // ya se intentó guardar: revalida al mover las horas
@@ -1030,7 +1036,7 @@
       .map(id => d.tecnicos.get(id))
       .filter((t): t is DisponibilidadTecnico => !!t && !t.libre)
       .map(t => `${t.nombre} está ocupado en ${t.folios.join(', ')}`)
-    return ocupados.length > 0 ? `${ocupados.join('; ')}. Quítalo o cambia el horario.` : ''
+    return ocupados.length > 0 ? `${ocupados.join('; ')}. Quítelo o cambie el horario.` : ''
   })
 
   // Cuerpo para guardar y para la vista previa.
@@ -1196,9 +1202,8 @@
       })
       await nextTick()
     } catch (error_) {
-      if (error_ instanceof ApiError && error_.status === 404) {
-        noEncontrado.value = true
-      } else {
+      codigoError.value = codigoPagina(error_)
+      if (!codigoError.value) {
         error.value = error_ instanceof ApiError ? error_.mensaje : 'Algo salió mal. Reintente.'
       }
     } finally {

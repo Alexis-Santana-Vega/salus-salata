@@ -18,10 +18,10 @@
           <div class="d-flex align-center ga-2">
             <campo-busqueda
               v-model="busqueda"
-              aria-label="Buscar por folio"
+              aria-label="Buscar cirugía"
               clearable
               maxlength="20"
-              placeholder="Buscar por folio"
+              placeholder="Folio, procedimiento, hospital o doctor"
             />
 
             <component :is="mobile ? VDialog : VMenu" v-model="filtrosAbiertos" v-bind="propsFiltros">
@@ -126,7 +126,7 @@
             key="error"
             icon="$sinConexion"
             :text="error"
-            title="No se pudo cargar las cirugías"
+            title="No se pudieron cargar las cirugías"
           >
             <template #actions>
               <v-btn :disabled="cargando" :loading="cargando" prepend-icon="$reintentar" @click="cargar()">
@@ -139,7 +139,7 @@
             v-else-if="items.length === 0"
             key="vacio"
             :icon="hayFiltros ? '$sinResultados' : '$vacio'"
-            :text="hayFiltros ? 'Sin coincidencias con los filtros o el folio.' : 'Sin cirugías programadas.'"
+            :text="hayFiltros ? 'Pruebe con otros filtros o con otro folio.' : ''"
             :title="hayFiltros ? 'Sin cirugías con esos filtros' : 'Aún no hay cirugías'"
           >
             <template #actions>

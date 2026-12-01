@@ -36,10 +36,9 @@ func (r *Kits) Listar(ctx context.Context, q Consulta) ([]model.Kit, int, error)
 		return nil, 0, err
 	}
 	where, args := " WHERE ACTIVO = TRUE", []any{}
-	if q.Q != "" {
-		where += " AND (NOMBRE CONTAINING ? OR CLAVE CONTAINING ?)"
-		args = append(args, q.Q, q.Q)
-	}
+	filtro, valores := buscar(q.Q, "NOMBRE", "CLAVE")
+	where += filtro
+	args = append(args, valores...)
 	var total int
 	if err := r.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM KIT`+where, args...).Scan(&total); err != nil {
 		return nil, 0, err

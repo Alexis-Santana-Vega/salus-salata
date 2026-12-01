@@ -44,10 +44,9 @@ func (r *Proveedores) Listar(ctx context.Context, q Consulta, surte string) ([]m
 		return nil, 0, err
 	}
 	where, args := " WHERE ACTIVO = TRUE", []any{}
-	if q.Q != "" {
-		where += " AND (NOMBRE CONTAINING ? OR CONTACTO CONTAINING ?)"
-		args = append(args, q.Q, q.Q)
-	}
+	filtro, valores := buscar(q.Q, "NOMBRE", "CONTACTO")
+	where += filtro
+	args = append(args, valores...)
 	switch surte {
 	case model.SurteEquipo, model.SurteInsumo:
 		where += " AND SURTE IN (?, 'AMBOS')"

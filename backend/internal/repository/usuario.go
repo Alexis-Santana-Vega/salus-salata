@@ -84,10 +84,9 @@ func (r *Usuarios) Listar(ctx context.Context, q Consulta) ([]model.Usuario, int
 		return nil, 0, err
 	}
 	where, args := " WHERE U.ACTIVO = TRUE", []any{}
-	if q.Q != "" {
-		where += " AND (U.USUARIO CONTAINING ? OR U.NOMBRE CONTAINING ? OR U.CORREO CONTAINING ?)"
-		args = append(args, q.Q, q.Q, q.Q)
-	}
+	filtro, valores := buscar(q.Q, "U.USUARIO", "U.NOMBRE", "U.CORREO")
+	where += filtro
+	args = append(args, valores...)
 
 	var total int
 	if err := r.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM USUARIO U`+where, args...).Scan(&total); err != nil {

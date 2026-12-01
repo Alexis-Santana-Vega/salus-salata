@@ -66,10 +66,9 @@ func (r *Equipos) Listar(ctx context.Context, q Consulta, hoy time.Time) ([]mode
 		return nil, 0, err
 	}
 	where, args := " WHERE E.ACTIVO = TRUE", []any{}
-	if q.Q != "" {
-		where += " AND (E.CLAVE CONTAINING ? OR E.NOMBRE CONTAINING ? OR E.MARCA_MODELO CONTAINING ?)"
-		args = append(args, q.Q, q.Q, q.Q)
-	}
+	filtro, valores := buscar(q.Q, "E.CLAVE", "E.NOMBRE", "E.MARCA_MODELO")
+	where += filtro
+	args = append(args, valores...)
 	var total int
 	if err := r.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM EQUIPO E`+where, args...).Scan(&total); err != nil {
 		return nil, 0, err

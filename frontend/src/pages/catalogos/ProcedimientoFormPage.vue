@@ -1,6 +1,6 @@
 <!-- Alta y edición de procedimiento con su plantilla base (mock: AltaProcedimiento). -->
 <template>
-  <error-pagina v-if="noEncontrado" codigo="404" />
+  <error-pagina v-if="codigoError" :codigo="codigoError" @reintentar="cargar" />
 
   <formulario-crud
     v-else
@@ -62,7 +62,7 @@
       v-model="datos.plantilla"
       campo="plantilla"
       :errores="errores"
-      texto-vacio="Agregue el equipo y los insumos que suele llevar este procedimiento."
+      texto-vacio="Agregue equipo o insumos."
       titulo="Plantilla base (opcional)"
       @limpiar="limpiarError"
     />
@@ -97,7 +97,7 @@
   const { mobile } = useDisplay()
   const id = computed(() => (route.params.id as string | undefined) || undefined)
 
-  const { datos, errores, error, cargando, guardando, noEncontrado, esEdicion, guardar, limpiarError }
+  const { datos, errores, error, cargando, guardando, codigoError, esEdicion, cargar, guardar, limpiarError }
     = useFormulario(procedimientos, {
       id,
       vacio: (): DatosProcedimiento => ({ nombre: '', duracionHoras: '', descripcion: '', plantilla: [] }),

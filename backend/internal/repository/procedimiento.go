@@ -41,10 +41,9 @@ func (r *Procedimientos) Listar(ctx context.Context, q Consulta) ([]model.Proced
 		return nil, 0, err
 	}
 	where, args := " WHERE ACTIVO = TRUE", []any{}
-	if q.Q != "" {
-		where += " AND NOMBRE CONTAINING ?"
-		args = append(args, q.Q)
-	}
+	filtro, valores := buscar(q.Q, "NOMBRE")
+	where += filtro
+	args = append(args, valores...)
 
 	var total int
 	if err := r.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM PROCEDIMIENTO`+where, args...).Scan(&total); err != nil {

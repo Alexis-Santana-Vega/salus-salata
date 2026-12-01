@@ -1191,6 +1191,27 @@ probar "quitar foto → 204; luego GET foto → 404 y el hospital sin foto" "204
 cod -X PUT -H "$AU" -F "foto=@$(arch $T/foto.png)" $FH/foto >/dev/null
 probar "hospital dado de baja: su foto y su ficha → 404" "204 404 404" "$(cod -X DELETE -H "$AU" $FH) $(cod -H "$AU" $FH/foto) $(cod -H "$AU" $FH/ficha)"
 
+reiniciar_limites
+echo "Búsqueda sin acentos (BA1–BA4)"
+# Datos con acentos y ñ (desde archivo); se buscan sin acentos, en mayúsculas o con el acento en la URL.
+hay() { grep -c "\"id\":\"$1\"" $T/r; }
+cod -H "$AU" -H "$J" --data-binary "$(cuerpo '{"nombre":"Cirugía Bariátrica"}')" $P >/dev/null; PBA=$(id1)
+cod -H "$AU" -H "$J" --data-binary "$(cuerpo '{"nombre":"Dr. Martín Peña","correo":"pena.busqueda@mail.com"}')" $DC >/dev/null; DBA=$(id1)
+cod -H "$AU" -H "$J" --data-binary "$(cuerpo '{"nombre":"Joaquín Ibáñez","puesto":"AYUDANTE"}')" $TC >/dev/null; TBA=$(id1)
+cod -H "$AU" -H "$J" --data-binary "$(cuerpo "${CUERPO_H/Hospital Angeles Pachuca/Clínica Médica Peñasco}")" $HC >/dev/null; HBA=$(id1)
+cod -H "$AU" -H "$J" --data-binary "$(cuerpo '{"descripcion":"Catéter Uretral Ñandú","unidad":"PIEZA","precio":10,"stockActual":1,"stockMinimo":0}')" $IC >/dev/null; IBA=$(id1)
+cod -H "$AU" -H "$J" --data-binary "$(cuerpo '{"nombre":"Distribuidora Química Ávila","surte":"INSUMO"}')" $PR >/dev/null; PVBA=$(id1)
+cod -H "$AU" -H "$J" --data-binary "$(cuerpo '{"usuario":"busqueda.prueba","nombre":"Sofía Núñez","correo":"busqueda.prueba@mail.com","rol":"ADMIN"}')" $US >/dev/null; UBA=$(grep -oE '"id":"[^"]+"' $T/r | head -1 | cut -d'"' -f4)
+cod -H "$AU" -H "$J" -d "$(cs $HBA $DBA 2031-07-15 "" "")" $CI >/dev/null; CBA=$(id1)
+probar "BA1 ?q=cirugia bariatrica y ?q=CIRUGIA encuentran \"Cirugía Bariátrica\"" "1 1" "$(cod -H "$AU" "$P?q=cirugia%20bariatrica" >/dev/null; hay $PBA) $(cod -H "$AU" "$P?q=CIRUGIA&pageSize=100" >/dev/null; hay $PBA)"
+probar "BA2 ?q=pena, ?q=PE%C3%91A y ?q=martin encuentran \"Dr. Martín Peña\"" "1 1 1" "$(cod -H "$AU" "$DC?q=pena" >/dev/null; hay $DBA) $(cod -H "$AU" "$DC?q=PE%C3%91A" >/dev/null; hay $DBA) $(cod -H "$AU" "$DC?q=martin" >/dev/null; hay $DBA)"
+probar "BA3 técnicos (ibanez), hospitales (clinica medica), insumos (cateter uretral nandu), proveedores (QUIMICA AVILA), usuarios (sofia nunez)" "1 1 1 1 1" "$(cod -H "$AU" "$TC?q=ibanez" >/dev/null; hay $TBA) $(cod -H "$AU" "$HC?q=clinica%20medica" >/dev/null; hay $HBA) $(cod -H "$AU" "$IC?q=cateter%20uretral%20nandu" >/dev/null; hay $IBA) $(cod -H "$AU" "$PR?q=QUIMICA%20AVILA" >/dev/null; hay $PVBA) $(cod -H "$AU" "$US?q=sofia%20nunez" >/dev/null; hay $UBA)"
+probar "BA3 cirugías por hospital (penasco), doctor (PENA) y procedimiento (colecistectomia); un texto ajeno no la trae" "1 1 1 0" "$(cod -H "$AU" "$CI?q=penasco" >/dev/null; hay $CBA) $(cod -H "$AU" "$CI?q=PENA" >/dev/null; hay $CBA) $(cod -H "$AU" "$CI?q=colecistectomia&pageSize=100" >/dev/null; hay $CBA) $(cod -H "$AU" "$CI?q=zzzz" >/dev/null; hay $CBA)"
+L100=$(printf 'a%.0s' $(seq 100))
+probar "BA3 ?q de 100 caracteres (más largo que las claves cortas) → 200 en hospitales, kits, doctores, técnicos, insumos, equipos y cirugías" "200 200 200 200 200 200 200" "$(cod -H "$AU" "$HC?q=$L100") $(cod -H "$AU" "$KT?q=$L100") $(cod -H "$AU" "$DC?q=$L100") $(cod -H "$AU" "$TC?q=$L100") $(cod -H "$AU" "$IC?q=$L100") $(cod -H "$AU" "$EC?q=$L100") $(cod -H "$AU" "$CI?q=$L100")"
+probar "BA4 \"Cirugia bariatrica\" y \"CIRUGÍA BARIÁTRICA\" chocan con \"Cirugía Bariátrica\" → 409 en nombre" "409 1 409" "$(cod -H "$AU" -H "$J" -d '{"nombre":"Cirugia bariatrica"}' $P) $(grep -c '"field":"nombre"' $T/r) $(cod -H "$AU" -H "$J" --data-binary "$(cuerpo '{"nombre":"CIRUGÍA BARIÁTRICA"}')" $P)"
+probar "BA4 proveedor \"distribuidora quimica avila\" → 409; con el procedimiento dado de baja, \"Cirugia bariatrica\" se permite → 204 201" "409 204 201" "$(cod -H "$AU" -H "$J" -d '{"nombre":"distribuidora quimica avila","surte":"AMBOS"}' $PR) $(cod -X DELETE -H "$AU" $P/$PBA) $(cod -H "$AU" -H "$J" -d '{"nombre":"Cirugia bariatrica"}' $P)"
+
 echo "Limpieza"
 printf 'DELETE FROM CHECKLIST_ITEM;
 DELETE FROM GASTO;

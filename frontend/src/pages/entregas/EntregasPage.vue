@@ -38,7 +38,7 @@
             key="error"
             icon="$sinConexion"
             :text="error"
-            title="No se pudo cargar las entregas y devoluciones"
+            title="No se pudieron cargar las entregas y devoluciones"
           >
             <template #actions>
               <v-btn prepend-icon="$reintentar" @click="cargar">Reintentar</v-btn>

@@ -5,7 +5,7 @@
   a la ficha.
 -->
 <template>
-  <error-pagina v-if="noEncontrado" codigo="404" />
+  <error-pagina v-if="codigoError" :codigo="codigoError" @reintentar="cargar" />
 
   <formulario-crud
     v-else
@@ -206,7 +206,7 @@
     }
   }
 
-  const { datos, errores, error, cargando, guardando, noEncontrado, esEdicion, guardar, limpiarError }
+  const { datos, errores, error, cargando, guardando, codigoError, esEdicion, cargar, guardar, limpiarError }
     = useFormulario(insumos, {
       id,
       vacio: () => ({

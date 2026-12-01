@@ -36,6 +36,29 @@ func orderBy(orden string, columnas map[string]string, defecto, id string) (stri
 	return " ORDER BY " + col + " " + dir + ", " + id, nil
 }
 
+// parametroBusqueda: el texto de ?q va con CAST. Sin él, Firebird le da al
+// parámetro el largo de la columna y un texto más largo que una clave corta
+// (p. ej. HOSPITAL.CLAVE, 10) fallaba con "string right truncation".
+// 100 es el máximo de ?q que validan los handlers.
+const parametroBusqueda = "CAST(? AS VARCHAR(100) CHARACTER SET UTF8)"
+
+// buscar arma el filtro de ?q para agregar al WHERE: CONTAINING en cada
+// columna, unidas con OR. CONTAINING no distingue mayúsculas y en columnas
+// UNICODE_CI_AI tampoco acentos ("pena" encuentra "Peña"). Vacío = sin filtro.
+// Las columnas salen siempre del código, nunca de la petición.
+func buscar(q string, columnas ...string) (string, []any) {
+	if q == "" || len(columnas) == 0 {
+		return "", nil
+	}
+	conds := make([]string, len(columnas))
+	args := make([]any, len(columnas))
+	for i, c := range columnas {
+		conds[i] = c + " CONTAINING " + parametroBusqueda
+		args[i] = q
+	}
+	return " AND (" + strings.Join(conds, " OR ") + ")", args
+}
+
 // ErrDuplicado: un valor único ya existe. Campo es el nombre en la API.
 type ErrDuplicado struct{ Campo string }
 

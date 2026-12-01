@@ -15,7 +15,7 @@
       </v-card-item>
 
       <v-card-text v-if="cirugia.equipos.length === 0">
-        <p class="text-body-medium text-text-muted">Esta cirugía no lleva equipo.</p>
+        <estado-vacio icon="$equipo" sin-padding title="Sin equipo" />
       </v-card-text>
 
       <v-table v-else>
@@ -52,7 +52,7 @@
       </v-card-item>
 
       <v-card-text v-if="cirugia.insumos.length === 0">
-        <p class="text-body-medium text-text-muted">Esta cirugía no lleva insumos.</p>
+        <estado-vacio icon="$insumos" sin-padding title="Sin insumos" />
       </v-card-text>
 
       <template v-else>
@@ -91,6 +91,7 @@
 <script lang="ts" setup>
   import type { MiCirugia } from '@/services/portal'
   import { computed } from 'vue'
+  import EstadoVacio from '@/components/EstadoVacio.vue'
   import { estadoMaterial } from '@/services/portal'
   import { entero, piezas, unidades } from '@/utils/formato'
 

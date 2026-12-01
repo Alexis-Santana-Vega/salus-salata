@@ -686,10 +686,9 @@ func (r *Cirugias) Listar(ctx context.Context, f FiltroCirugias) ([]model.Cirugi
 		where += ` AND C.DOCTOR_ID = ?`
 		args = append(args, *f.DoctorID)
 	}
-	if f.Q != "" {
-		where += ` AND C.FOLIO CONTAINING ?`
-		args = append(args, f.Q)
-	}
+	filtro, valores := buscar(f.Q, "C.FOLIO", "P.NOMBRE", "H.NOMBRE", "D.NOMBRE")
+	where += filtro
+	args = append(args, valores...)
 	if f.Despues != nil {
 		where += ` AND (C.ENTREGA < ? OR (C.ENTREGA = ? AND C.ID < ?))`
 		args = append(args, f.Despues.Entrega, f.Despues.Entrega, f.Despues.ID)

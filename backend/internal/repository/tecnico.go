@@ -38,10 +38,9 @@ func (r *Tecnicos) Listar(ctx context.Context, q Consulta) ([]model.Tecnico, int
 		return nil, 0, err
 	}
 	where, args := " WHERE ACTIVO = TRUE", []any{}
-	if q.Q != "" {
-		where += " AND (NOMBRE CONTAINING ? OR TELEFONO CONTAINING ? OR CORREO CONTAINING ?)"
-		args = append(args, q.Q, q.Q, q.Q)
-	}
+	filtro, valores := buscar(q.Q, "NOMBRE", "TELEFONO", "CORREO")
+	where += filtro
+	args = append(args, valores...)
 
 	var total int
 	if err := r.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM TECNICO`+where, args...).Scan(&total); err != nil {

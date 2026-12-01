@@ -26,6 +26,20 @@ func TestOrderBy(t *testing.T) {
 	}
 }
 
+func TestBuscar(t *testing.T) {
+	if w, a := buscar("", "NOMBRE"); w != "" || a != nil {
+		t.Errorf("q vacío debe quedar sin filtro: %q %v", w, a)
+	}
+	w, a := buscar("peña", "D.NOMBRE", "D.CORREO")
+	if w != " AND (D.NOMBRE CONTAINING "+parametroBusqueda+" OR D.CORREO CONTAINING "+parametroBusqueda+")" {
+		t.Errorf("where = %q", w)
+	}
+	// El texto viaja como parámetro, una vez por columna.
+	if len(a) != 2 || a[0] != "peña" || a[1] != "peña" {
+		t.Errorf("args = %v", a)
+	}
+}
+
 func TestDuplicado(t *testing.T) {
 	idx := map[string]string{"UQ_PROCEDIMIENTO_NOMBRE": "nombre"}
 	err := duplicado(errors.New(`attempt to store duplicate value (visible to active transactions) in unique index "UQ_PROCEDIMIENTO_NOMBRE"`), idx)

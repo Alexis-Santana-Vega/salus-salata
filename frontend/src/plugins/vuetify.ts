@@ -88,6 +88,7 @@ export default createVuetify({
     BtnIcono: VBtn, // solo icono, sin borde ni fondo
     CampoBusqueda: VTextField, // buscador junto a tablas y en el header
     AlertaFormulario: VAlert, // alerta arriba de los campos de un formulario
+    AlertaConexion: VAlert, // conexión perdida: franja arriba del contenido (AvisoConexion)
     AvatarUsuario: VAvatar, // iniciales del usuario: circular, tono primario
     BtnPeligro: VBtn, // única excepción al primario: confirmar una baja (rojo sólido)
     BtnCheck: VBtn, // check grande de la revisión (entregas y devoluciones)
@@ -153,6 +154,8 @@ export default createVuetify({
     // Margen inferior = espacio de mensajes que reservan los campos, para que
     // la alerta no quede pegada al primer campo (regla de formularios, docs/09).
     AlertaFormulario: { variant: 'outlined', color: 'error', icon: '$error', rounded: 'xl', class: 'mb-5' },
+    // Conexión perdida (mock Estados): pastel de advertencia con el texto en el mismo tono.
+    AlertaConexion: { variant: 'tonal', color: 'warning', icon: '$sinConexion', rounded: 'xl', border: false, density: 'compact' },
     AvatarUsuario: { color: 'primary', variant: 'tonal', rounded: 'circle', size: 48 },
     VChip: { variant: 'tonal', rounded: 'xl', size: 'small' },
     // Elección con chips (procedimiento, ayudantes): el elegido en primario.

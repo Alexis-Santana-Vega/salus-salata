@@ -19,7 +19,7 @@
     </v-card-item>
 
     <v-card-text v-if="filas.length === 0">
-      <p class="text-body-medium text-text-muted">Sin conceptos.</p>
+      <estado-vacio icon="$vacio" sin-padding title="Sin conceptos" />
     </v-card-text>
 
     <v-table v-else>
@@ -54,6 +54,7 @@
   import type { ConceptoDoctor, CotizacionDoctor } from '@/services/portal'
   import { computed } from 'vue'
   import Dato from '@/components/Dato.vue'
+  import EstadoVacio from '@/components/EstadoVacio.vue'
   import { entero, moneda, piezas } from '@/utils/formato'
 
   const props = defineProps<{ inicial: CotizacionDoctor, final: CotizacionDoctor | null }>()

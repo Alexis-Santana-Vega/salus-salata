@@ -5,7 +5,7 @@
   Doctor; el usuario no se cambia después del alta.
 -->
 <template>
-  <error-pagina v-if="noEncontrado" codigo="404" />
+  <error-pagina v-if="codigoError" :codigo="codigoError" @reintentar="cargar" />
 
   <formulario-crud
     v-else
@@ -193,7 +193,7 @@
     return otro && otro.id !== id.value ? `Este doctor ya tiene el usuario ${otro.usuario}` : ''
   }
 
-  const { datos, errores, error, cargando, guardando, noEncontrado, esEdicion, guardar, limpiarError }
+  const { datos, errores, error, cargando, guardando, codigoError, esEdicion, cargar, guardar, limpiarError }
     = useFormulario(usuarios, {
       id,
       vacio: () => ({ usuario: '', nombre: '', correo: '', rol: null, doctorId: null }),

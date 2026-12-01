@@ -48,7 +48,7 @@
         :nuevo="{ texto: 'Nuevo insumo', to: '/insumos/alta' }"
         placeholder="Buscar insumo"
         :subtitulo="subtitulo"
-        texto-vacio="Dé de alta los consumibles que se llevan a las cirugías."
+        texto-vacio="Dé de alta el primero."
         titulo-vacio="Aún no hay insumos"
         :total="total"
         @abrir="i => router.push(`/insumos/${i.id}`)"
@@ -162,8 +162,17 @@
         <v-skeleton-loader v-if="!movimientosListos" :type="mobile ? 'list-item-two-line@3' : 'table-tbody'" />
 
         <v-fade-transition v-else mode="out-in">
-          <p v-if="errorMovimientos" key="error" class="pa-4 text-body-medium text-error">{{ errorMovimientos }}</p>
-          <p v-else-if="ultimos.length === 0" key="vacio" class="pa-4 text-body-medium text-text-muted">Sin movimientos.</p>
+          <estado-vacio
+            v-if="errorMovimientos"
+            key="error"
+            icon="$sinConexion"
+            :text="errorMovimientos"
+            title="No se pudo cargar la información"
+          >
+            <v-btn prepend-icon="$reintentar" @click="cargarMovimientos">Reintentar</v-btn>
+          </estado-vacio>
+
+          <estado-vacio v-else-if="ultimos.length === 0" key="vacio" icon="$vacio" title="Sin movimientos" />
 
           <!-- Móvil: lista -->
           <v-list v-else-if="mobile" key="movil" lines="two">
@@ -233,6 +242,7 @@
   import Dato from '@/components/Dato.vue'
   import DialogoEliminar from '@/components/DialogoEliminar.vue'
   import DialogoMovimientoInsumo from '@/components/DialogoMovimientoInsumo.vue'
+  import EstadoVacio from '@/components/EstadoVacio.vue'
   import ListadoCrud from '@/components/ListadoCrud.vue'
   import PageHeader from '@/components/PageHeader.vue'
   import TarjetaMetrica from '@/components/TarjetaMetrica.vue'

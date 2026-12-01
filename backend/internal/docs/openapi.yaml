@@ -1002,7 +1002,7 @@ paths:
         - { name: hasta, in: query, description: Fecha de la cirugía hasta (inclusive), schema: { type: string, format: date } }
         - { name: hospitalId, in: query, schema: { type: string, format: uuid } }
         - { name: doctorId, in: query, schema: { type: string, format: uuid } }
-        - { name: q, in: query, description: Contiene el texto en el folio, schema: { type: string, maxLength: 100, example: CIR-002 } }
+        - { name: q, in: query, description: Contiene el texto en el folio, el procedimiento, el hospital o el doctor (sin importar acentos ni mayúsculas), schema: { type: string, maxLength: 100, example: CIR-002 } }
       responses:
         '200':
           description: Página de cirugías

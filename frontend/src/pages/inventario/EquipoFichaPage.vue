@@ -5,7 +5,7 @@
   mantenimiento), sus acciones de servicio y su etiqueta QR (una o todas).
 -->
 <template>
-  <error-pagina v-if="noEncontrado" codigo="404" />
+  <error-pagina v-if="codigoError" :codigo="codigoError" @reintentar="cargar" />
 
   <template v-else>
     <!-- Primera carga: un solo skeleton para la ficha -->
@@ -229,8 +229,12 @@
               <v-tabs-window v-model="pestana">
                 <v-tabs-window-item value="uso">
                   <v-skeleton-loader v-if="cargandoUsos" type="list-item-two-line@3" />
-                  <p v-else-if="errorUsos" class="pa-4 text-body-medium text-error">{{ errorUsos }}</p>
-                  <p v-else-if="usos.length === 0" class="pa-4 text-body-medium text-text-muted">Sin cirugías.</p>
+
+                  <estado-vacio v-else-if="errorUsos" icon="$sinConexion" :text="errorUsos" title="No se pudo cargar la información">
+                    <v-btn prepend-icon="$reintentar" @click="cargarHistoriales">Reintentar</v-btn>
+                  </estado-vacio>
+
+                  <estado-vacio v-else-if="usos.length === 0" icon="$cirugias" title="Sin cirugías" />
 
                   <v-list v-else lines="two">
                     <v-list-item
@@ -249,8 +253,12 @@
 
                 <v-tabs-window-item value="mantenimiento">
                   <v-skeleton-loader v-if="cargandoMantenimientos" type="list-item-three-line@3" />
-                  <p v-else-if="errorMantenimientos" class="pa-4 text-body-medium text-error">{{ errorMantenimientos }}</p>
-                  <p v-else-if="mantenimientos.length === 0" class="pa-4 text-body-medium text-text-muted">Sin mantenimientos.</p>
+
+                  <estado-vacio v-else-if="errorMantenimientos" icon="$sinConexion" :text="errorMantenimientos" title="No se pudo cargar la información">
+                    <v-btn prepend-icon="$reintentar" @click="cargarHistoriales">Reintentar</v-btn>
+                  </estado-vacio>
+
+                  <estado-vacio v-else-if="mantenimientos.length === 0" icon="$enviarMantenimiento" title="Sin mantenimientos" />
 
                   <v-list v-else lines="three">
                     <v-list-item
@@ -319,7 +327,7 @@
   import LineaTiempoEquipo from '@/components/LineaTiempoEquipo.vue'
   import PageHeader from '@/components/PageHeader.vue'
   import TarjetaMetrica from '@/components/TarjetaMetrica.vue'
-  import { ApiError } from '@/services/api'
+  import { ApiError, type CodigoError, codigoPagina } from '@/services/api'
   import { estado as estadoCirugia } from '@/services/cirugias'
   import { dondeEsta, estadoUnidad } from '@/services/disponibilidad'
   import {
@@ -350,12 +358,13 @@
   const cargando = ref(false)
   const listo = ref(false)
   const error = ref('')
-  const noEncontrado = ref(false)
+  const codigoError = ref<CodigoError | null>(null) // 404/403/500/503 al cargar
   const proveedor = ref('') // nombre del proveedor del modelo
 
   async function cargar () {
     cargando.value = true
     error.value = ''
+    codigoError.value = null
     try {
       const ficha = await mantenimiento.ficha(id.value)
       f.value = ficha
@@ -365,9 +374,8 @@
         seleccionId.value = f.value.unidades[0]?.id ?? null
       }
     } catch (error_) {
-      if (error_ instanceof ApiError && error_.status === 404) {
-        noEncontrado.value = true
-      } else {
+      codigoError.value = codigoPagina(error_)
+      if (!codigoError.value) {
         error.value = error_ instanceof ApiError ? error_.mensaje : 'Algo salió mal. Reintente.'
       }
     } finally {

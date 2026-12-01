@@ -5,7 +5,7 @@
   Móvil: foto arriba, mosaicos en 3 columnas y "Programar cirugía aquí" fijo abajo.
 -->
 <template>
-  <error-pagina v-if="noEncontrado" codigo="404" />
+  <error-pagina v-if="codigoError" :codigo="codigoError" @reintentar="cargar" />
 
   <template v-else>
     <!-- Primera carga: un solo skeleton para la ficha -->
@@ -191,7 +191,7 @@
   import FotoHospital from '@/components/FotoHospital.vue'
   import PageHeader from '@/components/PageHeader.vue'
   import TarjetaMetrica from '@/components/TarjetaMetrica.vue'
-  import { ApiError } from '@/services/api'
+  import { ApiError, type CodigoError, codigoPagina } from '@/services/api'
   import { estado as estadoCirugia } from '@/services/cirugias'
   import { estadoUnidad } from '@/services/disponibilidad'
   import {
@@ -220,7 +220,7 @@
   const cargando = ref(false)
   const listo = ref(false)
   const error = ref('')
-  const noEncontrado = ref(false)
+  const codigoError = ref<CodigoError | null>(null) // 404/403/500/503 al cargar
   const foto = ref('')
   const cargandoFoto = ref(false)
   const cirugias = shallowRef<CirugiaDeHospital[]>([])
@@ -232,6 +232,7 @@
   async function cargar () {
     cargando.value = true
     error.value = ''
+    codigoError.value = null
     try {
       const x = await ficha(id.value)
       f.value = x
@@ -239,9 +240,8 @@
       siguiente.value = x.cirugias.nextCursor
       cargarFoto()
     } catch (error_) {
-      if (error_ instanceof ApiError && error_.status === 404) {
-        noEncontrado.value = true
-      } else {
+      codigoError.value = codigoPagina(error_)
+      if (!codigoError.value) {
         error.value = amigable(error_)
       }
     } finally {

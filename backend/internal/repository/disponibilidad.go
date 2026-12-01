@@ -125,10 +125,9 @@ type UnidadTablero struct {
 // mayúsculas). Posición y total del modelo se cuentan sobre todas.
 func (r *Disponibilidad) UnidadesActivas(ctx context.Context, q string) ([]UnidadTablero, error) {
 	where, args := ``, []any{}
-	if q != "" {
-		where = ` AND (U.CLAVE CONTAINING ? OR E.NOMBRE CONTAINING ?)`
-		args = append(args, q, q)
-	}
+	filtro, valores := buscar(q, "U.CLAVE", "E.NOMBRE")
+	where += filtro
+	args = append(args, valores...)
 	rows, err := r.db.QueryContext(ctx, `
 		SELECT U.ID, U.CLAVE, E.ID, E.CLAVE, E.NOMBRE,
 		       (SELECT COUNT(*) FROM EQUIPO_UNIDAD X WHERE X.EQUIPO_ID = E.ID AND X.ACTIVO = TRUE AND X.CLAVE <= U.CLAVE),

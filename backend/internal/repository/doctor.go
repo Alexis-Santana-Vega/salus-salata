@@ -50,10 +50,9 @@ func (r *Doctores) Listar(ctx context.Context, q Consulta) ([]model.Doctor, int,
 		return nil, 0, err
 	}
 	where, args := " WHERE D.ACTIVO = TRUE", []any{}
-	if q.Q != "" {
-		where += " AND (D.NOMBRE CONTAINING ? OR D.NUMERO CONTAINING ? OR D.CORREO CONTAINING ?)"
-		args = append(args, q.Q, q.Q, q.Q)
-	}
+	filtro, valores := buscar(q.Q, "D.NOMBRE", "D.NUMERO", "D.CORREO")
+	where += filtro
+	args = append(args, valores...)
 
 	var total int
 	if err := r.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM DOCTOR D`+where, args...).Scan(&total); err != nil {

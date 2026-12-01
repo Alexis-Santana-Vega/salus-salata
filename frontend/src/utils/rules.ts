@@ -15,12 +15,12 @@ export const requerido: Regla = v =>
 
 export function minimo (n: number): Regla {
   return v =>
-    texto(v).length === 0 || [...texto(v)].length >= n || `Usa al menos ${n} caracteres`
+    texto(v).length === 0 || [...texto(v)].length >= n || `Mínimo ${n} caracteres`
 }
 
 export function maximo (n: number): Regla {
   return v =>
-    [...texto(v)].length <= n || `Usa como máximo ${n} caracteres`
+    [...texto(v)].length <= n || `Máximo ${n} caracteres`
 }
 
 export const correo: Regla = v =>
@@ -36,7 +36,7 @@ export const nombreUsuario: Regla = v =>
 
 // Texto libre: sin etiquetas HTML.
 export const textoSeguro: Regla = v =>
-  !/[<>]/.test(texto(v)) || 'No uses los caracteres < ni >'
+  !/[<>]/.test(texto(v)) || 'Sin los caracteres < ni >'
 
 // Mismos límites que el backend (docs/09).
 export const contrasena: Regla[] = [requerido, maximo(128)]

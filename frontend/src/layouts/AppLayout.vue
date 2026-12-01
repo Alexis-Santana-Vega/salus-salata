@@ -6,8 +6,12 @@
 
   <v-main>
     <v-container class="fill-height align-start">
-      <div class="w-100 h-100">
-        <router-view />
+      <div class="d-flex flex-column w-100 h-100">
+        <aviso-conexion />
+
+        <div class="flex-grow-1">
+          <router-view />
+        </div>
       </div>
     </v-container>
   </v-main>
@@ -19,6 +23,7 @@
   import AppAvisos from '@/components/AppAvisos.vue'
   import AppDrawer from '@/components/AppDrawer.vue'
   import AppHeader from '@/components/AppHeader.vue'
+  import AvisoConexion from '@/components/AvisoConexion.vue'
   import { useAuthStore } from '@/stores/auth'
 
   // Inspector de espacios: solo en desarrollo; en producción ni se incluye.

@@ -56,7 +56,7 @@ func TestCambiosReprogramacion(t *testing.T) {
 	cs := CambiosReprogramacion(antes, despues)
 	esperado := []struct{ campo, antes, despues string }{
 		{"fecha", "1 dic 2026", "3 dic 2026"},
-		{"ventana", "8:00 → 13:00", "7:00 → 14:00"},
+		{"ventana", "8:00 – 13:00", "7:00 – 14:00"},
 		{"hospital", "Hospital Ángeles", "Hospital San José"},
 		{"equipo", "Láser, Torre", "Láser ×2, Torre"},
 		{"unidades", "EQ-001-01, EQ-002-01", "EQ-001-01, EQ-001-02, EQ-002-01"},

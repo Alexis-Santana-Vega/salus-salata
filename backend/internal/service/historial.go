@@ -138,7 +138,7 @@ func CambiosReprogramacion(antes, despues *model.Cirugia) []model.CambioHistoria
 	datos := []struct{ campo, etiqueta, a, d string }{
 		{"fecha", "Fecha", FechaTexto(antes.Fecha), FechaTexto(despues.Fecha)},
 		{"horario", "Horario de la cirugía", rango(antes.Inicio, " – ", antes.Fin), rango(despues.Inicio, " – ", despues.Fin)},
-		{"ventana", "Entrega → devolución", rango(antes.Entrega, " → ", antes.Devolucion), rango(despues.Entrega, " → ", despues.Devolucion)},
+		{"ventana", "Entrega → devolución", rango(antes.Entrega, " – ", antes.Devolucion), rango(despues.Entrega, " – ", despues.Devolucion)},
 		{"procedimiento", "Procedimiento", antes.Procedimiento.Nombre, despues.Procedimiento.Nombre},
 		{"hospital", "Hospital", antes.Hospital.Nombre, despues.Hospital.Nombre},
 		{"doctor", "Doctor", antes.Doctor.Nombre, despues.Doctor.Nombre},

@@ -6,6 +6,8 @@
  * - Ante un 401 renueva la sesión UNA vez (una sola renovación a la vez,
  *   compartida por todas las peticiones) y reintenta.
  */
+import { useConexionStore } from '@/stores/conexion'
+
 const BASE = '/api/v1'
 
 export interface DetalleCampo { field: string, message: string }
@@ -20,6 +22,21 @@ export class ApiError extends Error {
   ) {
     super(code)
   }
+}
+
+// Página de error que corresponde a un fallo al cargar una vista. Sin
+// respuesta del servidor (status 0) no hay página: lo cubren el aviso de
+// conexión y el estado vacío con Reintentar de cada vista.
+export type CodigoError = '404' | '403' | '500' | '503'
+
+export function codigoPagina (e: unknown): CodigoError | null {
+  if (!(e instanceof ApiError) || e.status === 0) {
+    return null
+  }
+  if ([403, 404, 503].includes(e.status)) {
+    return String(e.status) as CodigoError
+  }
+  return e.status >= 500 ? '500' : null
 }
 
 interface Hooks {
@@ -74,6 +91,7 @@ export async function api<T> (ruta: string, op: Opciones = {}): Promise<T> {
     })
   }
 
+  const conexion = useConexionStore()
   let res: Response
   try {
     res = await enviar()
@@ -81,8 +99,15 @@ export async function api<T> (ruta: string, op: Opciones = {}): Promise<T> {
       res = await enviar()
     }
   } catch {
+    conexion.marcar(false)
     throw new ApiError(0, 'NETWORK_ERROR', 'Sin conexión con el servidor. Reintente.')
   }
+  // 502/504: el proxy no alcanza la API (caída o reiniciando).
+  if (res.status === 502 || res.status === 504) {
+    conexion.marcar(false)
+    throw new ApiError(0, 'NETWORK_ERROR', 'Sin conexión con el servidor. Reintente.')
+  }
+  conexion.marcar(true)
 
   if (res.status === 204) {
     return undefined as T
@@ -137,7 +162,7 @@ function mensajeAmigable (code?: string, delServidor?: string): string {
       return 'El código no pertenece a esta revisión. Revise la etiqueta o escríbalo de nuevo.'
     }
     case 'FALTAN_REVISAR': {
-      return 'Faltan elementos por revisar. Márcalos todos antes de confirmar.'
+      return 'Faltan elementos por revisar.'
     }
     case 'CHOQUE': {
       return 'Hay choques de horario con otras cirugías.'

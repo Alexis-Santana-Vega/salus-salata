@@ -204,12 +204,12 @@ Cada paso se entrega y se revisa antes de seguir.
 
 | Paso | Qué entrega | Listo cuando |
 |---|---|---|
-| **9.1 Plantillas y kits** | Migración 0031: `KIT` (clave `KIT-001` generada, nombre) y `PLANTILLA_DETALLE` (de procedimiento o de kit: modelo de equipo o insumo con cantidad); plantilla en el alta/edición del procedimiento (mock AltaProcedimiento), catálogo de kits (accesorios e instrumental del Excel); al programar, el procedimiento precarga su plantilla y "Agregar kit" suma sus elementos, todo ajustable | Matriz PK1–PK8 |
-| **9.2 Historial y cotización en PDF** | Migración 0032: historial de la cirugía (alta, reprogramación con antes → después, cambios de estado, cancelación, gastos) con quién y cuándo; tarjeta "Historial de cambios" en la ficha; cotización imprimible / PDF con logo, folio, hospital y renglones (ficha y portal del doctor) | Matriz HC1–HC6 |
-| **9.3 Ficha de hospital** | Migración 0033: ubicación (latitud/longitud) y foto del hospital (JPEG/PNG/WebP, tope de tamaño); ficha según el mock: mosaicos (cirugías del mes, equipo ahí ahora, doctores que operan), datos con "Abrir mapa", contactos, cirugías del hospital y "Programar cirugía aquí" | Matriz FH1–FH7 |
-| **9.4 Línea de tiempo y reportes** | Línea de tiempo por equipo (unidades × días con sus ventanas de renta y mantenimiento) en la ficha de equipo; pantalla Reportes por periodo: uso por equipo, cirugías por hospital y por doctor, cotización, gastos y ganancia | Matriz LT1–LT4, RP1–RP6 |
-| **9.5 Búsqueda sin acentos** | Columnas de búsqueda con colación `UNICODE_CI_AI`, índices y búsqueda por prefijo en catálogos, cirugías e insumos | Matriz BA1–BA4 |
-| **9.6 Errores y estados vacíos** | Revisión de 404/403/500/503 según el mock, aviso de conexión perdida sin bloquear la pantalla, estados vacíos con `EstadoVacio` y prosa neutra | Matriz EV1–EV4 |
+| **9.1 Plantillas y kits** ✅ | Migración 0031: `KIT` (clave `KIT-001` generada, nombre) y `PLANTILLA_DETALLE` (de procedimiento o de kit: modelo de equipo o insumo con cantidad); plantilla en el alta/edición del procedimiento (mock AltaProcedimiento), catálogo de kits (accesorios e instrumental del Excel); al programar, el procedimiento precarga su plantilla y "Agregar kit" suma sus elementos, todo ajustable | Matriz PK1–PK8 |
+| **9.2 Historial y cotización en PDF** ✅ | Migración 0032: historial de la cirugía (alta, reprogramación con antes → después, cambios de estado, cancelación, gastos) con quién y cuándo; tarjeta "Historial de cambios" en la ficha; cotización imprimible / PDF con logo, folio, hospital y renglones (ficha y portal del doctor) | Matriz HC1–HC6 |
+| **9.3 Ficha de hospital** ✅ | Migración 0033 (y 0034 para la plantilla, 0035 para la búsqueda): ubicación (latitud/longitud) y foto del hospital (JPEG/PNG/WebP, tope de tamaño); ficha según el mock: mosaicos (cirugías del mes, equipo ahí ahora, doctores que operan), datos con "Abrir mapa", contactos, cirugías del hospital y "Programar cirugía aquí" | Matriz FH1–FH7 |
+| **9.4 Línea de tiempo y reportes** ✅ | Línea de tiempo por equipo (unidades × días con sus ventanas de renta y mantenimiento) en la ficha de equipo; pantalla Reportes por periodo: uso por equipo, cirugías por hospital y por doctor, cotización, gastos y ganancia | Matriz LT1–LT4, RP1–RP6 |
+| **9.5 Búsqueda sin acentos** ✅ | Columnas de búsqueda con colación `UNICODE_CI_AI`, índices y búsqueda por prefijo en catálogos, cirugías e insumos | Matriz BA1–BA4 |
+| **9.6 Errores y estados vacíos** ✅ | Revisión de 404/403/500/503 según el mock, aviso de conexión perdida sin bloquear la pantalla, estados vacíos con `EstadoVacio` y prosa neutra | Matriz EV1–EV4 |
 | **9.7 Cierre** | Recorrido completo, integración, seguridad y docs | Criterio de la fase |
 
 ---

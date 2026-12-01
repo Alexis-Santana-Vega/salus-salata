@@ -1,6 +1,9 @@
 <!--
   Página de error (mock: Errores / ErrorMovil). Se pinta dentro del área de
   contenido del layout, centrada; nunca reemplaza el sidebar ni el header.
+  404/403 por ruta o por registro; 500/503 cuando la carga de la vista falla
+  en el servidor (`codigoPagina` de services/api). Con `@reintentar`, el botón
+  Reintentar vuelve a cargar solo la vista; sin él, recarga la página.
 -->
 <template>
   <v-row align-content="center" class="h-100" justify="center">
@@ -12,42 +15,68 @@
         <p class="text-body-large text-text-muted">{{ info.texto }}</p>
       </div>
 
-      <div class="d-flex flex-column flex-sm-row justify-center ga-2 w-100 w-sm-auto">
-        <v-btn v-if="info.secundaria" :block="mobile" @click="secundaria">{{ info.secundaria }}</v-btn>
+      <div class="d-flex justify-center ga-2" :class="{ 'flex-column w-100': mobile }">
+        <v-btn
+          v-if="info.secundaria"
+          :block="mobile"
+          :disabled="ocupado"
+          :loading="ocupado"
+          @click="secundaria"
+        >
+          {{ ocupado ? 'Cargando' : info.secundaria }}
+        </v-btn>
 
         <btn-primario :block="mobile" to="/">Volver al inicio</btn-primario>
       </div>
+
+      <p class="text-body-small text-text-muted">
+        Código de error {{ codigo }} · Si el problema continúa, comuníquese con el administrador del sistema.
+      </p>
     </v-col>
   </v-row>
 </template>
 
 <script lang="ts" setup>
-  import { computed } from 'vue'
+  import type { CodigoError } from '@/services/api'
+  import { computed, ref } from 'vue'
   import { useRouter } from 'vue-router'
   import { useDisplay } from 'vuetify'
   import { useAuthStore } from '@/stores/auth'
 
-  const props = defineProps<{ codigo: '404' | '403' | '500' | '503' }>()
+  const props = defineProps<{
+    codigo: CodigoError
+    onReintentar?: () => unknown // @reintentar: vuelve a cargar la vista
+  }>()
 
   const router = useRouter()
   const auth = useAuthStore()
   const { mobile } = useDisplay()
+  const ocupado = ref(false)
 
   const textos = {
-    404: { titulo: 'Página no encontrada', texto: 'La página no existe.', secundaria: '' },
-    403: { titulo: 'Sin permiso', texto: 'Sin acceso a esta sección.', secundaria: 'Cambiar de cuenta' },
-    500: { titulo: 'Error del servidor', texto: 'Reintente en unos minutos.', secundaria: 'Reintentar' },
-    503: { titulo: 'En mantenimiento', texto: 'Disponible en breve.', secundaria: 'Reintentar' },
+    404: { titulo: 'Página no encontrada', texto: 'La página no existe o cambió de dirección.', secundaria: '' },
+    403: { titulo: 'Sin permiso', texto: 'El rol de esta cuenta no tiene acceso a esta sección.', secundaria: 'Cambiar de cuenta' },
+    500: { titulo: 'Algo salió mal', texto: 'Error en el servidor. Reintente en unos minutos.', secundaria: 'Reintentar' },
+    503: { titulo: 'Servicio en mantenimiento', texto: 'La plataforma estará disponible en breve.', secundaria: 'Reintentar' },
   }
   const info = computed(() => textos[props.codigo])
 
-  // 403 → cerrar sesión para entrar con otra cuenta; 500/503 → recargar.
+  // 403 → cerrar sesión para entrar con otra cuenta; 500/503 → volver a cargar.
   async function secundaria () {
     if (props.codigo === '403') {
       await auth.logout()
       await router.push('/login')
-    } else {
+      return
+    }
+    if (!props.onReintentar) {
       router.go(0)
+      return
+    }
+    ocupado.value = true
+    try {
+      await props.onReintentar()
+    } finally {
+      ocupado.value = false
     }
   }
 </script>

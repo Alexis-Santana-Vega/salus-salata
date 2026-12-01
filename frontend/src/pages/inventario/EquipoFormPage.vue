@@ -5,7 +5,7 @@
   guardar o cancelar vuelve a la ficha del equipo.
 -->
 <template>
-  <error-pagina v-if="noEncontrado" codigo="404" />
+  <error-pagina v-if="codigoError" :codigo="codigoError" @reintentar="cargar" />
 
   <formulario-crud
     v-else
@@ -260,7 +260,7 @@
   // Solo activos que surten equipo; el que ya tenía el registro se asegura aunque esté de baja.
   const provs = useOpciones(proveedores.listarQueSurten('EQUIPO'), 'nombre', p => ({ value: p.id, title: p.nombre }))
 
-  const { datos, errores, error, cargando, guardando, noEncontrado, esEdicion, guardar, limpiarError }
+  const { datos, errores, error, cargando, guardando, codigoError, esEdicion, cargar, guardar, limpiarError }
     = useFormulario(equipos, {
       id,
       vacio: () => ({ clave: '', nombre: '', marcaModelo: '', cicloMax: '50', requierePurga: false, purgaCada: '5', notas: '', costoHora: '', tarifas: [], unidades: [], proveedorId: null }),

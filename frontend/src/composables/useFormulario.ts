@@ -5,7 +5,7 @@
  */
 import type { Recurso } from '@/services/recursos'
 import { computed, onMounted, reactive, ref, type Ref, toRaw, type UnwrapRef } from 'vue'
-import { ApiError } from '@/services/api'
+import { ApiError, type CodigoError, codigoPagina } from '@/services/api'
 import { useAvisosStore } from '@/stores/avisos'
 
 interface Opciones<T, D> {
@@ -24,26 +24,30 @@ export function useFormulario<T, D extends object> (recurso: Recurso<T, D>, op: 
   const error = ref('')
   const cargando = ref(false)
   const guardando = ref(false)
-  const noEncontrado = ref(false)
+  // 404/403/500/503 al cargar: la vista muestra ErrorPagina con ese código.
+  const codigoError = ref<CodigoError | null>(null)
   const esEdicion = computed(() => !!op.id.value)
 
-  onMounted(async () => {
+  async function cargar () {
     if (!op.id.value) {
       return
     }
     cargando.value = true
+    error.value = ''
+    codigoError.value = null
     try {
       Object.assign(datos as object, op.desde(await recurso.obtener(op.id.value)))
     } catch (error_) {
-      if (error_ instanceof ApiError && error_.status === 404) {
-        noEncontrado.value = true
-      } else {
-        error.value = error_ instanceof ApiError ? error_.mensaje : 'Algo salió mal. Intenta de nuevo.'
+      codigoError.value = codigoPagina(error_)
+      if (!codigoError.value) {
+        error.value = error_ instanceof ApiError ? error_.mensaje : 'Algo salió mal. Reintente.'
       }
     } finally {
       cargando.value = false
     }
-  })
+  }
+
+  onMounted(cargar)
 
   // Se llama ya validado por v-form (FormularioCrud).
   async function guardar () {
@@ -66,7 +70,7 @@ export function useFormulario<T, D extends object> (recurso: Recurso<T, D>, op: 
         }
         error.value = 'Revise los campos marcados.'
       } else {
-        error.value = error_ instanceof ApiError ? error_.mensaje : 'Algo salió mal. Intenta de nuevo.'
+        error.value = error_ instanceof ApiError ? error_.mensaje : 'Algo salió mal. Reintente.'
       }
     } finally {
       guardando.value = false
@@ -78,5 +82,5 @@ export function useFormulario<T, D extends object> (recurso: Recurso<T, D>, op: 
     delete errores[campo]
   }
 
-  return { datos, errores, error, cargando, guardando, noEncontrado, esEdicion, guardar, limpiarError }
+  return { datos, errores, error, cargando, guardando, codigoError, esEdicion, cargar, guardar, limpiarError }
 }

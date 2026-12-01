@@ -15,7 +15,7 @@
     :nuevo="{ texto: 'Nuevo doctor', to: '/catalogos/doctores/alta' }"
     placeholder="Buscar por nombre, número o correo"
     :subtitulo="d => [d.correo, ciudad(d.direccion), d.usuario ? `Acceso: ${d.usuario.usuario}` : 'Sin acceso'].filter(Boolean).join(' · ')"
-    texto-vacio="Dé de alta a los médicos encargados de las cirugías."
+    texto-vacio="Dé de alta el primero."
     titulo-vacio="Aún no hay doctores"
     :total="total"
     @editar="d => router.push(`/catalogos/doctores/${d.id}`)"

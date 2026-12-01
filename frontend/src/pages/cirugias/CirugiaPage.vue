@@ -6,7 +6,7 @@
   abajo. Gastos y resumen económico: Fase 7. Historial: Fase 9.
 -->
 <template>
-  <error-pagina v-if="noEncontrado" codigo="404" />
+  <error-pagina v-if="codigoError" :codigo="codigoError" @reintentar="cargar" />
 
   <template v-else>
     <v-skeleton-loader v-if="cargando" type="heading, text, card, card" />
@@ -106,7 +106,7 @@
             </v-card-item>
 
             <v-card-text v-if="c.equipos.length === 0">
-              <p class="text-body-medium text-text-muted">Esta cirugía no lleva equipo.</p>
+              <estado-vacio icon="$equipo" sin-padding title="Sin equipo" />
             </v-card-text>
 
             <v-table v-else>
@@ -152,7 +152,7 @@
             </v-card-item>
 
             <v-card-text v-if="c.insumos.length === 0">
-              <p class="text-body-medium text-text-muted">Esta cirugía no lleva insumos.</p>
+              <estado-vacio icon="$insumos" sin-padding title="Sin insumos" />
             </v-card-text>
 
             <!-- Con la devolución confirmada: llevadas, retornadas y las que se cobran -->
@@ -264,7 +264,7 @@
             </v-card-item>
 
             <v-card-text v-if="filasCotizacion.length === 0">
-              <p class="text-body-medium text-text-muted">Sin conceptos.</p>
+              <estado-vacio icon="$vacio" sin-padding title="Sin conceptos" />
             </v-card-text>
 
             <v-table v-else>
@@ -405,7 +405,7 @@
   import ErrorPagina from '@/components/ErrorPagina.vue'
   import EstadoVacio from '@/components/EstadoVacio.vue'
   import PageHeader from '@/components/PageHeader.vue'
-  import { ApiError } from '@/services/api'
+  import { ApiError, type CodigoError, codigoPagina } from '@/services/api'
   import { calculo, type Cirugia, cirugias, type Concepto, estado, nombreDe, type RefCatalogo } from '@/services/cirugias'
   import { entregas, type Etapa } from '@/services/entregas'
   import { nombrePuesto } from '@/services/tecnicos'
@@ -421,20 +421,19 @@
   const c = shallowRef<Cirugia | null>(null)
   const cargando = ref(true)
   const error = ref('')
-  const noEncontrado = ref(false)
+  const codigoError = ref<CodigoError | null>(null) // 404/403/500/503 al cargar
 
   async function cargar () {
     const id = route.params.id as string
     cargando.value = true
     error.value = ''
-    noEncontrado.value = false
+    codigoError.value = null
     try {
       c.value = await cirugias.obtener(id)
     } catch (error_) {
       c.value = null
-      if (error_ instanceof ApiError && error_.status === 404) {
-        noEncontrado.value = true
-      } else {
+      codigoError.value = codigoPagina(error_)
+      if (!codigoError.value) {
         error.value = error_ instanceof ApiError ? error_.mensaje : 'Algo salió mal. Reintente.'
       }
     } finally {

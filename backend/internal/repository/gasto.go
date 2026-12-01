@@ -117,10 +117,9 @@ type FiltroGastos struct {
 // Listar: gastos activos, fecha más reciente primero (keyset fecha + id).
 func (r *Gastos) Listar(ctx context.Context, f FiltroGastos) ([]model.Gasto, *Cursor, error) {
 	where, args := ` WHERE G.ACTIVO = TRUE`, []any{}
-	if f.Q != "" {
-		where += ` AND (C.FOLIO CONTAINING ? OR G.CONCEPTO CONTAINING ?)`
-		args = append(args, f.Q, f.Q)
-	}
+	filtro, valores := buscar(f.Q, "C.FOLIO", "G.CONCEPTO")
+	where += filtro
+	args = append(args, valores...)
 	if f.Desde != nil {
 		where += ` AND G.FECHA >= ?`
 		args = append(args, *f.Desde)

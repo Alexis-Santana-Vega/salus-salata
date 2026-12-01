@@ -9,7 +9,7 @@
     </v-card-item>
 
     <v-card-text v-if="personal.length === 0">
-      <p class="text-body-medium text-text-muted">Aún no hay personal asignado.</p>
+      <estado-vacio icon="$usuarios" sin-padding title="Sin personal asignado" />
     </v-card-text>
 
     <v-list v-else lines="two">
@@ -41,6 +41,7 @@
 
 <script lang="ts" setup>
   import type { MiCirugia } from '@/services/portal'
+  import EstadoVacio from '@/components/EstadoVacio.vue'
   import { nombrePuesto } from '@/services/tecnicos'
 
   defineProps<{ personal: MiCirugia['personal'] }>()

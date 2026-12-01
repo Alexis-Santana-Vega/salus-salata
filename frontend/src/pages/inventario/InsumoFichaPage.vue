@@ -4,26 +4,27 @@
   ("Cargar más"). Acciones: editar, ajuste y registrar entrada.
 -->
 <template>
-  <error-pagina v-if="noEncontrado" codigo="404" />
+  <error-pagina v-if="codigoError" :codigo="codigoError" @reintentar="cargar" />
 
   <template v-else>
     <!-- Primera carga: un solo skeleton para la ficha -->
     <v-skeleton-loader v-if="!listo" type="heading, paragraph, table-tbody" />
 
     <v-fade-transition v-else mode="out-in">
-      <v-empty-state
+      <estado-vacio
         v-if="error || !i"
         key="error"
         icon="$sinConexion"
+        pagina
         :text="error"
         title="No se pudo cargar el insumo"
       >
         <template #actions>
-          <btn-primario :disabled="cargando" :loading="cargando" @click="cargar">
+          <v-btn :disabled="cargando" :loading="cargando" prepend-icon="$reintentar" @click="cargar">
             {{ cargando ? 'Cargando' : 'Reintentar' }}
-          </btn-primario>
+          </v-btn>
         </template>
-      </v-empty-state>
+      </estado-vacio>
 
       <div v-else key="ficha">
         <page-header :subtitulo="`${i.clave} · ${estadoStock(i.estado).title}`" :titulo="i.descripcion">
@@ -101,8 +102,17 @@
               <v-skeleton-loader v-if="!movListos || (cargandoMov && !cargandoMas)" :type="mobile ? 'list-item-two-line@3' : 'table-tbody'" />
 
               <v-fade-transition v-else mode="out-in">
-                <p v-if="errorMov && movs.length === 0" key="error" class="pa-4 text-body-medium text-error">{{ errorMov }}</p>
-                <p v-else-if="movs.length === 0" key="vacio" class="pa-4 text-body-medium text-text-muted">Sin movimientos.</p>
+                <estado-vacio
+                  v-if="errorMov && movs.length === 0"
+                  key="error"
+                  icon="$sinConexion"
+                  :text="errorMov"
+                  title="No se pudo cargar la información"
+                >
+                  <v-btn prepend-icon="$reintentar" @click="cargarMovimientos()">Reintentar</v-btn>
+                </estado-vacio>
+
+                <estado-vacio v-else-if="movs.length === 0" key="vacio" icon="$vacio" title="Sin movimientos" />
 
                 <!-- Móvil: lista -->
                 <v-list v-else-if="mobile" key="movil" lines="two">
@@ -177,8 +187,9 @@
   import Dato from '@/components/Dato.vue'
   import DialogoMovimientoInsumo from '@/components/DialogoMovimientoInsumo.vue'
   import ErrorPagina from '@/components/ErrorPagina.vue'
+  import EstadoVacio from '@/components/EstadoVacio.vue'
   import PageHeader from '@/components/PageHeader.vue'
-  import { ApiError } from '@/services/api'
+  import { ApiError, type CodigoError, codigoPagina } from '@/services/api'
   import {
     conSigno, estadoStock, type Insumo, insumos, type Movimiento, movimientos, nombreUnidad,
     notaMovimiento, tipoMovimiento,
@@ -197,17 +208,17 @@
   const cargando = ref(false)
   const listo = ref(false)
   const error = ref('')
-  const noEncontrado = ref(false)
+  const codigoError = ref<CodigoError | null>(null) // 404/403/500/503 al cargar
 
   async function cargar () {
     cargando.value = true
     error.value = ''
+    codigoError.value = null
     try {
       i.value = await insumos.obtener(id.value)
     } catch (error_) {
-      if (error_ instanceof ApiError && error_.status === 404) {
-        noEncontrado.value = true
-      } else {
+      codigoError.value = codigoPagina(error_)
+      if (!codigoError.value) {
         error.value = amigable(error_)
       }
     } finally {

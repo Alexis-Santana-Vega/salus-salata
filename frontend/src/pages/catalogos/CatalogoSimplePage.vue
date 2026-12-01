@@ -19,7 +19,7 @@
     :nuevo="{ texto: def.nuevo, to: `${def.to}/alta` }"
     :placeholder="`Buscar ${def.singular}`"
     :subtitulo="x => ligadosDe(def, x.ligados)"
-    :texto-vacio="`Sin ${def.plural} registrados.`"
+    texto-vacio=""
     :titulo-vacio="`Aún no hay ${def.plural}`"
     :total="total"
     @editar="x => router.push(`${def.to}/${x.id}`)"

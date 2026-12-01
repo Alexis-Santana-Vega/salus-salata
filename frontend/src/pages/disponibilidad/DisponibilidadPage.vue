@@ -60,7 +60,7 @@
               v-if="visibles.length === 0"
               key="vacio"
               :icon="unidades.length > 0 ? '$sinResultados' : '$vacio'"
-              :text="unidades.length > 0 ? 'Pruebe con otro estado o con otra palabra.' : 'Dé de alta las unidades de cada equipo para verlas aquí.'"
+              :text="unidades.length > 0 ? 'Pruebe con otro estado o con otra palabra.' : ''"
               :title="unidades.length > 0 ? 'Sin unidades con ese filtro' : 'Aún no hay unidades de equipo'"
             >
               <template #actions>
@@ -168,11 +168,24 @@
             <v-fade-transition mode="out-in">
               <v-skeleton-loader v-if="consultando" key="cargando" type="list-item-two-line@3" />
 
-              <p v-else-if="errorConsulta" key="error" class="text-body-medium text-error">{{ errorConsulta }}</p>
+              <estado-vacio
+                v-else-if="errorConsulta"
+                key="error"
+                icon="$sinConexion"
+                sin-padding
+                :text="errorConsulta"
+                title="No se pudo consultar la disponibilidad"
+              >
+                <v-btn prepend-icon="$reintentar" @click="consultar">Reintentar</v-btn>
+              </estado-vacio>
 
-              <p v-else-if="modelos && modelos.length === 0" key="vacio" class="text-body-medium text-text-muted">
-                Aún no hay equipos dados de alta.
-              </p>
+              <estado-vacio
+                v-else-if="modelos && modelos.length === 0"
+                key="vacio"
+                icon="$equipo"
+                sin-padding
+                title="Aún no hay equipos"
+              />
 
               <div v-else-if="modelos" key="modelos" class="d-flex flex-column ga-4">
                 <template v-for="(m, i) in modelos" :key="m.equipoId">

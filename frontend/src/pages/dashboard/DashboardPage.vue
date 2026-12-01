@@ -101,8 +101,8 @@
             </template>
           </v-card-item>
 
-          <v-card-text v-if="datos.proximas.length === 0" class="text-body-medium text-text-muted">
-            No hay cirugías programadas por entregar.
+          <v-card-text v-if="datos.proximas.length === 0">
+            <estado-vacio icon="$cirugias" sin-padding title="Sin cirugías por entregar" />
           </v-card-text>
 
           <!-- Móvil: tarjetas -->

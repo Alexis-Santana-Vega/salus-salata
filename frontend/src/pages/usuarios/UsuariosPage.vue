@@ -21,7 +21,7 @@
     :nuevo="{ texto: 'Nuevo usuario', to: '/usuarios/alta' }"
     placeholder="Buscar por usuario, nombre o correo"
     :subtitulo="u => [u.usuario, rol(u.rol).title, u.doctor?.nombre].filter(Boolean).join(' · ')"
-    texto-vacio="Dé de alta a quienes usarán la plataforma."
+    texto-vacio="Dé de alta el primero."
     titulo-vacio="Aún no hay usuarios"
     :total="total"
     @editar="u => router.push(`/usuarios/${u.id}`)"

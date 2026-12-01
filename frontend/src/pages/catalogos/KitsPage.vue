@@ -15,7 +15,7 @@
     :nuevo="{ texto: 'Nuevo kit', to: '/catalogos/kits/alta' }"
     placeholder="Buscar por clave o nombre"
     :subtitulo="k => [k.clave, textoElementos(k.numElementos)].filter(Boolean).join(' · ')"
-    texto-vacio="Accesorios e instrumental que se agregan juntos al programar."
+    texto-vacio="Dé de alta el primero."
     titulo-vacio="Aún no hay kits"
     :total="total"
     @editar="k => router.push(`/catalogos/kits/${k.id}`)"

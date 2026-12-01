@@ -56,7 +56,7 @@
               </v-card-item>
 
               <v-card-text v-if="masGasto.length === 0">
-                <p class="text-body-medium text-text-muted">Sin gastos en el periodo.</p>
+                <estado-vacio icon="$gastos" sin-padding title="Sin gastos en el periodo" />
               </v-card-text>
 
               <v-list v-else lines="two">
@@ -182,7 +182,7 @@
             key="error"
             icon="$sinConexion"
             :text="error"
-            title="No se pudo cargar los gastos"
+            title="No se pudieron cargar los gastos"
           >
             <template #actions>
               <v-btn :disabled="cargando" :loading="cargando" prepend-icon="$reintentar" @click="cargar()">

@@ -1,6 +1,6 @@
 <!-- Alta y edición de un catálogo de solo nombre (tipo de material o categoría de gasto), como las demás pestañas. -->
 <template>
-  <error-pagina v-if="noEncontrado" codigo="404" />
+  <error-pagina v-if="codigoError" :codigo="codigoError" @reintentar="cargar" />
 
   <formulario-crud
     v-else
@@ -65,7 +65,7 @@
   // La ruta fija el catálogo: no cambia en la vida de la página.
   const def: DefinicionCatalogo = catalogosSimples[props.catalogo]
 
-  const { datos, errores, error, cargando, guardando, noEncontrado, esEdicion, guardar, limpiarError }
+  const { datos, errores, error, cargando, guardando, codigoError, esEdicion, cargar, guardar, limpiarError }
     = useFormulario(def.recurso, {
       id,
       vacio: () => ({ nombre: '' }),

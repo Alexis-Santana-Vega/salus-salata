@@ -82,10 +82,9 @@ func (r *Insumos) Listar(ctx context.Context, q Consulta, f FiltroInsumos) ([]mo
 		return nil, 0, err
 	}
 	where, args := " WHERE ACTIVO = TRUE", []any{}
-	if q.Q != "" {
-		where += " AND (CLAVE CONTAINING ? OR DESCRIPCION CONTAINING ? OR CODIGO_BARRAS CONTAINING ?)"
-		args = append(args, q.Q, q.Q, q.Q)
-	}
+	filtro, valores := buscar(q.Q, "CLAVE", "DESCRIPCION", "CODIGO_BARRAS")
+	where += filtro
+	args = append(args, valores...)
 	where += condicionEstado[f.Estado]
 	if f.TipoMaterialID != nil {
 		where += " AND TIPO_MATERIAL_ID = ?"

@@ -448,42 +448,44 @@ Recorrido 2026-11-28 (Fases 7 y 8) con `qa-admin`, web y móvil: entrada por có
 
 | # | Caso | Esperado | Resultado |
 |---|---|---|---|
-| PK1 | Plantilla en el procedimiento | Agregar equipo (modelo) e insumos con cantidad ≥ 1; quitar; guardar sin plantilla | |
-| PK2 | Elemento repetido en la plantilla | Error en su renglón | |
-| PK3 | Alta de kit | Clave `KIT-001` generada, nombre, elementos; nombre repetido → error | |
-| PK4 | Programar con un procedimiento con plantilla | Equipo e insumos precargados, ajustables; respeta disponibilidad y stock | |
-| PK5 | "Agregar kit" al programar | Suma sus elementos (si ya estaba, suma cantidades) | |
-| PK6 | Elemento de plantilla dado de baja | No se precarga; aviso discreto | |
-| PK7 | Cambiar de procedimiento con material ya capturado | Pregunta antes de reemplazar | |
-| PK8 | Kits y plantillas en móvil | Una columna; renglones en lista | |
-| HC1 | Alta de cirugía | Historial: "Programada" con usuario y hora | |
-| HC2 | Reprogramar | Historial con antes → después (fecha, horario, hospital, material) | |
-| HC3 | Cambios de estado y cancelación | Cada uno con usuario y hora | |
-| HC4 | Gasto registrado, editado o borrado | Queda en el historial | |
-| HC5 | Imprimir cotización | Hoja con logo, folio, hospital, doctor, fecha, renglones y total; inicial o final; blanco y negro | |
-| HC6 | Doctor imprime su cotización | Igual, sin costos internos | |
-| FH1 | Ficha desde Hospitales | Mosaicos, datos, contactos y cirugías del hospital | |
-| FH2 | Ubicación | Latitud/longitud validadas; "Abrir mapa" abre el mapa | |
-| FH3 | Subir foto | JPEG/PNG/WebP hasta el tope; se ve en la ficha | |
-| FH4 | Foto con otro formato o muy grande | Error amigable | |
-| FH5 | Equipo ahí ahora | Unidades En hospital en ese hospital | |
-| FH6 | "Programar cirugía aquí" | Abre Programar con el hospital elegido | |
-| FH7 | Móvil | Foto arriba, mosaicos en 3 columnas, botón fijo abajo | |
-| LT1 | Línea de tiempo del equipo | Una fila por unidad, días del periodo, barras de renta con folio | |
-| LT2 | Mantenimiento o fuera de servicio | Se distingue en la línea | |
-| LT3 | Navegar periodo | Semana / mes anterior y siguiente | |
-| LT4 | Clic en una barra | Abre la ficha de la cirugía | |
-| RP1 | Reportes: elegir periodo | Mes en curso por defecto | |
-| RP2 | Uso por equipo | Usos y horas rentadas por modelo y unidad | |
-| RP3 | Cirugías por hospital y por doctor | Conteo por estado (sin canceladas en el total) | |
-| RP4 | Cotización, gastos y ganancia | Totales del periodo (final si existe, si no inicial) | |
-| RP5 | Doctor | 403 / sin opción en el menú | |
-| RP6 | Móvil | Tablas con scroll o en lista | |
-| BA1 | Buscar `cirugia` en procedimientos | Encuentra "Cirugía General" | |
-| BA2 | Buscar `pena` en doctores | Encuentra "Peña" | |
-| BA3 | Buscar en insumos, hospitales, técnicos, proveedores y cirugías | Sin importar acentos ni mayúsculas | |
-| BA4 | Nombres repetidos | "Cirugia general" choca con "Cirugía General" | |
-| EV1 | 404 y 403 dentro del panel | Centrados en el contenido, con acciones | |
-| EV2 | Error del servidor (500) o mantenimiento (503) | Página amigable con Reintentar | |
-| EV3 | Conexión perdida | Aviso arriba sin bloquear; Reintentar | |
-| EV4 | Listados vacíos | `EstadoVacio` con prosa neutra | |
+| PK1 | Plantilla en el procedimiento | Agregar equipo (modelo) e insumos con cantidad ≥ 1; quitar; guardar sin plantilla | ✔ |
+| PK2 | Elemento repetido en la plantilla | Error en su renglón | ✔ API |
+| PK3 | Alta de kit | Clave `KIT-001` generada, nombre, elementos; nombre repetido → error | ✔ |
+| PK4 | Programar con un procedimiento con plantilla | Equipo e insumos precargados, ajustables; respeta disponibilidad y stock | ✔ |
+| PK5 | "Agregar kit" al programar | Suma sus elementos (si ya estaba, suma cantidades) | ✔ |
+| PK6 | Elemento de plantilla dado de baja | No se precarga; aviso discreto | ✔ API |
+| PK7 | Cambiar de procedimiento con material ya capturado | Pregunta antes de reemplazar | ✔ |
+| PK8 | Kits y plantillas en móvil | Una columna; renglones en lista | Pendiente |
+| HC1 | Alta de cirugía | Historial: "Programada" con usuario y hora | ✔ |
+| HC2 | Reprogramar | Historial con antes → después (fecha, horario, hospital, material) | ✔ |
+| HC3 | Cambios de estado y cancelación | Cada uno con usuario y hora | ✔ API |
+| HC4 | Gasto registrado, editado o borrado | Queda en el historial | ✔ API |
+| HC5 | Imprimir cotización | Hoja con logo, folio, hospital, doctor, fecha, renglones y total; inicial o final; blanco y negro | ✔ |
+| HC6 | Doctor imprime su cotización | Igual, sin costos internos | ✔ API |
+| FH1 | Ficha desde Hospitales | Mosaicos, datos, contactos y cirugías del hospital | ✔ |
+| FH2 | Ubicación | Latitud/longitud validadas; "Abrir mapa" abre el mapa | ✔ API |
+| FH3 | Subir foto | JPEG/PNG/WebP hasta el tope; se ve en la ficha | ✔ API |
+| FH4 | Foto con otro formato o muy grande | Error amigable | ✔ API |
+| FH5 | Equipo ahí ahora | Unidades En hospital en ese hospital | ✔ API |
+| FH6 | "Programar cirugía aquí" | Abre Programar con el hospital elegido | ✔ |
+| FH7 | Móvil | Foto arriba, mosaicos en 3 columnas, botón fijo abajo | Pendiente |
+| LT1 | Línea de tiempo del equipo | Una fila por unidad, días del periodo, barras de renta con folio | ✔ |
+| LT2 | Mantenimiento o fuera de servicio | Se distingue en la línea | ✔ API |
+| LT3 | Navegar periodo | Semana / mes anterior y siguiente | Pendiente |
+| LT4 | Clic en una barra | Abre la ficha de la cirugía | Pendiente |
+| RP1 | Reportes: elegir periodo | Mes en curso por defecto | ✔ |
+| RP2 | Uso por equipo | Usos y horas rentadas por modelo y unidad | ✔ |
+| RP3 | Cirugías por hospital y por doctor | Conteo por estado (sin canceladas en el total) | ✔ |
+| RP4 | Cotización, gastos y ganancia | Totales del periodo (final si existe, si no inicial) | ✔ |
+| RP5 | Doctor | 403 / sin opción en el menú | ✔ API |
+| RP6 | Móvil | Tablas con scroll o en lista | Pendiente |
+| BA1 | Buscar `cirugia` en procedimientos | Encuentra "Cirugía General" | ✔ |
+| BA2 | Buscar `pena` en doctores | Encuentra "Peña" | ✔ API |
+| BA3 | Buscar en insumos, hospitales, técnicos, proveedores y cirugías | Sin importar acentos ni mayúsculas | ✔ |
+| BA4 | Nombres repetidos | "Cirugia general" choca con "Cirugía General" | ✔ API |
+| EV1 | 404 y 403 dentro del panel | Centrados en el contenido, con acciones | ✔ |
+| EV2 | Error del servidor (500) o mantenimiento (503) | Página amigable con Reintentar | ✔ API |
+| EV3 | Conexión perdida | Aviso arriba sin bloquear; Reintentar | ✔ |
+| EV4 | Listados vacíos | `EstadoVacio` con prosa neutra | ✔ |
+
+Recorrido 2026-11-30 (Fase 9) con `qa-admin`: plantilla de "Cirugía General" que se precarga al programar, "Agregar kit" que suma piezas (3 + 2), diálogo "¿Reemplazar el material?" al volver a un procedimiento con plantilla (sin plantilla no pregunta); cirugía programada y reprogramada con su historial (fecha, ventana y cotización antes → después) y hoja de cotización imprimible; ficha del hospital con mosaicos, datos, contactos y cirugías, y "Programar cirugía aquí" que preelige el hospital; línea de tiempo del equipo con la renta en su día; reportes de diciembre (uso 1 cirugía / 5 h, por estado, económico estimado); búsqueda sin acentos (`CIRUGIA`, `angeles`, `aguayo` en cirugías, `camara`); 404 dentro del panel y aviso "Sin conexión" que se quita al volver la red. Corregido al probar: la ventana en el historial se lee "8:00 – 12:00 → 8:00 – 13:00"; el buscador de cirugías dice qué busca; el buscador global ignora acentos. Pendiente: revisión móvil de kits, ficha de hospital, línea de tiempo y reportes; subir foto desde la pantalla.

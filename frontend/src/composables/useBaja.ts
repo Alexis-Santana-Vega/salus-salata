@@ -27,7 +27,7 @@ export function useBaja<T extends { id: string }> (eliminar: (id: string) => Pro
       avisos.exito(mensaje)
       await despues()
     } catch (error_) {
-      avisos.error(error_ instanceof ApiError ? error_.mensaje : 'Algo salió mal. Intenta de nuevo.')
+      avisos.error(error_ instanceof ApiError ? error_.mensaje : 'Algo salió mal. Reintente.')
     } finally {
       eliminando.value = false
       abierto.value = false

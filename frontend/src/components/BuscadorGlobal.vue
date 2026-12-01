@@ -70,6 +70,7 @@
   import { equipos } from '@/services/equipos'
   import { insumos } from '@/services/insumos'
   import { useAuthStore } from '@/stores/auth'
+  import { sinAcentos } from '@/utils/formato'
 
   interface Resultado { titulo: string, detalle?: string, icono: string, to: string, indice: number }
   interface Grupo { titulo: string, items: Resultado[] }
@@ -94,12 +95,12 @@
   )
 
   const grupos = computed<Grupo[]>(() => {
-    const q = consulta.value.trim().toLowerCase()
+    const q = sinAcentos(consulta.value.trim())
     const base: GrupoBase[] = [
       ...remotos.value,
       {
         titulo: 'Páginas',
-        items: paginas.value.filter(p => !q || p.titulo.toLowerCase().includes(q)).slice(0, q ? 6 : 8),
+        items: paginas.value.filter(p => !q || sinAcentos(p.titulo).includes(q)).slice(0, q ? 6 : 8),
       },
     ]
     let i = 0

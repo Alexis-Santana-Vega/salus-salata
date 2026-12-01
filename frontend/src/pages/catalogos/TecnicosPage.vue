@@ -15,7 +15,7 @@
     :nuevo="{ texto: 'Nuevo técnico', to: '/catalogos/tecnicos/alta' }"
     placeholder="Buscar por nombre o teléfono"
     :subtitulo="t => [nombrePuesto(t.puesto), t.telefono, t.correo].filter(Boolean).join(' · ')"
-    texto-vacio="Dé de alta al personal que entrega el material y asiste en las cirugías."
+    texto-vacio="Dé de alta el primero."
     titulo-vacio="Aún no hay técnicos"
     :total="total"
     @editar="t => router.push(`/catalogos/tecnicos/${t.id}`)"

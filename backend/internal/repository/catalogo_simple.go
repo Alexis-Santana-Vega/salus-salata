@@ -50,10 +50,9 @@ func (r *Catalogos) Listar(ctx context.Context, q Consulta) ([]model.CatalogoSim
 		return nil, 0, err
 	}
 	where, args := " WHERE T.ACTIVO = TRUE", []any{}
-	if q.Q != "" {
-		where += " AND T.NOMBRE CONTAINING ?"
-		args = append(args, q.Q)
-	}
+	filtro, valores := buscar(q.Q, "T.NOMBRE")
+	where += filtro
+	args = append(args, valores...)
 	var total int
 	if err := r.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM `+r.t.Tabla+` T`+where, args...).Scan(&total); err != nil {
 		return nil, 0, err

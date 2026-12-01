@@ -5,7 +5,7 @@
   cerrar la devolución). Si se canceló, lo avisa. En móvil, una columna.
 -->
 <template>
-  <error-pagina v-if="noEncontrado" codigo="404" />
+  <error-pagina v-if="codigoError" :codigo="codigoError" @reintentar="cargar" />
 
   <template v-else>
     <v-breadcrumbs
@@ -113,7 +113,7 @@
   import CotizacionDoctor from '@/components/portal/CotizacionDoctor.vue'
   import MaterialDoctor from '@/components/portal/MaterialDoctor.vue'
   import PersonalDoctor from '@/components/portal/PersonalDoctor.vue'
-  import { ApiError } from '@/services/api'
+  import { ApiError, type CodigoError, codigoPagina } from '@/services/api'
   import { estado } from '@/services/cirugias'
   import { type MiCirugia, portal, type Seguimiento } from '@/services/portal'
   import { fechaHora, fechaLarga, horario } from '@/utils/formato'
@@ -124,21 +124,21 @@
   const s = shallowRef<Seguimiento>()
   const cargando = ref(true)
   const error = ref('')
-  const noEncontrado = ref(false)
+  const codigoError = ref<CodigoError | null>(null) // 404/403/500/503 al cargar
 
   // El avance y el detalle (material, personal, cotización) llegan en paralelo.
   async function cargar () {
     cargando.value = true
     error.value = ''
+    codigoError.value = null
     const id = String(route.params.id)
     try {
       const [detalle, seguimiento] = await Promise.all([portal.cirugia(id), portal.seguimiento(id)])
       c.value = detalle
       s.value = seguimiento
     } catch (error_) {
-      if (error_ instanceof ApiError && error_.status === 404) {
-        noEncontrado.value = true
-      } else {
+      codigoError.value = codigoPagina(error_)
+      if (!codigoError.value) {
         error.value = error_ instanceof ApiError ? error_.mensaje : 'Algo salió mal. Reintente.'
       }
     } finally {
