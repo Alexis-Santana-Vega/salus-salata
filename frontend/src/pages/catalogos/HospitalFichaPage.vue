@@ -122,7 +122,7 @@
           <!-- Cirugías -->
           <v-col cols="12">
             <v-card>
-              <v-card-item title="Cirugías en este hospital">
+              <v-card-item :title="mobile ? 'Cirugías' : 'Cirugías en este hospital'">
                 <template #append>
                   <v-btn :to="`/agenda?hospitalId=${h!.id}`">Ver en agenda</v-btn>
                 </template>

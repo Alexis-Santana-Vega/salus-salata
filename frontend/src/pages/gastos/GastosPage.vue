@@ -42,7 +42,7 @@
         <v-row :key="`${resumen.desde}-${resumen.hasta}`">
           <v-col cols="12" md="4">
             <tarjeta-indicador
-              :contexto="`${entero(resumen.numero)} ${resumen.numero === 1 ? 'gasto' : 'gastos'} · ${textoPeriodo}`"
+              :contexto="`${entero(resumen.numero)} ${resumen.numero === 1 ? 'gasto' : 'gastos'}`"
               etiqueta="Total del periodo"
               icono="$gastos"
               :valor="moneda(resumen.total)"

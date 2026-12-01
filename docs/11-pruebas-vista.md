@@ -412,7 +412,7 @@ Reglas confirmadas por el usuario (2026-11-27): el consumo no es un movimiento a
 | GA9 | Registrar gasto desde la pantalla Gastos | Elegir cirugía (solo Programadas o En entrega) | ✔ |
 | GA10 | Doctor | Ve el cobrable como renglón de su cotización; no ve gastos internos ni ganancia | ✔ API |
 | GA11 | Admin y Sysadmin | Acceso completo; Doctor 403 en `/gastos` | ✔ API |
-| GA12 | Móvil | Gastos y resumen en una columna, diálogo a pantalla completa | Pendiente |
+| GA12 | Móvil | Gastos y resumen en una columna, diálogo a pantalla completa | ✔ |
 | CT1 | Catálogos Tipos de material y Categorías de gasto | Alta, edición, búsqueda; nombre repetido entre activos → error | ✔ |
 | CT2 | Desactivar tipo o categoría con ligados | Se desactiva; los ligados lo conservan; ya no se elige en registros nuevos | ✔ API |
 
@@ -455,7 +455,7 @@ Recorrido 2026-11-28 (Fases 7 y 8) con `qa-admin`, web y móvil: entrada por có
 | PK5 | "Agregar kit" al programar | Suma sus elementos (si ya estaba, suma cantidades) | ✔ |
 | PK6 | Elemento de plantilla dado de baja | No se precarga; aviso discreto | ✔ API |
 | PK7 | Cambiar de procedimiento con material ya capturado | Pregunta antes de reemplazar | ✔ |
-| PK8 | Kits y plantillas en móvil | Una columna; renglones en lista | Pendiente |
+| PK8 | Kits y plantillas en móvil | Una columna; renglones en lista | ✔ |
 | HC1 | Alta de cirugía | Historial: "Programada" con usuario y hora | ✔ |
 | HC2 | Reprogramar | Historial con antes → después (fecha, horario, hospital, material) | ✔ |
 | HC3 | Cambios de estado y cancelación | Cada uno con usuario y hora | ✔ API |
@@ -468,17 +468,17 @@ Recorrido 2026-11-28 (Fases 7 y 8) con `qa-admin`, web y móvil: entrada por có
 | FH4 | Foto con otro formato o muy grande | Error amigable | ✔ API |
 | FH5 | Equipo ahí ahora | Unidades En hospital en ese hospital | ✔ API |
 | FH6 | "Programar cirugía aquí" | Abre Programar con el hospital elegido | ✔ |
-| FH7 | Móvil | Foto arriba, mosaicos en 3 columnas, botón fijo abajo | Pendiente |
+| FH7 | Móvil | Foto arriba, mosaicos en 3 columnas, botón fijo abajo | ✔ |
 | LT1 | Línea de tiempo del equipo | Una fila por unidad, días del periodo, barras de renta con folio | ✔ |
 | LT2 | Mantenimiento o fuera de servicio | Se distingue en la línea | ✔ API |
-| LT3 | Navegar periodo | Semana / mes anterior y siguiente | Pendiente |
+| LT3 | Navegar periodo | Semana / mes anterior y siguiente | ✔ |
 | LT4 | Clic en una barra | Abre la ficha de la cirugía | Pendiente |
 | RP1 | Reportes: elegir periodo | Mes en curso por defecto | ✔ |
 | RP2 | Uso por equipo | Usos y horas rentadas por modelo y unidad | ✔ |
 | RP3 | Cirugías por hospital y por doctor | Conteo por estado (sin canceladas en el total) | ✔ |
 | RP4 | Cotización, gastos y ganancia | Totales del periodo (final si existe, si no inicial) | ✔ |
 | RP5 | Doctor | 403 / sin opción en el menú | ✔ API |
-| RP6 | Móvil | Tablas con scroll o en lista | Pendiente |
+| RP6 | Móvil | Tablas con scroll o en lista | ✔ |
 | BA1 | Buscar `cirugia` en procedimientos | Encuentra "Cirugía General" | ✔ |
 | BA2 | Buscar `pena` en doctores | Encuentra "Peña" | ✔ API |
 | BA3 | Buscar en insumos, hospitales, técnicos, proveedores y cirugías | Sin importar acentos ni mayúsculas | ✔ |
@@ -489,3 +489,5 @@ Recorrido 2026-11-28 (Fases 7 y 8) con `qa-admin`, web y móvil: entrada por có
 | EV4 | Listados vacíos | `EstadoVacio` con prosa neutra | ✔ |
 
 Recorrido 2026-11-30 (Fase 9) con `qa-admin`: plantilla de "Cirugía General" que se precarga al programar, "Agregar kit" que suma piezas (3 + 2), diálogo "¿Reemplazar el material?" al volver a un procedimiento con plantilla (sin plantilla no pregunta); cirugía programada y reprogramada con su historial (fecha, ventana y cotización antes → después) y hoja de cotización imprimible; ficha del hospital con mosaicos, datos, contactos y cirugías, y "Programar cirugía aquí" que preelige el hospital; línea de tiempo del equipo con la renta en su día; reportes de diciembre (uso 1 cirugía / 5 h, por estado, económico estimado); búsqueda sin acentos (`CIRUGIA`, `angeles`, `aguayo` en cirugías, `camara`); 404 dentro del panel y aviso "Sin conexión" que se quita al volver la red. Corregido al probar: la ventana en el historial se lee "8:00 – 12:00 → 8:00 – 13:00"; el buscador de cirugías dice qué busca; el buscador global ignora acentos. Pendiente: revisión móvil de kits, ficha de hospital, línea de tiempo y reportes; subir foto desde la pantalla.
+
+Revisión móvil 2026-12-01 (375 px), sin desbordes horizontales: formulario de kit, ficha de hospital, línea de tiempo, reportes y Gastos (diálogo a pantalla completa). Corregido: teléfono con el azul del navegador (los enlaces de texto del contenido toman el color primario, en `styles/tipografia.scss`), título "Cirugías en este hospital" cortado (en móvil "Cirugías"), línea de tiempo con solo dos días visibles (52 px por día en móvil), importes partidos en las tarjetas de métricas (en móvil bajan a `text-headline-small` sin cortar) y el mes repetido en el total de Gastos.

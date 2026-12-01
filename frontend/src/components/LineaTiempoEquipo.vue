@@ -49,7 +49,7 @@
 
       <div v-else key="linea">
         <v-card-text class="overflow-x-auto">
-          <v-sheet :min-width="ANCHO_CLAVE + dias.length * (vista === 'mes' ? 36 : 96)">
+          <v-sheet :min-width="ANCHO_CLAVE + dias.length * (vista === 'mes' ? 36 : (mobile ? 52 : 96))">
             <!-- Días -->
             <div class="d-flex border-b">
               <v-sheet class="flex-0-0" :width="ANCHO_CLAVE" />
@@ -134,6 +134,7 @@
 <script lang="ts" setup>
   import type { LineaTiempo, RentaLinea, UnidadLinea } from '@/services/reportes'
   import { computed, ref, shallowRef, watch } from 'vue'
+  import { useDisplay } from 'vuetify'
   import EstadoVacio from '@/components/EstadoVacio.vue'
   import { NOMBRE_VISTA, usePeriodo, type Vista } from '@/composables/usePeriodo'
   import { ApiError } from '@/services/api'
@@ -146,6 +147,7 @@
 
   const VISTAS: Vista[] = ['semana', 'mes']
   const ANCHO_CLAVE = 104 // px de la columna de la unidad
+  const { mobile } = useDisplay()
   const ALTO_FILA = 44 // px por unidad
   const MIN = 60 * 1000
   const LEYENDA = ESTADOS.filter(e => e.value !== 'CANCELADA')

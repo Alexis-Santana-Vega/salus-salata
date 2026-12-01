@@ -57,3 +57,13 @@ h1, h2, h3, h4, h5, h6, p {
 .v-chip {
   font-weight: 600;
 }
+
+// Enlaces de texto dentro del contenido (teléfono, folio, mapa): color del tema, sin el azul del navegador.
+.v-main a:not(.v-btn):not(.v-list-item) {
+  color: rgb(var(--v-theme-primary));
+  text-decoration: none;
+
+  &:hover {
+    text-decoration: underline;
+  }
+}
