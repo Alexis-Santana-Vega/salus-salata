@@ -213,7 +213,7 @@ Decisiones tomadas el 2026-11-27 sin el usuario.
 | Decisión | Detalle |
 |---|---|
 | Vínculo con el doctor | `USUARIO.DOCTOR_ID` (FK) obligatorio si el rol es Doctor y prohibido en otro rol; un doctor tiene a lo más un usuario activo (índice único parcial). |
-| Contraseña temporal | No hay SMTP: al dar de alta o al **restablecer**, el sistema genera una contraseña temporal aleatoria que se muestra **una sola vez** al Sysadmin para que la comparta; se guarda solo su hash y el usuario debe cambiarla al entrar (mecanismo existente). Restablecer cierra sus sesiones. |
+| Contraseña temporal | **Reemplazada por el enlace de activación (§25, 2026-12-16).** Antes: no hay SMTP: al dar de alta o al **restablecer**, el sistema genera una contraseña temporal aleatoria que se muestra **una sola vez** al Sysadmin para que la comparta; se guarda solo su hash y el usuario debe cambiarla al entrar (mecanismo existente). Restablecer cierra sus sesiones. |
 | Usuarios | Sysadmin: listado (usuario, nombre, correo, rol, doctor, estado, último acceso) con búsqueda y orden, alta, edición (nombre, correo, rol, doctor) y baja lógica que conserva historial y cierra sesiones. Usuario en minúsculas y único para siempre; correo único. Nadie se da de baja ni se cambia el rol a sí mismo, y siempre queda al menos un Sysadmin activo (409). |
 | Portal Doctor | Rutas `/api/v1/mi/…` solo para el rol Doctor; solo ve las cirugías donde es el doctor encargado (otra → 404). Sin costos internos (costo por hora, gastos) ni claves de unidad: el material va por modelo con cantidad y estado. Sí ve su cotización (inicial y, al cerrar la devolución, final). |
 | Seguimiento | Avance con los 5 estados y, en cada uno, hora y quién (usuario de SALUS y quién recibió/entregó en el hospital); estado del material: Confirmado (programada), En camino (en entrega), Entregado (en hospital), Devuelto; insumos con llevados, retornados y cobrados tras la devolución; contacto del personal (nombre, puesto, teléfono, correo). |
@@ -367,3 +367,18 @@ Decidido por el usuario: un registro dado de baja no debe perderse de vista; sig
 | Procedimientos, kits, insumos, hospitales | Vuelven con lo que conservaron en la baja: plantilla o elementos (los dados de baja dentro siguen marcados con `activo = false`), stock, contactos y foto. |
 | Sin migración | La columna `ACTIVO` y los índices parciales ya existían; no hizo falta la 0036. |
 | Pruebas | `TestFiltroActivo` (`repository/consulta_test.go`), `TestEstadoActivo` (`handler/request_test.go`) y RA1–RA4 en `prueba-integracion.sh` (estado, reactivar con nombre ocupado, 404, `YA_ACTIVO`, usuario con sesiones cerradas y auditoría); se ajustaron las pruebas que esperaban 404 al consultar uno dado de baja. |
+
+## 25. Acceso amable: enlace de activación (2026-12-16)
+Decidido por el usuario: la contraseña temporal se reemplaza por un enlace de un solo uso; se quita "Confirmar contraseña"; requisitos en vivo; mejoras del login. Sin dependencias nuevas.
+
+| Decisión | Detalle |
+|---|---|
+| Enlace de activación | Al dar de alta o restablecer, el back genera un token aleatorio de 256 bits que se entrega **una sola vez** al Sysadmin (`activacion: {token, expiraEn}`); el front arma `https://<origen>/activar#<token>` para compartirlo (copiar o compartir del sistema). Reemplaza a `contrasenaTemporal` (cambio no aditivo aceptado: el único cliente es el front propio). |
+| Almacenamiento | Tabla `ACTIVACION` (migración 0036): solo el SHA-256 del token, vigencia **24 h**, `USADA_EN`. Al generar otro enlace, o al dar de baja al usuario, se borran sus enlaces pendientes. |
+| Token fuera de la URL del servidor | Va en el **fragmento** (`#`): el navegador no lo envía al servidor ni en el `Referer`, así no queda en logs de nginx ni del back. El front lo lee, lo quita de la barra con `history.replaceState` y lo envía en el cuerpo JSON. |
+| Endpoints públicos | `POST /api/v1/auth/activacion/consulta {token}` → `{usuario, nombre, correo, primerAcceso, expiraEn}`; `POST /api/v1/auth/activacion {token, contrasena}` → misma respuesta que el login (sesión + cookie). Ambos con `LoginLimiter` (10/min por IP). Token inexistente, vencido, ya usado o de un usuario inactivo → **410 `ENLACE_INVALIDO`**, mismo mensaje para todos (sin oráculo). |
+| Uso único y atómico | Marcar usado (`UPDATE … WHERE USADA_EN IS NULL AND EXPIRA_EN > ahora`, una fila o 410), guardar el hash, quitar "debe cambiar", cerrar sesiones previas, abrir sesión nueva y auditar `CUENTA_ACTIVADA`: todo en `service.enTx`. Dos envíos simultáneos: solo uno gana. |
+| Contraseña al restablecer | Se reemplaza por un hash de un valor aleatorio que nadie conoce: la contraseña anterior deja de servir en el acto. Igual en el alta (el usuario no puede entrar hasta activar). |
+| Admin inicial | Sin cambios: entra con `INITIAL_ADMIN_PASSWORD` y debe cambiarla (`PASSWORD_CHANGE_REQUIRED`). |
+| Formularios de contraseña | Sin "Confirmar contraseña" (el ojo basta). `CampoContrasenaNueva`: el campo y su lista de requisitos en vivo (12 caracteres, sin usuario ni correo y, al cambiarla, distinta de la actual). |
+| Login | Aviso de Bloq Mayús; el último usuario se recuerda en `localStorage` (`salus.ultimoUsuario`, nunca la contraseña); el bloqueo por intentos dice cuántos minutos faltan (calculado sobre la ventana deslizante de `AUDITORIA_ACCESO`). |

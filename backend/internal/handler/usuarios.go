@@ -2,6 +2,7 @@ package handler
 
 import (
 	"errors"
+	"time"
 
 	"github.com/gofiber/fiber/v3"
 
@@ -31,14 +32,24 @@ type usuarioEdicionReq struct {
 	DoctorID *model.ID `json:"doctorId"`
 }
 
-// altaResp: la contraseña temporal sale una sola vez, en esta respuesta.
+// activacionResp: el token del enlace sale una sola vez (docs/09 §25). El
+// front arma la liga /activar#<token>.
+type activacionResp struct {
+	Token    string    `json:"token"`
+	ExpiraEn time.Time `json:"expiraEn"`
+}
+
+func nuevaActivacionResp(e *service.EnlaceActivacion) activacionResp {
+	return activacionResp{Token: e.Token, ExpiraEn: e.ExpiraEn}
+}
+
 type altaResp struct {
-	Usuario            *model.Usuario `json:"usuario"`
-	ContrasenaTemporal string         `json:"contrasenaTemporal"`
+	Usuario    *model.Usuario `json:"usuario"`
+	Activacion activacionResp `json:"activacion"`
 }
 
 type restablecimientoResp struct {
-	ContrasenaTemporal string `json:"contrasenaTemporal"`
+	Activacion activacionResp `json:"activacion"`
 }
 
 // Mensajes de los únicos de usuarios.
@@ -68,7 +79,7 @@ func errorUsuario(err error) error {
 	return errorCatalogo(err)
 }
 
-// sinCache: la contraseña temporal no se guarda en ninguna caché.
+// sinCache: el enlace de activación no se guarda en ninguna caché.
 func sinCache(c fiber.Ctx) { c.Set(fiber.HeaderCacheControl, "no-store") }
 
 // Listar: GET /api/v1/usuarios?page=&pageSize=&q=&sort=&estado= (activos por omisión).
@@ -98,19 +109,19 @@ func (h UsuariosHandler) Obtener(c fiber.Ctx) error {
 	return response.OK(c, u)
 }
 
-// Crear: POST /api/v1/usuarios → 201 con la contraseña temporal.
+// Crear: POST /api/v1/usuarios → 201 con el enlace de activación.
 func (h UsuariosHandler) Crear(c fiber.Ctx) error {
 	var req usuarioAltaReq
 	if err := bind(c, &req); err != nil {
 		return err
 	}
-	u, temporal, err := h.Svc.Crear(c.Context(), middleware.Sesion(c).UsuarioID, service.DatosUsuario{
+	u, enlace, err := h.Svc.Crear(c.Context(), middleware.Sesion(c).UsuarioID, service.DatosUsuario{
 		Usuario: req.Usuario, Nombre: req.Nombre, Correo: req.Correo, Rol: req.Rol, DoctorID: req.DoctorID}, origen(c))
 	if err != nil {
 		return errorUsuario(err)
 	}
 	sinCache(c)
-	return response.Created(c, altaResp{Usuario: u, ContrasenaTemporal: temporal})
+	return response.Created(c, altaResp{Usuario: u, Activacion: nuevaActivacionResp(enlace)})
 }
 
 // Actualizar: PUT /api/v1/usuarios/{id}
@@ -131,19 +142,19 @@ func (h UsuariosHandler) Actualizar(c fiber.Ctx) error {
 	return response.OK(c, u)
 }
 
-// Restablecer: POST /api/v1/usuarios/{id}/restablecimiento → contraseña
-// temporal nueva; cierra todas sus sesiones.
+// Restablecer: POST /api/v1/usuarios/{id}/restablecimiento → enlace nuevo;
+// anula la contraseña y cierra todas sus sesiones.
 func (h UsuariosHandler) Restablecer(c fiber.Ctx) error {
 	id, err := idParam(c)
 	if err != nil {
 		return err
 	}
-	temporal, err := h.Svc.Restablecer(c.Context(), middleware.Sesion(c).UsuarioID, id, origen(c))
+	enlace, err := h.Svc.Restablecer(c.Context(), middleware.Sesion(c).UsuarioID, id, origen(c))
 	if err != nil {
 		return errorUsuario(err)
 	}
 	sinCache(c)
-	return response.OK(c, restablecimientoResp{ContrasenaTemporal: temporal})
+	return response.OK(c, restablecimientoResp{Activacion: nuevaActivacionResp(enlace)})
 }
 
 // Baja: DELETE /api/v1/usuarios/{id} (baja lógica, cierra sus sesiones).

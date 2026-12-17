@@ -133,6 +133,7 @@ export async function api<T> (ruta: string, op: Opciones = {}): Promise<T> {
 function mensajeAmigable (code?: string, delServidor?: string): string {
   switch (code) {
     case 'INVALID_CREDENTIALS':
+    case 'ENLACE_INVALIDO':
     case 'VALIDATION_ERROR':
     case 'TOO_MANY_REQUESTS':
     case 'PASSWORD_CHANGE_REQUIRED': {

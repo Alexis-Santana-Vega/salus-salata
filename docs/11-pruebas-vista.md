@@ -536,3 +536,19 @@ Revisión móvil 2026-12-01 (375 px), sin desbordes horizontales: formulario de 
 | IN5 | Reactivar con nombre repetido entre activos | Error amigable (409), el registro sigue inactivo | Pendiente |
 | IN6 | Móvil | El chip Estado y la acción aparecen en la fila apilada de la tabla | Pendiente |
 | IN7 | Todos los catálogos | Mismo comportamiento en equipos, insumos, hospitales, doctores, técnicos, procedimientos, kits, usuarios y catálogos simples | Pendiente |
+
+## Acceso amable: enlace de activación, requisitos en vivo y login (2026-12-16)
+| # | Prueba | Esperado | Estado |
+|---|---|---|---|
+| AC1 | Alta de usuario (Sysadmin) | Diálogo "Usuario creado" con el enlace de acceso, botón Copiar (y Compartir en celular) y su vencimiento; ya no hay contraseña temporal | ✔ (Compartir solo donde el navegador lo ofrece) |
+| AC2 | Restablecer contraseña | Diálogo de confirmación; luego el enlace nuevo. La contraseña anterior y el enlace anterior dejan de servir; sus sesiones se cierran | ✔ |
+| AC3 | Abrir el enlace (sin sesión) | Pantalla "Active su cuenta" (primer acceso) o "Nueva contraseña", con su usuario a la vista y un solo campo de contraseña | ✔ |
+| AC4 | Requisitos en vivo | Lista bajo el campo: "Mínimo 12 caracteres" y "Sin su usuario ni correo" pasan a verde al cumplirse | ✔ |
+| AC5 | Guardar en el enlace | Entra directo a la app (sin volver a escribir usuario ni contraseña); la barra de direcciones ya no muestra el token | ✔ |
+| AC6 | Reusar el mismo enlace | "Enlace no válido" con botón a Iniciar sesión | ✔ |
+| AC7 | Enlace vencido, alterado o de un usuario dado de baja | El mismo "Enlace no válido" (sin decir cuál de los casos) | ✔ |
+| AC8 | Cambiar contraseña (perfil y primer acceso del admin inicial) | Sin campo "Confirmar"; requisitos en vivo, incluido "Distinta de la actual" | ✔ |
+| AC9 | Login con Bloq Mayús activado | Aviso "Bloq Mayús activado" bajo el campo de contraseña | ✔ |
+| AC10 | Login tras 5 intentos fallidos | "Demasiados intentos. Reintente en N minutos." con los minutos reales | ✔ |
+| AC11 | Recordar usuario | Tras entrar y salir, el login trae el último usuario escrito y el foco en la contraseña | ✔ |
+| AC12 | Móvil 375 px | Login, activación y diálogo del enlace sin desbordes | ✔ |

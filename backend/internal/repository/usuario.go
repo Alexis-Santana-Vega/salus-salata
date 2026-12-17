@@ -234,13 +234,19 @@ func (r *Usuarios) UsuariosDeDoctores(ctx context.Context, doctores []model.ID) 
 	return out, rows.Err()
 }
 
-// BajaDeDoctor da de baja al usuario activo vinculado al doctor y cierra sus
-// sesiones (se llama dentro de la transacción de la baja del doctor).
+// BajaDeDoctor da de baja al usuario activo vinculado al doctor, cierra sus
+// sesiones e invalida sus enlaces (se llama dentro de la transacción de la baja del doctor).
 func (r *Usuarios) BajaDeDoctor(ctx context.Context, doctor model.ID, ahora time.Time) error {
 	if _, err := r.db.ExecContext(ctx, `
 		UPDATE SESION SET REVOCADA_EN = ?
 		WHERE REVOCADA_EN IS NULL AND USUARIO_ID IN (SELECT ID FROM USUARIO WHERE DOCTOR_ID = ? AND ACTIVO = TRUE)`,
 		ahora, doctor); err != nil {
+		return err
+	}
+	// Sus enlaces de activación pendientes dejan de servir (docs/09 §25).
+	if _, err := r.db.ExecContext(ctx, `
+		DELETE FROM ACTIVACION
+		WHERE USUARIO_ID IN (SELECT ID FROM USUARIO WHERE DOCTOR_ID = ? AND ACTIVO = TRUE)`, doctor); err != nil {
 		return err
 	}
 	_, err := r.db.ExecContext(ctx, `

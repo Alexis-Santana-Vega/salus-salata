@@ -87,3 +87,21 @@ func TestEstadoActivo(t *testing.T) {
 		}
 	}
 }
+
+func TestTokenValido(t *testing.T) {
+	bueno := "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+	casos := map[string]bool{
+		bueno:                           true,
+		"":                              false,
+		bueno[:63]:                      false,
+		bueno + "0":                     false,
+		"0123456789ABCDEF" + bueno[16:]: false, // mayúsculas: RandomHex da minúsculas
+		"' OR 1=1 --" + bueno[11:]:      false,
+		"g" + bueno[1:]:                 false,
+	}
+	for tok, quiere := range casos {
+		if tokenValido(tok) != quiere {
+			t.Errorf("tokenValido(%q) = %v", tok, !quiere)
+		}
+	}
+}

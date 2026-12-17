@@ -63,6 +63,9 @@ func Setup(app *fiber.App, d Deps) {
 	v1.Post("/auth/logout", auth.Logout)
 	v1.Get("/auth/me", sesionPendiente, auth.Me)
 	v1.Put("/auth/contrasena", middleware.LoginLimiter(), sesionPendiente, auth.CambiarContrasena)
+	// Enlace de activación (público; el token va en el cuerpo, docs/09 §25).
+	v1.Post("/auth/activacion/consulta", middleware.LoginLimiter(), auth.ConsultarActivacion)
+	v1.Post("/auth/activacion", middleware.LoginLimiter(), auth.Activar)
 
 	// --- Usuarios (solo Sysadmin) ---
 	usg := crud(v1, "/usuarios", []any{sesion, middleware.RequireRole(model.RolSysadmin)}, handler.UsuariosHandler{Svc: d.Usuarios})

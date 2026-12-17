@@ -14,7 +14,9 @@
 # Las contraseñas nunca se imprimen.
 set -euo pipefail
 cd "$(dirname "$0")/.."
-export COMPOSE_PROJECT_NAME=salus-pruebas COMPOSE_FILE=docker-compose.yml COMPOSE_ENV_FILES=.env
+# Por omisión el entorno de pruebas; respeta otro proyecto aislado de pruebas, nunca producción.
+export COMPOSE_PROJECT_NAME=${COMPOSE_PROJECT_NAME:-salus-pruebas} COMPOSE_FILE=docker-compose.yml COMPOSE_ENV_FILES=.env
+[ "$COMPOSE_PROJECT_NAME" = salus-prod ] && { echo "Solo para pruebas, nunca producción."; exit 1; }
 
 leer() { { grep "^$1=" .env || true; } | cut -d= -f2- | tr -d '\r'; }
 sql() { docker compose exec -T db sh -c 'isql -q -user "$FIREBIRD_USER" -password "$FIREBIRD_PASSWORD" localhost:salus'; }

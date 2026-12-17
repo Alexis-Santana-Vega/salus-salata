@@ -1,9 +1,12 @@
 package service
 
 import (
+	"errors"
 	"testing"
+	"time"
 
 	"salus/backend/internal/model"
+	"salus/backend/internal/security"
 )
 
 func TestReglaRolDoctor(t *testing.T) {
@@ -57,15 +60,40 @@ func TestReglaCambio(t *testing.T) {
 	}
 }
 
-func TestTemporalCumplePolitica(t *testing.T) {
-	plano, hash, err := temporal("dr.aguayo", "aguayo@mail.com")
+func TestHashInutilizable(t *testing.T) {
+	a, err := hashInutilizable()
 	if err != nil {
 		t.Fatal(err)
 	}
-	if ValidarContrasena(plano, "dr.aguayo", "aguayo@mail.com") != nil {
-		t.Errorf("la temporal no cumple la política: %q", plano)
+	b, _ := hashInutilizable()
+	if a == b {
+		t.Error("dos hashes inutilizables iguales")
 	}
-	if hash == "" || hash == plano {
-		t.Error("se debe guardar solo el hash")
+	for _, intento := range []string{"", " ", "contrasena", "123456789012"} {
+		if ok, _ := security.VerifyPassword(intento, a); ok {
+			t.Errorf("el hash inutilizable acepta %q", intento)
+		}
+	}
+}
+
+func TestNuevoToken(t *testing.T) {
+	ahora := time.Date(2026, 12, 16, 10, 0, 0, 0, time.UTC)
+	a, err := nuevoToken(ahora)
+	if err != nil {
+		t.Fatal(err)
+	}
+	b, _ := nuevoToken(ahora)
+	if len(a.Token) != 64 || a.Token == b.Token {
+		t.Errorf("token de 64 hex y único; obtenido %q", a.Token)
+	}
+	if !a.ExpiraEn.Equal(ahora.Add(VidaActivacion)) {
+		t.Errorf("vence a las 24 h; obtenido %v", a.ExpiraEn)
+	}
+}
+
+func TestErrBloqueoEsDemasiadosIntentos(t *testing.T) {
+	var err error = ErrBloqueo{Minutos: 3}
+	if !errors.Is(err, ErrDemasiadosIntentos) {
+		t.Error("ErrBloqueo debe cumplir errors.Is(ErrDemasiadosIntentos)")
 	}
 }

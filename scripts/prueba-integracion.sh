@@ -14,7 +14,7 @@ set -u
 if [ "${COMPOSE_PROJECT_NAME:-salus-pruebas}" = "salus-prod" ]; then echo "Estas pruebas solo corren en el entorno de pruebas."; exit 1; fi
 cd "$(dirname "$0")/.."
 F=http://localhost:${FRONTEND_PORT:-8081}
-B=http://localhost:8080
+B=http://localhost:${BACKEND_PORT:-8080}
 PASS=$(grep '^INITIAL_ADMIN_PASSWORD=' .env | cut -d= -f2- | tr -d '\r')
 NUEVA="Integracion-Salus-2026-ok"
 J='Content-Type: application/json'
@@ -698,7 +698,11 @@ probar "agenda sin sesión → 401" 401 "$(cod "$AGS")"
 reiniciar_limites
 echo "Usuarios y correo del técnico (US1–US14)"
 US=$F/api/v1/usuarios
-tmp() { grep -oE '"contrasenaTemporal":"[^"]+"' $T/r | cut -d'"' -f4; }
+act() { grep -oE '"token":"[0-9a-f]{64}"' $T/r | cut -d'"' -f4; }
+# Enlace de activación (docs/09 §25): consultar token / activar usuario token contraseña.
+AC=$F/api/v1/auth/activacion
+consultar() { curl -s -o $T/r -w '%{http_code}' -H "$J" -d "{\"token\":\"$1\"}" $AC/consulta; }
+activar() { curl -s -c "$T/c_$1" -o $T/r -w '%{http_code}' -H "$J" -d "{\"token\":\"$2\",\"contrasena\":\"$3\"}" $AC; }
 tok() { grep -oE '"accessToken":"[^"]+"' $T/r | cut -d'"' -f4; }
 # entrar usuario contraseña: guarda la cookie del usuario en $T/c_<usuario>.
 entrar() { curl -s -c "$T/c_$1" -o $T/r -w '%{http_code}' -H "$J" -d "{\"usuario\":\"$1\",\"contrasena\":\"$2\"}" $F/api/v1/auth/login; }
@@ -718,10 +722,11 @@ probar "US1 listado: el Sysadmin con usuario, nombre, correo, rol, estado y últ
 probar "US1 orden por último acceso descendente → 200" 200 "$(cod -H "$AU" "$US?sort=-ultimoAcceso&pageSize=5")"
 probar "US1 orden por un campo no permitido → 422 en sort" 1 "$(cod -H "$AU" "$US?sort=hashContrasena" >/dev/null; grep -c '"field":"sort"' $T/r)"
 probar "US1 el listado nunca trae el hash" 0 "$(cod -H "$AU" "$US?pageSize=100" >/dev/null; grep -ci 'hash\|argon' $T/r)"
-probar "US3 alta Admin → 201 con contraseña temporal (usuario y correo en minúsculas)" 1 "$(cod -D $T/h -H "$AU" -H "$J" -d '{"usuario":"  Admin.Prueba ","nombre":"Admin Prueba","correo":"Admin.Prueba@Mail.com","rol":"ADMIN"}' $US >/dev/null; grep -cE '^\{"data":\{"usuario":\{"id":"[^"]+","usuario":"admin.prueba","correo":"admin.prueba@mail.com","nombre":"Admin Prueba","rol":"ADMIN","activo":true,"debeCambiarContrasena":true,"ultimoAcceso":null,"creadoEn":"[^"]+","doctor":null\},"contrasenaTemporal":"[A-Za-z0-9]{5}(-[A-Za-z0-9]{5}){3}"\}\}$' $T/r)"
-UA=$(id1); TA=$(tmp)
-probar "US3 la respuesta con la temporal no se guarda en caché" 1 "$(grep -ci '^cache-control: no-store' $T/h)"
-probar "US3 en la base solo queda el hash argon2id" "1 0" "$(sel "SELECT COUNT(*) FROM USUARIO WHERE USUARIO = 'admin.prueba' AND HASH_CONTRASENA STARTING WITH '\$argon2id\$';") $(sel "SELECT COUNT(*) FROM USUARIO WHERE HASH_CONTRASENA = '$TA';")"
+probar "US3 alta Admin → 201 con enlace de activación (usuario y correo en minúsculas)" 1 "$(cod -D $T/h -H "$AU" -H "$J" -d '{"usuario":"  Admin.Prueba ","nombre":"Admin Prueba","correo":"Admin.Prueba@Mail.com","rol":"ADMIN"}' $US >/dev/null; grep -cE '^\{"data":\{"usuario":\{"id":"[^"]+","usuario":"admin.prueba","correo":"admin.prueba@mail.com","nombre":"Admin Prueba","rol":"ADMIN","activo":true,"debeCambiarContrasena":true,"ultimoAcceso":null,"creadoEn":"[^"]+","doctor":null\},"activacion":\{"token":"[0-9a-f]{64}","expiraEn":"[^"]+"\}\}\}$' $T/r)"
+UA=$(id1); TA=$(act)
+probar "US3 la respuesta con el enlace no se guarda en caché" 1 "$(grep -ci '^cache-control: no-store' $T/h)"
+probar "AC1 en la base: hash argon2id inutilizable y del enlace solo su SHA-256 (vence en 24 h)" "1 0 1" "$(sel "SELECT COUNT(*) FROM USUARIO WHERE USUARIO = 'admin.prueba' AND HASH_CONTRASENA STARTING WITH '\$argon2id\$';") $(sel "SELECT COUNT(*) FROM ACTIVACION WHERE TOKEN_HASH = '$TA';") $(sel "SELECT COUNT(*) FROM ACTIVACION WHERE USUARIO_ID = CHAR_TO_UUID('$UA') AND USADA_EN IS NULL AND DATEDIFF(HOUR FROM CREADA_EN TO EXPIRA_EN) = 24;")"
+probar "AC1 sin activar no entra con ninguna contraseña" 401 "$(entrar admin.prueba "$TA")"
 probar "US3 la auditoría registra el alta" 1 "$(sel "SELECT COUNT(*) FROM AUDITORIA_ACCESO WHERE EVENTO = 'USUARIO_ALTA' AND USUARIO_ID = CHAR_TO_UUID('$UA') AND IDENTIFICADOR = 'sysadmin-prueba';")"
 probar "US7 usuario con espacios en medio → 422 en usuario" 1 "$(cod -H "$AU" -H "$J" -d '{"usuario":"admin prueba","nombre":"X","correo":"x1@mail.com","rol":"ADMIN"}' $US >/dev/null; grep -c '"field":"usuario"' $T/r)"
 probar "US7 usuario con @ → 422 en usuario" 1 "$(cod -H "$AU" -H "$J" -d '{"usuario":"x@y","nombre":"X","correo":"x1@mail.com","rol":"ADMIN"}' $US >/dev/null; grep -c '"field":"usuario"' $T/r)"
@@ -731,8 +736,8 @@ probar "rol fuera de la lista → 422 en rol" 1 "$(cod -H "$AU" -H "$J" -d '{"us
 probar "US4 rol Doctor sin doctor → 422 en doctorId" 1 "$(cod -H "$AU" -H "$J" -d '{"usuario":"dr.semana","nombre":"Dr Semana","correo":"dr.semana@mail.com","rol":"DOCTOR"}' $US >/dev/null; grep -c '"field":"doctorId"' $T/r)"
 probar "rol Admin con doctor → 422 en doctorId" 1 "$(cod -H "$AU" -H "$J" -d "{\"usuario\":\"otro.admin\",\"nombre\":\"X\",\"correo\":\"x1@mail.com\",\"rol\":\"ADMIN\",\"doctorId\":\"$DS\"}" $US >/dev/null; grep -c '"field":"doctorId"' $T/r)"
 probar "doctor que no existe → 422 en doctorId" 1 "$(cod -H "$AU" -H "$J" -d '{"usuario":"dr.x","nombre":"X","correo":"x1@mail.com","rol":"DOCTOR","doctorId":"0193f1c2-0000-7000-8000-000000000000"}' $US >/dev/null; grep -c '"field":"doctorId"' $T/r)"
-probar "alta Doctor vinculado → 201 con su doctor" 1 "$(cod -H "$AU" -H "$J" -d "{\"usuario\":\"dr.semana\",\"nombre\":\"Dr Semana\",\"correo\":\"dr.semana@mail.com\",\"rol\":\"DOCTOR\",\"doctorId\":\"$DS\"}" $US >/dev/null; grep -cE "\"rol\":\"DOCTOR\",.*\"doctor\":\{\"id\":\"$DS\",\"numero\":\"DOC-[0-9]{4}\",\"nombre\":\"Dr. Semana\"\}\},\"contrasenaTemporal\":\"" $T/r)"
-UD=$(id1); TD=$(tmp)
+probar "alta Doctor vinculado → 201 con su doctor" 1 "$(cod -H "$AU" -H "$J" -d "{\"usuario\":\"dr.semana\",\"nombre\":\"Dr Semana\",\"correo\":\"dr.semana@mail.com\",\"rol\":\"DOCTOR\",\"doctorId\":\"$DS\"}" $US >/dev/null; grep -cE "\"rol\":\"DOCTOR\",.*\"doctor\":\{\"id\":\"$DS\",\"numero\":\"DOC-[0-9]{4}\",\"nombre\":\"Dr. Semana\"\}\},\"activacion\":\{\"token\":\"" $T/r)"
+UD=$(id1); TD=$(act)
 probar "US5 otro usuario para el mismo doctor → 409 en doctorId" 1 "$(cod -H "$AU" -H "$J" -d "{\"usuario\":\"dr.semana2\",\"nombre\":\"Dr Semana\",\"correo\":\"dr.semana2@mail.com\",\"rol\":\"DOCTOR\",\"doctorId\":\"$DS\"}" $US >/dev/null; grep -c '"code":"CONFLICT".*"field":"doctorId","message":"Este doctor ya tiene un usuario de acceso"' $T/r)"
 probar "US14 el doctor muestra su acceso al portal" 1 "$(cod -H "$AU" $DC/$DS >/dev/null; grep -c "\"usuario\":{\"id\":\"$UD\",\"usuario\":\"dr.semana\"}" $T/r)"
 probar "US14 en el listado de doctores también (y null sin acceso)" "1 1" "$(cod -H "$AU" "$DC?q=Semana" >/dev/null; grep -c "\"usuario\":{\"id\":\"$UD\",\"usuario\":\"dr.semana\"}" $T/r) $(cod -H "$AU" $DC/$CDID >/dev/null; grep -c '"usuario":null' $T/r)"
@@ -741,10 +746,17 @@ probar "usuario inexistente → 404" 404 "$(cod -H "$AU" $US/0193f1c2-0000-7000-
 
 reiniciar_limites
 NA="Admin-Prueba-2026-nueva"
-probar "US3 el Admin entra con la temporal" 200 "$(entrar admin.prueba "$TA")"
+probar "AC3 consultar el enlace → 200 con su usuario, sin caché y sin hash" "200 1 1 0" "$(curl -s -D $T/h -o $T/r -w '%{http_code}' -H "$J" -d "{\"token\":\"$TA\"}" $AC/consulta) $(grep -cE '^\{"data":\{"usuario":"admin.prueba","nombre":"Admin Prueba","correo":"admin.prueba@mail.com","primerAcceso":true,"expiraEn":"[^"]+"\}\}$' $T/r) $(grep -ci '^cache-control: no-store' $T/h) $(grep -ci 'hash\|argon\|"id"' $T/r)"
+probar "AC4 contraseña corta o con su usuario → 422 en contrasena (el enlace sigue vigente)" "422 422 1" "$(activar admin.prueba "$TA" "corta") $(activar admin.prueba "$TA" "xx-admin.prueba-xx") $(sel "SELECT COUNT(*) FROM ACTIVACION WHERE TOKEN_HASH = '$(printf %s "$TA" | sha256sum | cut -d' ' -f1)' AND USADA_EN IS NULL;")"
+probar "AC5 activar → 200 con sesión y cookie; ya no debe cambiarla" "200 1 1" "$(activar admin.prueba "$TA" "$NA") $(grep -c '"debeCambiarContrasena":false' $T/r) $(grep -c 'salus_refresh' "$T/c_admin.prueba")"
 AA=$(tok)
-probar "US3 debe cambiarla: /cirugias → 403 PASSWORD_CHANGE_REQUIRED" 1 "$(cod -H "Authorization: Bearer $AA" $CI >/dev/null; grep -c PASSWORD_CHANGE_REQUIRED $T/r)"
-probar "US3 cambia la contraseña → 200" 200 "$(cambiar admin.prueba "$AA" "$TA" "$NA")"
+probar "AC5 entra directo: /cirugias → 200" 200 "$(cod -H "Authorization: Bearer $AA" $CI)"
+probar "AC5 la auditoría registra CUENTA_ACTIVADA" 1 "$(sel "SELECT COUNT(*) FROM AUDITORIA_ACCESO WHERE EVENTO = 'CUENTA_ACTIVADA' AND USUARIO_ID = CHAR_TO_UUID('$UA');")"
+probar "AC6 reusar el enlace → 410 ENLACE_INVALIDO (consultar y activar)" "410 410 1" "$(consultar "$TA") $(activar otro "$TA" "Otra-Contrasena-2026") $(grep -c '"code":"ENLACE_INVALIDO"' $T/r)"
+probar "AC7 token alterado, en mayúsculas, corto, con SQL o vacío → 410 con el mismo mensaje" "410:1 410:1 410:1 410:1 410:1" "$(for t in "${TA%?}$([ "${TA: -1}" = 0 ] && echo 1 || echo 0)" "$(printf %s "$TA" | tr a-f A-F)" abc "' OR 1=1 --" ''; do printf '%s:%s ' "$(consultar "$t")" "$(grep -c 'El enlace ya no es v' $T/r)"; done | sed 's/ $//')"
+probar "AC7 sin cuerpo JSON → 400; token de otro tipo → 400" "400 400" "$(curl -s -o $T/r -w '%{http_code}' -H "$J" -d 'x' $AC/consulta) $(curl -s -o $T/r -w '%{http_code}' -H "$J" -d '{"token":123}' $AC/consulta)"
+reiniciar_limites
+probar "AC5 con la contraseña elegida entra por el login" 200 "$(entrar admin.prueba "$NA")"
 AA=$(tok)
 probar "US2 Admin no entra a Usuarios → 403" 403 "$(cod -H "Authorization: Bearer $AA" $US)"
 probar "US2 Admin no da de alta usuarios → 403" 403 "$(cod -H "Authorization: Bearer $AA" -H "$J" -d '{"usuario":"x.y","nombre":"X","correo":"xy@mail.com","rol":"SYSADMIN"}' $US)"
@@ -762,18 +774,24 @@ probar "US8 de vuelta a Admin con el doctor puesto → 422 en doctorId" 1 "$(cod
 probar "US8 de vuelta a Admin quitando el doctor → 200" 1 "$(cod -X PUT -H "$AU" -H "$J" -d '{"nombre":"Admin Editado","correo":"admin.editado@mail.com","rol":"ADMIN","doctorId":null}' $US/$UA >/dev/null; grep -c '"rol":"ADMIN",.*"doctor":null' $T/r)"
 probar "US8 correo de otro usuario → 409 en correo" 1 "$(cod -X PUT -H "$AU" -H "$J" -d '{"nombre":"Admin Editado","correo":"dr.semana@mail.com","rol":"ADMIN"}' $US/$UA >/dev/null; grep -c '"field":"correo"' $T/r)"
 probar "US8 entra de nuevo con su contraseña" 200 "$(entrar admin.prueba "$NA")"
-probar "US9 restablecer → 200 con otra temporal" 1 "$(cod -D $T/h -H "$AU" -H "$J" -d '{}' $US/$UA/restablecimiento >/dev/null; grep -cE '^\{"data":\{"contrasenaTemporal":"[A-Za-z0-9]{5}(-[A-Za-z0-9]{5}){3}"\}\}$' $T/r)"
-TA2=$(tmp)
-probar "US9 la temporal nueva es distinta y no se guarda en caché" "1 1" "$([ "$TA2" != "$TA" ] && echo 1) $(grep -ci '^cache-control: no-store' $T/h)"
+probar "US9 restablecer → 200 con un enlace nuevo" 1 "$(cod -D $T/h -H "$AU" -H "$J" -d '{}' $US/$UA/restablecimiento >/dev/null; grep -cE '^\{"data":\{"activacion":\{"token":"[0-9a-f]{64}","expiraEn":"[^"]+"\}\}\}$' $T/r)"
+TA2=$(act)
+probar "US9 el enlace nuevo es distinto y no se guarda en caché" "1 1" "$([ "$TA2" != "$TA" ] && echo 1) $(grep -ci '^cache-control: no-store' $T/h)"
 probar "US9 sus sesiones se cierran" 401 "$(renovar admin.prueba)"
 probar "US9 con la contraseña anterior ya no entra" 401 "$(entrar admin.prueba "$NA")"
-probar "US9 con la temporal entra y debe cambiarla" "200 1" "$(entrar admin.prueba "$TA2") $(grep -c '"debeCambiarContrasena":true' $T/r)"
-probar "US9 la auditoría registra el restablecimiento" 1 "$(sel "SELECT COUNT(*) FROM AUDITORIA_ACCESO WHERE EVENTO = 'CONTRASENA_RESTABLECIDA' AND USUARIO_ID = CHAR_TO_UUID('$UA');")"
+TA3=$(curl -s -H "$AU" -H "$J" -d '{}' $US/$UA/restablecimiento | grep -oE '"token":"[0-9a-f]{64}"' | cut -d'"' -f4)
+probar "AC2 otro restablecimiento invalida el enlace anterior" "410 200" "$(consultar "$TA2") $(consultar "$TA3")"
+probar "AC3 tras restablecer ya no es primer acceso" 1 "$(grep -c '"primerAcceso":false' $T/r)"
+NA2="Admin-Prueba-2026-otra"
+probar "AC2 con el enlace elige otra contraseña y entra" "200 1" "$(activar admin.prueba "$TA3" "$NA2") $(grep -c '"debeCambiarContrasena":false' $T/r)"
+probar "US9 la auditoría registra el restablecimiento" 1 "$(sel "SELECT COUNT(*) FROM AUDITORIA_ACCESO WHERE EVENTO = 'CONTRASENA_RESTABLECIDA' AND USUARIO_ID = CHAR_TO_UUID('$UA');" | awk '{print ($1>0)}')"
 
 reiniciar_limites
+TA4=$(curl -s -H "$AU" -H "$J" -d '{}' $US/$UA/restablecimiento | grep -oE '"token":"[0-9a-f]{64}"' | cut -d'"' -f4)
 probar "US10 baja → 204" 204 "$(cod -X DELETE -H "$AU" $US/$UA)"
 probar "US10 sus sesiones se cierran" 401 "$(renovar admin.prueba)"
-probar "US10 ya no entra" 401 "$(entrar admin.prueba "$TA2")"
+probar "US10 ya no entra" 401 "$(entrar admin.prueba "$NA2")"
+probar "AC7 su enlace pendiente deja de servir (y se borra)" "410 0" "$(consultar "$TA4") $(sel "SELECT COUNT(*) FROM ACTIVACION WHERE USUARIO_ID = CHAR_TO_UUID('$UA');")"
 probar "US10 dado de baja → 200 con activo:false y fuera del listado por omisión" "200 1 0" "$(cod -H "$AU" $US/$UA) $(grep -c '"activo":false' $T/r) $(cod -H "$AU" "$US?pageSize=100" >/dev/null; grep -c "\"id\":\"$UA\"" $T/r)"
 probar "US10 su historial se conserva (cirugía programada por él)" 1 "$(cod -H "$AU" $CI/$CUA >/dev/null; grep -c '"creadoPor":"Admin Editado"' $T/r)"
 probar "US10 sigue en la base y la auditoría registra la baja" "1 1" "$(sel "SELECT COUNT(*) FROM USUARIO WHERE ID = CHAR_TO_UUID('$UA') AND ACTIVO = FALSE;") $(sel "SELECT COUNT(*) FROM AUDITORIA_ACCESO WHERE EVENTO = 'USUARIO_BAJA' AND USUARIO_ID = CHAR_TO_UUID('$UA');")"
@@ -789,11 +807,10 @@ reiniciar_limites
 echo "Portal Doctor (PD1–PD12)"
 MI=$F/api/v1/mi
 ND="Portal-Doctor-2026-nueva"
-probar "PD1 el Doctor entra con su temporal" 200 "$(entrar dr.semana "$TD")"
+probar "PD1 el Doctor activa su cuenta con su enlace y entra" 200 "$(activar dr.semana "$TD" "$ND")"
 AM=$(tok)
-probar "debe cambiarla antes de ver su portal → 403 PASSWORD_CHANGE_REQUIRED" 1 "$(cod -H "Authorization: Bearer $AM" $MI/perfil >/dev/null; grep -c PASSWORD_CHANGE_REQUIRED $T/r)"
-probar "PD10 cambia su contraseña → 200" 200 "$(cambiar dr.semana "$AM" "$TD" "$ND")"
-AM=$(tok); MU="Authorization: Bearer $AM"
+probar "PD10 cambia su contraseña → 200" 200 "$(cambiar dr.semana "$AM" "$ND" "$ND-2")"
+ND="$ND-2"; AM=$(tok); MU="Authorization: Bearer $AM"
 probar "PD10 perfil con sus datos y los de su doctor" 1 "$(cod -H "$MU" $MI/perfil >/dev/null; grep -cE "^\{\"data\":\{\"usuario\":\"dr.semana\",\"nombre\":\"Dr Semana\",\"correo\":\"dr.semana@mail.com\",\"doctor\":\{\"id\":\"$DS\",\"numero\":\"DOC-[0-9]{4}\",\"nombre\":\"Dr. Semana\",\"correo\":\"semana@mail.com\",\"telPersonal\":\"\",\"telConsultorio\":\"\"\}\}\}$" $T/r)"
 probar "PD1 agenda de la semana: solo la suya (ni la de otro doctor ni la cancelada)" "1 0 0" "$(cod -H "$MU" "$MI/agenda?desde=$LUN&hasta=$DOM" >/dev/null; grep -c "{\"id\":\"$S1\",\"folio\":\"$S1F\",\"estado\":\"PROGRAMADA\",\"procedimiento\":\"Colecistectomia\",\"hospital\":\"Hospital Semana Pachuca\",\"fecha\":\"$LUN\",\"entrega\":\"06:00\",\"inicio\":\"06:30\",\"fin\":\"07:30\",\"devolucion\":\"08:00\"}" $T/r) $(grep -c "\"$S2F\"" $T/r) $(grep -c "\"$S3F\"" $T/r)"
 probar "PD1 la agenda no lleva doctor, equipos ni personal" 0 "$(grep -c '"doctor"\|"equipos"\|"personal"' $T/r)"
@@ -1240,7 +1257,7 @@ DELETE FROM PROVEEDOR;
 DELETE FROM CLAVE_CATALOGO;
 UPDATE USUARIO SET DOCTOR_ID = NULL WHERE ID NOT IN ('"$CONSERVAR"');
 DELETE FROM HOSPITAL_FOTO;
-DELETE FROM CONTACTO_HOSPITAL;\nDELETE FROM DOCTOR_HOSPITAL;\nDELETE FROM HOSPITAL;\nDELETE FROM DOCTOR;\nDELETE FROM TECNICO;\nDELETE FROM PROCEDIMIENTO;\nDELETE FROM AUDITORIA_ACCESO WHERE USUARIO_ID IS NULL OR USUARIO_ID NOT IN ('"$CONSERVAR"');\nDELETE FROM SESION WHERE USUARIO_ID NOT IN ('"$CONSERVAR"');\nDELETE FROM USUARIO WHERE ID NOT IN ('"$CONSERVAR"');\nCOMMIT;\n' | sql
+DELETE FROM CONTACTO_HOSPITAL;\nDELETE FROM DOCTOR_HOSPITAL;\nDELETE FROM HOSPITAL;\nDELETE FROM DOCTOR;\nDELETE FROM TECNICO;\nDELETE FROM PROCEDIMIENTO;\nDELETE FROM AUDITORIA_ACCESO WHERE USUARIO_ID IS NULL OR USUARIO_ID NOT IN ('"$CONSERVAR"');\nDELETE FROM SESION WHERE USUARIO_ID NOT IN ('"$CONSERVAR"');\nDELETE FROM ACTIVACION WHERE USUARIO_ID NOT IN ('"$CONSERVAR"');\nDELETE FROM USUARIO WHERE ID NOT IN ('"$CONSERVAR"');\nCOMMIT;\n' | sql
 echo "DELETE FROM TIPO_MATERIAL WHERE NOMBRE STARTING WITH 'Prueba'; DELETE FROM CATEGORIA_GASTO WHERE NOMBRE STARTING WITH 'Prueba'; COMMIT;" | sql >/dev/null
 docker compose restart backend >/dev/null 2>&1
 rm -rf "$T"

@@ -1,7 +1,8 @@
 <!--
-  Cambio de contraseña: obligatorio en el primer acceso (o tras un
-  restablecimiento) y voluntario desde el perfil. El mock no tiene esta
-  pantalla: sigue el mismo patrón del login (marca arriba, formulario centrado).
+  Cambio de contraseña: obligatorio en el primer acceso del admin inicial
+  (INITIAL_ADMIN_*) y voluntario desde el perfil. Los demás usuarios eligen
+  su contraseña con el enlace de activación (ActivarPage).
+  Mismo layout del login (marca arriba, formulario centrado).
 -->
 <template>
   <auth-layout>
@@ -30,24 +31,13 @@
         </v-col>
 
         <v-col cols="12">
-          <campo-contrasena
+          <campo-contrasena-nueva
             v-model="nueva"
-            autocomplete="new-password"
+            :actual="actual"
+            :correo="auth.usuario?.correo"
             :error-messages="errores.contrasenaNueva"
-            hint="Mínimo 12 caracteres, sin usuario ni correo"
-            label="Contraseña nueva"
-            persistent-hint
-            :rules="reglasNueva"
+            :usuario="auth.usuario?.usuario"
             @update:model-value="delete errores.contrasenaNueva"
-          />
-        </v-col>
-
-        <v-col cols="12">
-          <campo-contrasena
-            v-model="confirmacion"
-            autocomplete="new-password"
-            label="Confirmar contraseña nueva"
-            :rules="[requerido, (v: string) => v === nueva || 'Las contraseñas no coinciden']"
           />
         </v-col>
 
@@ -77,10 +67,11 @@
   import { useRouter } from 'vue-router'
   import { useDisplay } from 'vuetify'
   import CampoContrasena from '@/components/CampoContrasena.vue'
+  import CampoContrasenaNueva from '@/components/CampoContrasenaNueva.vue'
   import AuthLayout from '@/layouts/AuthLayout.vue'
   import { ApiError } from '@/services/api'
   import { useAuthStore } from '@/stores/auth'
-  import { contrasena, contrasenaNueva, requerido, sinDatosPersonales } from '@/utils/rules'
+  import { contrasena } from '@/utils/rules'
 
   const router = useRouter()
   const auth = useAuthStore()
@@ -88,20 +79,12 @@
   const form = ref<VForm>()
   const actual = ref('')
   const nueva = ref('')
-  const confirmacion = ref('')
   const cargando = ref(false)
   const error = ref('')
   const errores = reactive<Record<string, string[]>>({})
 
   // Sin cambio pendiente, se llegó desde el perfil: se puede cancelar.
   const obligatorio = computed(() => !!auth.usuario?.debeCambiarContrasena)
-
-  // Mismas reglas que el backend, más que la nueva sea distinta de la actual.
-  const reglasNueva = computed(() => [
-    ...contrasenaNueva,
-    (v: unknown) => v !== actual.value || 'Debe ser distinta de la contraseña actual',
-    (v: unknown) => sinDatosPersonales(String(v ?? ''), auth.usuario?.usuario, auth.usuario?.correo),
-  ])
 
   async function guardar () {
     error.value = ''

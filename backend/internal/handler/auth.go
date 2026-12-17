@@ -2,6 +2,7 @@ package handler
 
 import (
 	"errors"
+	"fmt"
 	"time"
 
 	"github.com/gofiber/fiber/v3"
@@ -105,6 +106,78 @@ func (h AuthHandler) CambiarContrasena(c fiber.Ctx) error {
 	return h.responderSesion(c, s)
 }
 
+// El token llega en el cuerpo (nunca en la URL: no queda en logs). Cualquier
+// forma inválida responde igual que un token vencido.
+type consultaActivacionReq struct {
+	Token string `json:"token"`
+}
+
+type activacionReq struct {
+	Token      string `json:"token"`
+	Contrasena string `json:"contrasena" validate:"required,max=128"`
+}
+
+type datosActivacionResp struct {
+	Usuario      string    `json:"usuario"`
+	Nombre       string    `json:"nombre"`
+	Correo       string    `json:"correo"`
+	PrimerAcceso bool      `json:"primerAcceso"`
+	ExpiraEn     time.Time `json:"expiraEn"`
+}
+
+// tokenValido: 64 caracteres hexadecimales en minúsculas (RandomHex(32)).
+func tokenValido(t string) bool {
+	if len(t) != 64 {
+		return false
+	}
+	for i := 0; i < len(t); i++ {
+		if !(t[i] >= '0' && t[i] <= '9' || t[i] >= 'a' && t[i] <= 'f') {
+			return false
+		}
+	}
+	return true
+}
+
+// ConsultarActivacion: POST /api/v1/auth/activacion/consulta → a quién
+// pertenece el enlace (para mostrar su usuario antes de elegir contraseña).
+func (h AuthHandler) ConsultarActivacion(c fiber.Ctx) error {
+	var req consultaActivacionReq
+	if err := bind(c, &req); err != nil {
+		return err
+	}
+	if !tokenValido(req.Token) {
+		return traducir(service.ErrEnlaceInvalido)
+	}
+	d, err := h.Svc.ConsultarActivacion(c.Context(), req.Token)
+	if err != nil {
+		return traducir(err)
+	}
+	c.Set(fiber.HeaderCacheControl, "no-store")
+	return response.OK(c, datosActivacionResp{Usuario: d.Usuario, Nombre: d.Nombre, Correo: d.Correo,
+		PrimerAcceso: d.PrimerAcceso, ExpiraEn: d.ExpiraEn})
+}
+
+// Activar: POST /api/v1/auth/activacion → guarda la contraseña elegida y
+// abre sesión (misma respuesta que el login).
+func (h AuthHandler) Activar(c fiber.Ctx) error {
+	var req activacionReq
+	if err := bind(c, &req); err != nil {
+		return err
+	}
+	if !tokenValido(req.Token) {
+		return traducir(service.ErrEnlaceInvalido)
+	}
+	s, err := h.Svc.Activar(c.Context(), req.Token, req.Contrasena, origen(c))
+	if err != nil {
+		var debil service.ErrContrasenaDebil
+		if errors.As(err, &debil) {
+			return response.Validation(response.FieldError{Field: "contrasena", Message: debil.Motivo})
+		}
+		return traducir(err)
+	}
+	return h.responderSesion(c, s)
+}
+
 func (h AuthHandler) responderSesion(c fiber.Ctx, s *service.Sesion) error {
 	c.Cookie(&fiber.Cookie{
 		Name: cookieRefresh, Value: s.RefreshToken, Path: cookiePath,
@@ -128,7 +201,13 @@ func (h AuthHandler) borrarCookie(c fiber.Ctx) {
 
 // traducir convierte errores de dominio en respuestas con mensaje amigable.
 func traducir(err error) error {
+	var bloqueo service.ErrBloqueo
 	switch {
+	case errors.As(err, &bloqueo):
+		return response.TooManyRequests(fmt.Sprintf("Demasiados intentos fallidos. Reintente en %s.", minutos(bloqueo.Minutos)))
+	case errors.Is(err, service.ErrEnlaceInvalido):
+		return response.New(fiber.StatusGone, response.CodeEnlaceInvalido,
+			"El enlace ya no es válido. Pida uno nuevo al administrador.")
 	case errors.Is(err, service.ErrCredenciales):
 		return response.New(fiber.StatusUnauthorized, response.CodeInvalidCredentials, "Usuario o contraseña incorrectos")
 	case errors.Is(err, service.ErrDemasiadosIntentos):
@@ -137,6 +216,13 @@ func traducir(err error) error {
 		return response.Unauthorized("Tu sesión terminó. Inicia sesión de nuevo.")
 	}
 	return err
+}
+
+func minutos(n int) string {
+	if n == 1 {
+		return "1 minuto"
+	}
+	return fmt.Sprintf("%d minutos", n)
 }
 
 func origen(c fiber.Ctx) model.Origen {

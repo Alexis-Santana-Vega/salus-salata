@@ -20,6 +20,23 @@ func (r *Auditoria) Registrar(ctx context.Context, evento string, usuarioID mode
 	return err
 }
 
+// FallidoN devuelve la fecha del intento fallido número n (desde 0, del más
+// viejo al más nuevo) desde un instante, por identificador o por IP. Sirve
+// para saber cuándo vence el bloqueo de la ventana deslizante.
+func (r *Auditoria) FallidoN(ctx context.Context, porIP bool, valor string, desde time.Time, n int) (time.Time, error) {
+	col, largo := "IDENTIFICADOR", 254
+	if porIP {
+		col, largo = "IP", 45
+	}
+	var f time.Time
+	err := r.db.QueryRowContext(ctx, `
+		SELECT FECHA FROM AUDITORIA_ACCESO
+		WHERE `+col+` = ? AND FECHA >= ? AND EVENTO = ?
+		ORDER BY FECHA OFFSET ? ROWS FETCH NEXT 1 ROW ONLY`,
+		recortar(valor, largo), desde, model.EventoLoginFallido, n).Scan(&f)
+	return f, err
+}
+
 // FallidosDesde cuenta intentos fallidos para un identificador y para una IP
 // desde un instante dado. Usa los índices (IDENTIFICADOR, FECHA) e (IP, FECHA).
 func (r *Auditoria) FallidosDesde(ctx context.Context, ident, ip string, desde time.Time) (porIdent, porIP int, err error) {

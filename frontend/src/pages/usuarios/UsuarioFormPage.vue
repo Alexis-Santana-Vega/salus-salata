@@ -1,6 +1,6 @@
 <!--
   Alta y edición de usuario (mock: AltaUsuario). Solo el Sysadmin. No hay
-  correo: al dar de alta y al restablecer se muestra una contraseña temporal
+  correo: al dar de alta y al restablecer se muestra un enlace de activación
   una sola vez. El doctor vinculado solo aplica (y es obligatorio) con el rol
   Doctor; el usuario no se cambia después del alta.
 -->
@@ -129,7 +129,7 @@
 
       <v-card-text>
         <p class="text-body-medium text-text-secondary">
-          Se generará una contraseña temporal nueva, la actual dejará de servir y se cerrarán sus sesiones abiertas.
+          La contraseña actual dejará de servir, se cerrarán sus sesiones abiertas y se generará un enlace nuevo para que elija otra.
         </p>
       </v-card-text>
 
@@ -144,12 +144,13 @@
     </v-card>
   </v-dialog>
 
-  <dialogo-contrasena-temporal
-    v-model="temporalAbierta"
-    :contrasena="temporal"
+  <dialogo-enlace-activacion
+    v-if="activacion"
+    v-model="enlaceAbierto"
+    :activacion="activacion"
     :nombre="datos.nombre"
     :titulo="esEdicion ? 'Contraseña restablecida' : 'Usuario creado'"
-    @cerrado="alCerrarTemporal"
+    @cerrado="alCerrarEnlace"
   />
 </template>
 
@@ -158,8 +159,8 @@
   import { useRoute, useRouter } from 'vue-router'
   import { useDisplay } from 'vuetify'
   import CampoGenerado from '@/components/CampoGenerado.vue'
-  import DialogoContrasenaTemporal from '@/components/DialogoContrasenaTemporal.vue'
   import DialogoEliminar from '@/components/DialogoEliminar.vue'
+  import DialogoEnlaceActivacion from '@/components/DialogoEnlaceActivacion.vue'
   import ErrorPagina from '@/components/ErrorPagina.vue'
   import FormularioCrud from '@/components/FormularioCrud.vue'
   import SeccionFormulario from '@/components/SeccionFormulario.vue'
@@ -168,7 +169,7 @@
   import { useOpciones } from '@/composables/useOpciones'
   import { ApiError } from '@/services/api'
   import { doctores as apiDoctores, type Doctor } from '@/services/doctores'
-  import { rol, ROLES, type Usuario, usuarios } from '@/services/usuarios'
+  import { type Activacion, rol, ROLES, type Usuario, usuarios } from '@/services/usuarios'
   import { useAvisosStore } from '@/stores/avisos'
   import { correo, disponible, enLista, maximo, minimo, nombrePersona, nombreUsuario, requerido } from '@/utils/rules'
 
@@ -213,8 +214,8 @@
       }),
       mensajes: { creado: 'Usuario creado', actualizado: 'Usuario actualizado' },
       alGuardar: (u: Usuario) => {
-        if (u.contrasenaTemporal) {
-          mostrarTemporal(u.contrasenaTemporal)
+        if (u.activacion) {
+          mostrarEnlace(u.activacion)
         } else {
           volver()
         }
@@ -226,17 +227,17 @@
   // En móvil la baja se hace desde aquí (la lista solo abre la edición).
   const baja = useBaja<{ id: string }>(usuarios.eliminar, 'Usuario eliminado', volver)
 
-  // Contraseña temporal: vive solo mientras el diálogo está abierto.
-  const temporal = ref('')
-  const temporalAbierta = ref(false)
+  // Enlace de activación: vive solo mientras el diálogo está abierto.
+  const activacion = ref<Activacion | null>(null)
+  const enlaceAbierto = ref(false)
 
-  function mostrarTemporal (c: string) {
-    temporal.value = c
-    temporalAbierta.value = true
+  function mostrarEnlace (a: Activacion) {
+    activacion.value = a
+    enlaceAbierto.value = true
   }
 
-  function alCerrarTemporal () {
-    temporal.value = ''
+  function alCerrarEnlace () {
+    activacion.value = null
     if (!esEdicion.value) {
       volver()
     }
@@ -248,9 +249,9 @@
   async function restablecer () {
     restableciendo.value = true
     try {
-      const c = await usuarios.restablecer(id.value!)
+      const a = await usuarios.restablecer(id.value!)
       restablecerAbierto.value = false
-      mostrarTemporal(c)
+      mostrarEnlace(a)
     } catch (error_) {
       restablecerAbierto.value = false
       avisos.error(error_ instanceof ApiError ? error_.mensaje : 'Algo salió mal. Reintente.')

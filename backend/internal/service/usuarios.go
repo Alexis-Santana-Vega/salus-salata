@@ -62,21 +62,6 @@ func ReglaCambio(actor, usuario model.ID, rolActual, rolNuevo string, sysadmins 
 	return nil
 }
 
-// temporal genera la contraseña temporal y su hash (lo lento, antes de abrir
-// la transacción). Se repite si por azar contiene el usuario o el correo.
-func temporal(usuario, correo string) (plano, hash string, err error) {
-	for {
-		if plano, err = security.ContrasenaTemporal(); err != nil {
-			return "", "", err
-		}
-		if ValidarContrasena(plano, usuario, correo) == nil {
-			break
-		}
-	}
-	hash, err = security.HashPassword(plano)
-	return plano, hash, err
-}
-
 func (s *Usuarios) Listar(ctx context.Context, q repository.Consulta) ([]model.Usuario, int, error) {
 	return repository.NewUsuarios(s.db).Listar(ctx, q)
 }
@@ -125,18 +110,22 @@ func doctorRef(id *model.ID) *model.UsuarioDoctor {
 	return &model.UsuarioDoctor{ID: *id}
 }
 
-// Crear da de alta al usuario con una contraseña temporal que debe cambiar
-// al entrar. Devuelve la contraseña en claro UNA sola vez (no se guarda).
-func (s *Usuarios) Crear(ctx context.Context, actor model.ID, d DatosUsuario, o model.Origen) (*model.Usuario, string, error) {
+// Crear da de alta al usuario sin contraseña válida y con un enlace de
+// activación para que la elija. Devuelve el enlace UNA sola vez.
+func (s *Usuarios) Crear(ctx context.Context, actor model.ID, d DatosUsuario, o model.Origen) (*model.Usuario, *EnlaceActivacion, error) {
 	d = d.normalizar()
 	if e := ReglaRolDoctor(d.Rol, d.DoctorID); e != nil {
-		return nil, "", *e
+		return nil, nil, *e
 	}
-	plano, hash, err := temporal(d.Usuario, d.Correo)
+	hash, err := hashInutilizable()
 	if err != nil {
-		return nil, "", err
+		return nil, nil, err
 	}
 	ahora := time.Now().UTC()
+	enlace, err := nuevoToken(ahora)
+	if err != nil {
+		return nil, nil, err
+	}
 	var out *model.Usuario
 	err = enTx(ctx, s.db, func(tx *sql.Tx) error {
 		repo := repository.NewUsuarios(tx)
@@ -148,6 +137,9 @@ func (s *Usuarios) Crear(ctx context.Context, actor model.ID, d DatosUsuario, o 
 		if err != nil {
 			return err
 		}
+		if err := guardarEnlace(ctx, tx, id, enlace, ahora); err != nil {
+			return err
+		}
 		if err := auditarAdmin(ctx, tx, model.EventoUsuarioAlta, id, actor, o, ahora); err != nil {
 			return err
 		}
@@ -155,9 +147,9 @@ func (s *Usuarios) Crear(ctx context.Context, actor model.ID, d DatosUsuario, o 
 		return err
 	})
 	if err != nil {
-		return nil, "", err
+		return nil, nil, err
 	}
-	return out, plano, nil
+	return out, &enlace, nil
 }
 
 // Actualizar cambia nombre, correo, rol y doctor. Si cambia el rol o el
@@ -212,18 +204,22 @@ func (s *Usuarios) revisarCambio(ctx context.Context, repo *repository.Usuarios,
 	return nil
 }
 
-// Restablecer genera otra contraseña temporal, obliga a cambiarla y cierra
-// todas las sesiones del usuario. Devuelve la contraseña UNA sola vez.
-func (s *Usuarios) Restablecer(ctx context.Context, actor, id model.ID, o model.Origen) (string, error) {
-	u, err := activo(ctx, repository.NewUsuarios(s.db), id)
-	if err != nil {
-		return "", err
+// Restablecer anula la contraseña actual, cierra todas las sesiones del
+// usuario y genera un enlace nuevo (los anteriores dejan de servir).
+// Devuelve el enlace UNA sola vez.
+func (s *Usuarios) Restablecer(ctx context.Context, actor, id model.ID, o model.Origen) (*EnlaceActivacion, error) {
+	if _, err := activo(ctx, repository.NewUsuarios(s.db), id); err != nil {
+		return nil, err
 	}
-	plano, hash, err := temporal(u.Usuario, u.Correo)
+	hash, err := hashInutilizable()
 	if err != nil {
-		return "", err
+		return nil, err
 	}
 	ahora := time.Now().UTC()
+	enlace, err := nuevoToken(ahora)
+	if err != nil {
+		return nil, err
+	}
 	err = enTx(ctx, s.db, func(tx *sql.Tx) error {
 		repo := repository.NewUsuarios(tx)
 		if _, err := activo(ctx, repo, id); err != nil {
@@ -235,15 +231,19 @@ func (s *Usuarios) Restablecer(ctx context.Context, actor, id model.ID, o model.
 		if err := repository.NewSesiones(tx).RevocarDeUsuario(ctx, id, ahora); err != nil {
 			return err
 		}
+		if err := guardarEnlace(ctx, tx, id, enlace, ahora); err != nil {
+			return err
+		}
 		return auditarAdmin(ctx, tx, model.EventoRestablecer, id, actor, o, ahora)
 	})
 	if err != nil {
-		return "", err
+		return nil, err
 	}
-	return plano, nil
+	return &enlace, nil
 }
 
-// Baja lógica: conserva el historial y cierra todas sus sesiones.
+// Baja lógica: conserva el historial, cierra todas sus sesiones e invalida
+// sus enlaces de activación pendientes.
 func (s *Usuarios) Baja(ctx context.Context, actor, id model.ID, o model.Origen) error {
 	ahora := time.Now().UTC()
 	return enTx(ctx, s.db, func(tx *sql.Tx) error {
@@ -259,6 +259,9 @@ func (s *Usuarios) Baja(ctx context.Context, actor, id model.ID, o model.Origen)
 			return err
 		}
 		if err := repository.NewSesiones(tx).RevocarDeUsuario(ctx, id, ahora); err != nil {
+			return err
+		}
+		if err := repository.NewActivaciones(tx).BorrarDeUsuario(ctx, id); err != nil {
 			return err
 		}
 		return auditarAdmin(ctx, tx, model.EventoUsuarioBaja, id, actor, o, ahora)

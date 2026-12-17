@@ -8,6 +8,7 @@ import { useAuthStore } from '@/stores/auth'
 declare module 'vue-router' {
   interface RouteMeta {
     publica?: boolean // no requiere sesión (login)
+    libre?: boolean // con o sin sesión (enlace de activación)
     roles?: Rol[] // si se omite, cualquier rol con sesión
   }
 }
@@ -21,6 +22,7 @@ const router = createRouter({
   history: createWebHistory(import.meta.env.BASE_URL),
   routes: [
     { path: '/login', component: () => import('@/pages/LoginPage.vue'), meta: { publica: true } },
+    { path: '/activar', component: () => import('@/pages/ActivarPage.vue'), meta: { libre: true } },
     { path: '/cambiar-contrasena', component: () => import('@/pages/CambiarContrasenaPage.vue') },
     {
       path: '/',
@@ -128,6 +130,9 @@ router.beforeEach(async to => {
   const auth = useAuthStore()
   await auth.iniciar() // recupera la sesión con la cookie la primera vez
 
+  if (to.meta.libre) {
+    return true
+  }
   if (to.meta.publica) {
     return auth.autenticado ? '/' : true
   }

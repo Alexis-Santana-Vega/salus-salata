@@ -33,6 +33,51 @@ var (
 	ErrSesionInvalida     = errors.New("sesión inválida")
 )
 
+// ErrBloqueo: demasiados intentos; Minutos es cuánto falta para reintentar.
+// errors.Is(err, ErrDemasiadosIntentos) sigue siendo cierto.
+type ErrBloqueo struct{ Minutos int }
+
+func (e ErrBloqueo) Error() string        { return ErrDemasiadosIntentos.Error() }
+func (e ErrBloqueo) Is(target error) bool { return target == ErrDemasiadosIntentos }
+
+// revisarBloqueo aplica los límites por cuenta y por IP sobre la ventana
+// deslizante. Si hay bloqueo, lo audita y calcula cuándo vence: cuando el
+// intento que lo provoca sale de la ventana.
+func (a *Auth) revisarBloqueo(ctx context.Context, uid model.ID, ident string, o model.Origen, ahora time.Time) error {
+	auditoria := repository.NewAuditoria(a.db)
+	desde := ahora.Add(-VentanaIntentos)
+	porIdent, porIP, err := auditoria.FallidosDesde(ctx, ident, o.IP, desde)
+	if err != nil {
+		return err
+	}
+	if porIdent < MaxFallidosPorCuenta && porIP < MaxFallidosPorIP {
+		return nil
+	}
+	a.auditar(ctx, model.EventoLoginBloqueado, uid, ident, o)
+	vence := ahora
+	for _, l := range []struct {
+		ip           bool
+		valor        string
+		cuenta, tope int
+	}{{false, ident, porIdent, MaxFallidosPorCuenta}, {true, o.IP, porIP, MaxFallidosPorIP}} {
+		if l.cuenta < l.tope {
+			continue
+		}
+		f, err := auditoria.FallidoN(ctx, l.ip, l.valor, desde, l.cuenta-l.tope)
+		if err != nil {
+			return err
+		}
+		if v := f.Add(VentanaIntentos); v.After(vence) {
+			vence = v
+		}
+	}
+	minutos := int(vence.Sub(ahora).Minutes()) + 1 // redondeo hacia arriba
+	if minutos > int(VentanaIntentos.Minutes()) {
+		minutos = int(VentanaIntentos.Minutes())
+	}
+	return ErrBloqueo{Minutos: minutos}
+}
+
 // ErrContrasenaDebil describe por qué una contraseña no cumple la política.
 type ErrContrasenaDebil struct{ Motivo string }
 
@@ -75,16 +120,10 @@ func (a *Auth) Login(ctx context.Context, ident, contrasena string, o model.Orig
 	ident = Normalizar(ident)
 	ahora := a.ahora()
 	usuarios := repository.NewUsuarios(a.db)
-	auditoria := repository.NewAuditoria(a.db)
 
 	// 1. ¿Se superó el límite de intentos fallidos recientes?
-	porIdent, porIP, err := auditoria.FallidosDesde(ctx, ident, o.IP, ahora.Add(-VentanaIntentos))
-	if err != nil {
+	if err := a.revisarBloqueo(ctx, model.ID{}, ident, o, ahora); err != nil {
 		return nil, err
-	}
-	if porIdent >= MaxFallidosPorCuenta || porIP >= MaxFallidosPorIP {
-		a.auditar(ctx, model.EventoLoginBloqueado, model.ID{}, ident, o)
-		return nil, ErrDemasiadosIntentos
 	}
 
 	// 2. Buscar y verificar. Si no existe, se verifica contra un hash falso
@@ -244,14 +283,8 @@ func (a *Auth) CambiarContrasena(ctx context.Context, usuarioID model.ID, actual
 
 	// Mismo bloqueo que el login: con un token robado no se puede adivinar
 	// la contraseña actual a fuerza de intentos.
-	auditoria := repository.NewAuditoria(a.db)
-	porIdent, porIP, err := auditoria.FallidosDesde(ctx, u.Usuario, o.IP, ahora.Add(-VentanaIntentos))
-	if err != nil {
+	if err := a.revisarBloqueo(ctx, u.ID, u.Usuario, o, ahora); err != nil {
 		return nil, err
-	}
-	if porIdent >= MaxFallidosPorCuenta || porIP >= MaxFallidosPorIP {
-		a.auditar(ctx, model.EventoLoginBloqueado, u.ID, u.Usuario, o)
-		return nil, ErrDemasiadosIntentos
 	}
 
 	ok, err := security.VerifyPassword(actual, u.HashContrasena)
@@ -346,16 +379,16 @@ func ValidarContrasena(c, usuario, correo string) error {
 	n := utf8.RuneCountInString(c)
 	switch {
 	case n < MinLargoContrasena:
-		return ErrContrasenaDebil{Motivo: fmt.Sprintf("Usa al menos %d caracteres", MinLargoContrasena)}
+		return ErrContrasenaDebil{Motivo: fmt.Sprintf("Mínimo %d caracteres", MinLargoContrasena)}
 	case n > MaxLargoContrasena:
-		return ErrContrasenaDebil{Motivo: fmt.Sprintf("Usa como máximo %d caracteres", MaxLargoContrasena)}
+		return ErrContrasenaDebil{Motivo: fmt.Sprintf("Máximo %d caracteres", MaxLargoContrasena)}
 	case strings.TrimSpace(c) == "":
-		return ErrContrasenaDebil{Motivo: "La contraseña no puede ser solo espacios"}
+		return ErrContrasenaDebil{Motivo: "No puede ser solo espacios"}
 	}
 	baja := strings.ToLower(c)
 	if (usuario != "" && strings.Contains(baja, strings.ToLower(usuario))) ||
 		(correo != "" && strings.Contains(baja, strings.ToLower(correo))) {
-		return ErrContrasenaDebil{Motivo: "La contraseña no debe contener tu usuario ni tu correo"}
+		return ErrContrasenaDebil{Motivo: "No debe incluir usuario ni correo"}
 	}
 	return nil
 }

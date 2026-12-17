@@ -22,6 +22,15 @@ export interface Usuario {
 
 interface Sesion { accessToken: string, expiresIn: number, usuario: Usuario }
 
+// A quién pertenece un enlace de activación (antes de elegir contraseña).
+export interface DatosActivacion {
+  usuario: string
+  nombre: string
+  correo: string
+  primerAcceso: boolean
+  expiraEn: string
+}
+
 export const NOMBRE_ROL: Record<Rol, string> = {
   SYSADMIN: 'Sysadmin',
   ADMIN: 'Administrador',
@@ -83,11 +92,20 @@ export const useAuthStore = defineStore('auth', () => {
     }))
   }
 
+  // Enlace de activación (docs/09 §25): el token va en el cuerpo, nunca en la URL.
+  function consultarActivacion (t: string) {
+    return api<DatosActivacion>('/auth/activacion/consulta', { metodo: 'POST', cuerpo: { token: t }, sinRenovar: true })
+  }
+
+  async function activar (t: string, contrasena: string) {
+    guardar(await api<Sesion>('/auth/activacion', { metodo: 'POST', cuerpo: { token: t, contrasena }, sinRenovar: true }))
+  }
+
   function tieneRol (roles?: Rol[]) {
     return !roles || (!!usuario.value && roles.includes(usuario.value.rol))
   }
 
   configurarApi({ token: () => token.value, renovar })
 
-  return { token, usuario, autenticado, iniciales, login, logout, renovar, iniciar, cambiarContrasena, tieneRol }
+  return { token, usuario, autenticado, iniciales, login, logout, renovar, iniciar, cambiarContrasena, consultarActivacion, activar, tieneRol }
 })

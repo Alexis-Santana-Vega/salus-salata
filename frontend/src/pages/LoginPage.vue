@@ -30,10 +30,15 @@
 
         <v-col cols="12">
           <campo-contrasena
+            ref="inputContrasena"
             v-model="contrasenaValor"
             autocomplete="current-password"
             label="Contraseña"
+            :messages="mayusculas ? 'Bloq Mayús activado' : undefined"
             :rules="contrasena"
+            @blur="mayusculas = false"
+            @keydown="revisarMayusculas"
+            @keyup="revisarMayusculas"
           />
         </v-col>
 
@@ -54,7 +59,7 @@
 
 <script lang="ts" setup>
   import type { VForm } from 'vuetify/components'
-  import { ref } from 'vue'
+  import { nextTick, onMounted, ref } from 'vue'
   import { useRoute, useRouter } from 'vue-router'
   import { useDisplay } from 'vuetify'
   import CampoContrasena from '@/components/CampoContrasena.vue'
@@ -72,6 +77,30 @@
   const contrasenaValor = ref('')
   const cargando = ref(false)
   const error = ref('')
+  const mayusculas = ref(false)
+  const inputContrasena = ref<InstanceType<typeof CampoContrasena>>()
+
+  // Último usuario de este equipo (nunca la contraseña).
+  const CLAVE_USUARIO = 'salus.ultimoUsuario'
+
+  onMounted(async () => {
+    try {
+      usuario.value = localStorage.getItem(CLAVE_USUARIO) ?? ''
+    } catch {
+      // almacenamiento bloqueado: se escribe a mano
+    }
+    if (usuario.value) {
+      await nextTick()
+      inputContrasena.value?.$el.querySelector('input')?.focus()
+    }
+  })
+
+  function revisarMayusculas (e: KeyboardEvent) {
+    // getModifierState no existe en algunos eventos sintéticos (autocompletado).
+    if (typeof e.getModifierState === 'function') {
+      mayusculas.value = e.getModifierState('CapsLock')
+    }
+  }
 
   async function entrar () {
     error.value = ''
@@ -80,6 +109,11 @@
     cargando.value = true
     try {
       await auth.login(usuario.value, contrasenaValor.value)
+      try {
+        localStorage.setItem(CLAVE_USUARIO, usuario.value)
+      } catch {
+        // sin almacenamiento: no se recuerda
+      }
       // Solo rutas internas: evita redirigir a otro sitio con ?volver=.
       const v = route.query.volver
       const volver = typeof v === 'string' && v.startsWith('/') && !v.startsWith('//') ? v : '/'
@@ -89,7 +123,7 @@
       const fallo = await router.replace(volver)
       if (fallo) window.location.assign(volver)
     } catch (error_) {
-      error.value = error_ instanceof ApiError ? error_.mensaje : 'Algo salió mal. Intente de nuevo.'
+      error.value = error_ instanceof ApiError ? error_.mensaje : 'Algo salió mal. Reintente.'
     } finally {
       cargando.value = false
     }

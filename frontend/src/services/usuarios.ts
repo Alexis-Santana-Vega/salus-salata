@@ -1,7 +1,7 @@
 /**
  * Usuarios de la plataforma (docs/09 › Usuarios y portal Doctor). Solo el
- * Sysadmin. Al dar de alta o restablecer, el back genera una contraseña
- * temporal que se muestra una sola vez (no hay correo).
+ * Sysadmin. Al dar de alta o restablecer, el back genera un enlace de
+ * activación de un solo uso que se muestra una sola vez (no hay correo).
  */
 import type { Rol } from '@/stores/auth'
 import { api } from './api'
@@ -27,7 +27,7 @@ export interface Usuario {
   activo: boolean
   ultimoAcceso: string | null
   creadoEn: string
-  contrasenaTemporal?: string // solo en la respuesta del alta
+  activacion?: Activacion // solo en la respuesta del alta
 }
 
 export interface DatosUsuario {
@@ -38,14 +38,22 @@ export interface DatosUsuario {
   doctorId: string | null // obligatorio solo si el rol es Doctor
 }
 
+// Enlace de activación (docs/09 §25): el token sale una sola vez. La liga
+// lleva el token en el fragmento (#): el navegador no lo manda al servidor.
+export interface Activacion { token: string, expiraEn: string }
+
+export function enlaceActivacion (a: Activacion) {
+  return `${window.location.origin}/activar#${a.token}`
+}
+
 const base = crearRecurso<Usuario, DatosUsuario>('/usuarios')
 
-// El alta responde {usuario, contrasenaTemporal}: se junta en un solo objeto
-// para que useFormulario lo reciba como cualquier registro.
-export const usuarios: Recurso<Usuario, DatosUsuario> & { restablecer: (id: string) => Promise<string> } = {
+// El alta responde {usuario, activacion}: se junta en un solo objeto para que
+// useFormulario lo reciba como cualquier registro.
+export const usuarios: Recurso<Usuario, DatosUsuario> & { restablecer: (id: string) => Promise<Activacion> } = {
   ...base,
-  crear: datos => api<{ usuario: Usuario, contrasenaTemporal: string }>('/usuarios', { metodo: 'POST', cuerpo: datos })
-    .then(r => ({ ...r.usuario, contrasenaTemporal: r.contrasenaTemporal })),
-  restablecer: id => api<{ contrasenaTemporal: string }>(`/usuarios/${encodeURIComponent(id)}/restablecimiento`, { metodo: 'POST', cuerpo: {} })
-    .then(r => r.contrasenaTemporal),
+  crear: datos => api<{ usuario: Usuario, activacion: Activacion }>('/usuarios', { metodo: 'POST', cuerpo: datos })
+    .then(r => ({ ...r.usuario, activacion: r.activacion })),
+  restablecer: id => api<{ activacion: Activacion }>(`/usuarios/${encodeURIComponent(id)}/restablecimiento`, { metodo: 'POST', cuerpo: {} })
+    .then(r => r.activacion),
 }

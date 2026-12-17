@@ -60,6 +60,7 @@ const (
 	EventoLogout         = "LOGOUT"
 	EventoRefreshReuso   = "REFRESH_REUSO"
 	EventoCambioClave    = "CAMBIO_CONTRASENA"
+	EventoActivacion     = "CUENTA_ACTIVADA" // contraseña elegida con el enlace
 	// Administración de usuarios (Sysadmin): el usuario afectado va en
 	// USUARIO_ID y el usuario del Sysadmin en IDENTIFICADOR.
 	EventoUsuarioAlta       = "USUARIO_ALTA"

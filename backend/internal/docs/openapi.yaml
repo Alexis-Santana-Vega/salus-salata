@@ -149,6 +149,67 @@ paths:
         '401': { $ref: '#/components/responses/Error' }
         '422': { $ref: '#/components/responses/Error' }
 
+  /auth/activacion/consulta:
+    post:
+      tags: [Autenticación]
+      summary: Consultar a quién pertenece un enlace de activación
+      description: |
+        Público. El token va en el cuerpo, nunca en la URL. Inexistente, vencido, ya usado, mal formado o de un usuario
+        dado de baja → 410 `ENLACE_INVALIDO`, mismo mensaje en todos los casos. 10 peticiones por minuto por IP.
+      operationId: consultarActivacion
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [token]
+              properties:
+                token: { type: string, pattern: '^[0-9a-f]{64}$' }
+      responses:
+        '200':
+          description: Datos del usuario del enlace
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    properties:
+                      usuario: { type: string }
+                      nombre: { type: string }
+                      correo: { type: string }
+                      primerAcceso: { type: boolean, description: Nunca ha entrado (alta) o ya había entrado (restablecimiento) }
+                      expiraEn: { type: string, format: date-time }
+        '410': { $ref: '#/components/responses/Error' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+
+  /auth/activacion:
+    post:
+      tags: [Autenticación]
+      summary: Elegir contraseña con el enlace de activación e iniciar sesión
+      description: |
+        Público. Guarda la contraseña (mínimo 12 caracteres, sin el usuario ni el correo), marca el enlace como usado,
+        cierra las sesiones previas y abre una nueva (misma respuesta y cookie que el login). El enlace sirve una sola
+        vez: de dos envíos simultáneos solo uno gana. Enlace no válido → 410 `ENLACE_INVALIDO`.
+      operationId: activar
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [token, contrasena]
+              properties:
+                token: { type: string, pattern: '^[0-9a-f]{64}$' }
+                contrasena: { type: string, format: password, minLength: 12, maxLength: 128 }
+      responses:
+        '200': { $ref: '#/components/responses/Sesion' }
+        '410': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+
   /usuarios:
     get:
       tags: [Usuarios]
@@ -179,11 +240,11 @@ paths:
         '422': { $ref: '#/components/responses/Error' }
     post:
       tags: [Usuarios]
-      summary: Alta de usuario con contraseña temporal
+      summary: Alta de usuario con enlace de activación
       description: |
-        El sistema genera una contraseña temporal aleatoria (4 grupos de 5 caracteres legibles) que se muestra **una sola
-        vez** en esta respuesta (`Cache-Control: no-store`); solo se guarda su hash argon2id y el usuario debe cambiarla
-        al entrar. Usuario y correo se guardan en minúsculas; el usuario es único para siempre (aunque se dé de baja) y
+        El usuario queda sin contraseña válida y el sistema genera un enlace de activación de un solo uso (vigencia
+        24 h) cuyo token se muestra **una sola vez** en esta respuesta (`Cache-Control: no-store`); solo se guarda su
+        SHA-256. Con el enlace (`/activar#<token>`) el usuario elige su contraseña. Usuario y correo se guardan en minúsculas; el usuario es único para siempre (aunque se dé de baja) y
         el correo es único. `doctorId` es obligatorio con rol `DOCTOR` y prohibido en otro rol (422 en `doctorId`); el
         doctor debe estar activo (422) y sin otro usuario activo (409 en `doctorId`). Usuario o correo repetido → 409 en
         su campo.
@@ -214,7 +275,7 @@ paths:
                     type: object
                     properties:
                       usuario: { $ref: '#/components/schemas/Usuario' }
-                      contrasenaTemporal: { type: string, example: Kd7pQ-2mXwa-H9tzR-b4NcE }
+                      activacion: { $ref: '#/components/schemas/Activacion' }
         '401': { $ref: '#/components/responses/Error' }
         '403': { $ref: '#/components/responses/Error' }
         '409': { $ref: '#/components/responses/Error' }
@@ -286,16 +347,16 @@ paths:
       - $ref: '#/components/parameters/Id'
     post:
       tags: [Usuarios]
-      summary: Restablecer la contraseña (genera otra temporal)
-      description: Genera una contraseña temporal nueva (se muestra una sola vez, sin caché), obliga a cambiarla al entrar y cierra todas las sesiones del usuario. Queda en la auditoría de accesos.
+      summary: Restablecer la contraseña (genera un enlace nuevo)
+      description: La contraseña actual deja de servir en el acto, se cierran todas las sesiones del usuario y se genera un enlace de activación nuevo (los anteriores dejan de servir). El token sale una sola vez, sin caché. Queda en la auditoría de accesos.
       operationId: restablecerContrasena
       security: [{ bearer: [] }]
       responses:
         '200':
-          description: Contraseña temporal nueva
+          description: Enlace de activación nuevo
           content:
             application/json:
-              schema: { type: object, properties: { data: { type: object, properties: { contrasenaTemporal: { type: string } } } } }
+              schema: { type: object, properties: { data: { type: object, properties: { activacion: { $ref: '#/components/schemas/Activacion' } } } } }
         '404': { $ref: '#/components/responses/Error' }
 
   /procedimientos:
@@ -3065,6 +3126,12 @@ components:
         database: { type: string, example: ok }
         version: { type: string, example: 0.4.0 }
         time: { type: string, format: date-time }
+    Activacion:
+      type: object
+      description: Enlace de un solo uso para elegir contraseña. El token sale una sola vez; el front arma /activar#<token>.
+      properties:
+        token: { type: string, pattern: '^[0-9a-f]{64}$' }
+        expiraEn: { type: string, format: date-time, description: 24 h después de generarse }
     Usuario:
       type: object
       properties:
