@@ -112,9 +112,11 @@ probar "consulta por id → 200" 200 "$(cod -H "$AU" $P/$PID)"
 probar "id mal formado → 404" 404 "$(cod -H "$AU" $P/123)"
 probar "edición → 200" 200 "$(cod -X PUT -H "$AU" -H "$J" --data-binary "$(cuerpo '{"nombre":"Cirugía General y Laparoscopía"}')" $P/$PID)"
 probar "baja lógica → 204" 204 "$(cod -X DELETE -H "$AU" $P/$PID)"
-probar "dado de baja ya no se consulta → 404" 404 "$(cod -H "$AU" $P/$PID)"
+probar "dado de baja se sigue consultando con activo:false; editarlo → 404" "200 1 404" "$(cod -H "$AU" $P/$PID) $(grep -c '"activo":false' $T/r) $(cod -X PUT -H "$AU" -H "$J" -d '{"nombre":"X"}' $P/$PID)"
 probar "dado de baja sigue en la base (historial)" 1 "$(echo "SELECT COUNT(*) FROM PROCEDIMIENTO WHERE ACTIVO = FALSE;" | sql | tail -2 | head -1 | tr -d ' ')"
+probar "RA1 ?estado: activos por omisión, inactivos lo muestra, todos suma; otro valor → 422" "0 1 1 422" "$(cod -H "$AU" "$P?pageSize=100" >/dev/null; grep -c "\"id\":\"$PID\"" $T/r) $(cod -H "$AU" "$P?estado=inactivos&pageSize=100" >/dev/null; grep -c "\"id\":\"$PID\"" $T/r) $(cod -H "$AU" "$P?estado=todos&pageSize=100" >/dev/null; grep -c "\"id\":\"$PID\"" $T/r) $(cod -H "$AU" "$P?estado=x")"
 probar "el nombre de uno dado de baja se puede reusar → 201" 201 "$(cod -H "$AU" -H "$J" --data-binary "$(cuerpo '{"nombre":"Cirugía General y Laparoscopía"}')" $P)"
+probar "RA2 reactivar con su nombre ya en otro activo → 409 en nombre; id inexistente → 404" "409 1 404" "$(cod -X POST -H "$AU" $P/$PID/reactivar) $(grep -c '"field":"nombre"' $T/r) $(cod -X POST -H "$AU" $P/00000000-0000-7000-8000-000000000000/reactivar)"
 probar "sin sesión → 401" 401 "$(cod $P)"
 
 reiniciar_limites
@@ -132,7 +134,8 @@ probar "orden por puesto → 200" 200 "$(cod -H "$AU" "$TC?sort=-puesto")"
 probar "edición quita el teléfono → 200" 200 "$(cod -X PUT -H "$AU" -H "$J" -d '{"nombre":"Rodrigo","puesto":"ENFERMERIA","telefono":""}' $TC/$TID)"
 probar "el teléfono vacío queda vacío" 1 "$(grep -c '"telefono":""' $T/r)"
 probar "baja lógica → 204" 204 "$(cod -X DELETE -H "$AU" $TC/$TID)"
-probar "dado de baja → 404" 404 "$(cod -H "$AU" $TC/$TID)"
+probar "dado de baja → 200 con activo:false" "200 1" "$(cod -H "$AU" $TC/$TID) $(grep -c '"activo":false' $T/r)"
+probar "RA3 reactivar → 200 activo:true; otra vez → 409 YA_ACTIVO; baja de nuevo → 204" "200 1 409 1 204" "$(cod -X POST -H "$AU" $TC/$TID/reactivar) $(grep -c '"activo":true' $T/r) $(cod -X POST -H "$AU" $TC/$TID/reactivar) $(grep -c '"code":"YA_ACTIVO"' $T/r) $(cod -X DELETE -H "$AU" $TC/$TID)"
 reiniciar_limites
 echo "Catálogo de direcciones (C.P.)"
 probar "C.P. 42000 → 200" 200 "$(cod -H "$AU" $F/api/v1/codigos-postales/42000)"
@@ -402,7 +405,9 @@ probar "cancelar la de mañana con la Torre → 200" 200 "$(cod -X POST -H "$AU"
 probar "T1 tablero → 200 con las 3 unidades activas" "200 3" "$(cod -H "$AU" $DI/unidades) $(grep -o '"unidadId"' $T/r | wc -l | tr -d ' ')"
 probar "T2 lámpara -01 Reservado con su próxima reserva (CIR-004)" 1 "$(grep -cE "\"clave\":\"EQ-[0-9]+-01\",\"equipoId\":\"$EQL\",\"equipoClave\":\"EQ-[0-9]+\",\"equipoNombre\":\"Lampara Quirurgica\",\"posicion\":1,\"numUnidades\":2,\"estado\":\"RESERVADO\",\"hospital\":null,\"cirugiaActual\":null,\"libreDesde\":\"[^\"]+\",\"proximaReserva\":\{\"cirugiaId\":\"$CRES\",\"folio\":\"CIR-004-$AA\"" $T/r)"
 probar "T3 lámpara -02 Disponible (libre ahora, sin reserva)" 1 "$(grep -cE "\"posicion\":2,\"numUnidades\":2,\"estado\":\"DISPONIBLE\",\"hospital\":null,\"cirugiaActual\":null,\"libreDesde\":null,\"proximaReserva\":null" $T/r)"
-probar "T3/T6 Torre Disponible (la cancelada no reserva; la del 10 de dic queda como próxima)" 1 "$(grep -cE "\"equipoNombre\":\"Torre de Laparoscopia\",\"posicion\":1,\"numUnidades\":1,\"estado\":\"DISPONIBLE\",\"hospital\":null,\"cirugiaActual\":null,\"libreDesde\":null,\"proximaReserva\":\{\"cirugiaId\":\"$C1ID\",\"folio\":\"CIR-001-$AA\",\"entrega\":\"2026-12-10T12:00:00Z\",\"hospital\":\"Hospital Cirugias Pachuca\"\}" $T/r)"
+# La próxima reserva es la de CIR-001 (10 de dic) solo mientras esa fecha no haya pasado; después no hay ninguna.
+if [[ "$(date +%F)" < "2026-12-10" ]]; then PR="{\"cirugiaId\":\"$C1ID\",\"folio\":\"CIR-001-$AA\",\"entrega\":\"2026-12-10T12:00:00Z\",\"hospital\":\"Hospital Cirugias Pachuca\"}"; else PR="null"; fi
+probar "T3/T6 Torre Disponible (la cancelada no reserva; la próxima es la del 10 de dic mientras no pase)" 1 "$(grep -cE "\"equipoNombre\":\"Torre de Laparoscopia\",\"posicion\":1,\"numUnidades\":1,\"estado\":\"DISPONIBLE\",\"hospital\":null,\"cirugiaActual\":null,\"libreDesde\":null,\"proximaReserva\":$PR" $T/r)"
 probar "T4 filtro estado=RESERVADO → 1" 1 "$(cod -H "$AU" "$DI/unidades?estado=RESERVADO" >/dev/null; grep -o '"unidadId"' $T/r | wc -l | tr -d ' ')"
 probar "T4 filtro estado=DISPONIBLE → 2" 2 "$(cod -H "$AU" "$DI/unidades?estado=DISPONIBLE" >/dev/null; grep -o '"unidadId"' $T/r | wc -l | tr -d ' ')"
 probar "estado fuera de la lista → 422" 422 "$(cod -H "$AU" "$DI/unidades?estado=BORRADO")"
@@ -431,7 +436,7 @@ probar "ED1 lista de hoy: entrega pendiente con 3 elementos" 1 "$(cod -H "$AU" $
 probar "ED1 y su devolución pendiente con 2 (sin personal)" 1 "$(grep -c "\"tipo\":\"DEVOLUCION\",\"cirugiaId\":\"$XID\",[^}]*\"hora\":\"09:00\",[^}]*\"situacion\":\"PENDIENTE\",\"atrasada\":false,\"revisados\":0,\"total\":2" $T/r)"
 probar "ED3 la entrega de ayer sin confirmar sale hoy como atrasada" 1 "$(grep -c "\"tipo\":\"ENTREGA\",\"cirugiaId\":\"$YID\",[^}]*\"fecha\":\"$AYER\",\"estado\":\"PROGRAMADA\",\"situacion\":\"PENDIENTE\",\"atrasada\":true" $T/r)"
 probar "ED3 la devolución de ayer (programada) no sale hoy" 0 "$(grep -c "\"tipo\":\"DEVOLUCION\",\"cirugiaId\":\"$YID\"" $T/r)"
-probar "ED1 ordenada por fecha y hora (la atrasada primero)" 1 "$(grep -c "^{\"data\":\[{\"tipo\":\"ENTREGA\",\"cirugiaId\":\"$YID\"" $T/r)"
+probar "ED1 ordenada por fecha y hora (la atrasada de ayer antes que la de hoy)" 1 "$([ "$(grep -ob "\"cirugiaId\":\"$YID\"" $T/r | head -1 | cut -d: -f1)" -lt "$(grep -ob "\"cirugiaId\":\"$XID\"" $T/r | head -1 | cut -d: -f1)" ] && echo 1 || echo 0)"
 probar "ED2 lista de ayer: la de ayer sin marca de atrasada, sin la de hoy" "1 0" "$(cod -H "$AU" "$ED?fecha=$AYER" >/dev/null; grep -c "\"cirugiaId\":\"$YID\",[^}]*\"atrasada\":false" $T/r) $(grep -c "$XID" $T/r)"
 probar "fecha mal escrita → 422 en fecha" 1 "$(cod -H "$AU" "$ED?fecha=10-12-2026" >/dev/null; grep -c '"field":"fecha"' $T/r)"
 probar "ED16 confirmar entrega sin iniciarla → 409" 409 "$(cod -H "$AU" -H "$J" -d '{"recibe":"Ana Lopez"}' $CI/$XID/entrega/confirmacion)"
@@ -769,11 +774,12 @@ reiniciar_limites
 probar "US10 baja → 204" 204 "$(cod -X DELETE -H "$AU" $US/$UA)"
 probar "US10 sus sesiones se cierran" 401 "$(renovar admin.prueba)"
 probar "US10 ya no entra" 401 "$(entrar admin.prueba "$TA2")"
-probar "US10 dado de baja → 404 y fuera del listado" "404 0" "$(cod -H "$AU" $US/$UA) $(cod -H "$AU" "$US?pageSize=100" >/dev/null; grep -c "\"id\":\"$UA\"" $T/r)"
+probar "US10 dado de baja → 200 con activo:false y fuera del listado por omisión" "200 1 0" "$(cod -H "$AU" $US/$UA) $(grep -c '"activo":false' $T/r) $(cod -H "$AU" "$US?pageSize=100" >/dev/null; grep -c "\"id\":\"$UA\"" $T/r)"
 probar "US10 su historial se conserva (cirugía programada por él)" 1 "$(cod -H "$AU" $CI/$CUA >/dev/null; grep -c '"creadoPor":"Admin Editado"' $T/r)"
 probar "US10 sigue en la base y la auditoría registra la baja" "1 1" "$(sel "SELECT COUNT(*) FROM USUARIO WHERE ID = CHAR_TO_UUID('$UA') AND ACTIVO = FALSE;") $(sel "SELECT COUNT(*) FROM AUDITORIA_ACCESO WHERE EVENTO = 'USUARIO_BAJA' AND USUARIO_ID = CHAR_TO_UUID('$UA');")"
 probar "US10 el usuario de uno dado de baja no se reusa → 409 en usuario" 1 "$(cod -H "$AU" -H "$J" -d '{"usuario":"admin.prueba","nombre":"X","correo":"x2@mail.com","rol":"ADMIN"}' $US >/dev/null; grep -c '"field":"usuario"' $T/r)"
 probar "editar o restablecer a uno dado de baja → 404" "404 404" "$(cod -X PUT -H "$AU" -H "$J" -d '{"nombre":"X","correo":"x3@mail.com","rol":"ADMIN"}' $US/$UA) $(cod -H "$AU" -H "$J" -d '{}' $US/$UA/restablecimiento)"
+probar "RA4 reactivar usuario → 200; sus sesiones siguen cerradas; queda en la auditoría; baja de nuevo → 204" "200 1 401 1 204" "$(cod -X POST -H "$AU" $US/$UA/reactivar) $(grep -c '"activo":true' $T/r) $(renovar admin.prueba) $(sel "SELECT COUNT(*) FROM AUDITORIA_ACCESO WHERE EVENTO = 'USUARIO_REACTIVADO' AND USUARIO_ID = CHAR_TO_UUID('$UA');") $(cod -X DELETE -H "$AU" $US/$UA)"
 probar "US11 darse de baja a sí mismo → 409" 1 "$(cod -X DELETE -H "$AU" $US/$YO >/dev/null; grep -c '"code":"CONFLICT","message":"No puedes darte de baja a ti mismo"' $T/r)"
 probar "US11 quitarse el rol de Sysadmin → 409" 1 "$(cod -X PUT -H "$AU" -H "$J" -d '{"nombre":"Administrador del sistema","correo":"admin@salus.local","rol":"ADMIN"}' $US/$YO >/dev/null; grep -c '"code":"CONFLICT","message":"No puedes cambiar tu propio rol"' $T/r)"
 probar "US11/US12 el Sysadmin sigue activo y con su rol" 1 "$(sel "SELECT COUNT(*) FROM USUARIO U JOIN ROL R ON R.ID = U.ROL_ID WHERE U.ID = CHAR_TO_UUID('$YO') AND U.ACTIVO = TRUE AND R.CLAVE = 'SYSADMIN';")"
@@ -850,7 +856,7 @@ reiniciar_limites
 probar "PV5 editar → 200 con los datos nuevos" "200 1" "$(cod -X PUT -H "$AU" -H "$J" -d '{"nombre":"Insumos del Sur","surte":"INSUMO","contacto":"Pedro Ruiz Lara","telefono":"771 000 2222"}' $PR/$PI) $(grep -c '"contacto":"Pedro Ruiz Lara","telefono":"771 000 2222","correo":"","equipos":0,"insumos":1' $T/r)"
 probar "cambiar a surte=INSUMO el del norte (tiene equipo) → 422 en surte" 1 "$(cod -X PUT -H "$AU" -H "$J" -d '{"nombre":"Equipos del Norte","surte":"INSUMO"}' $PR/$PE >/dev/null; grep -c '"field":"surte","message":"Est[^"]* ligado a 1 equipo: debe surtir equipo"' $T/r)"
 probar "PV6 baja con equipo ligado → 204 (baja lógica)" 204 "$(cod -X DELETE -H "$AU" $PR/$PE)"
-probar "PV6 el equipo conserva su proveedor con nombre; el proveedor ya no se consulta ni se lista" "1 404 0" "$(cod -H "$AU" $EC/$EP >/dev/null; grep -c "\"proveedor\":{\"id\":\"$PE\",\"nombre\":\"Equipos del Norte\"}" $T/r) $(cod -H "$AU" $PR/$PE) $(cod -H "$AU" "$PR?q=norte" >/dev/null; total)"
+probar "PV6 el equipo conserva su proveedor con nombre; el proveedor se consulta (activo:false) pero no se lista por omisión" "1 200 0" "$(cod -H "$AU" $EC/$EP >/dev/null; grep -c "\"proveedor\":{\"id\":\"$PE\",\"nombre\":\"Equipos del Norte\"}" $T/r) $(cod -H "$AU" $PR/$PE) $(cod -H "$AU" "$PR?q=norte" >/dev/null; total)"
 probar "PV6 editar el equipo conservando ese proveedor inactivo → 200" "200 1" "$(cod -X PUT -H "$AU" -H "$J" -d "{\"nombre\":\"Arco en C\",\"marcaModelo\":\"Siemens\",\"cicloMax\":50,\"costoHora\":900,\"proveedorId\":\"$PE\"}" $EC/$EP) $(grep -c "\"proveedor\":{\"id\":\"$PE\"" $T/r)"
 probar "PV6 el inactivo no se elige en un alta → 422 en proveedorId" 1 "$(cod -H "$AU" -H "$J" -d "{\"nombre\":\"Arco en C 3\",\"marcaModelo\":\"Siemens\",\"cicloMax\":50,\"costoHora\":900,\"proveedorId\":\"$PE\"}" $EC >/dev/null; grep -c '"field":"proveedorId"' $T/r)"
 probar "PV6 quitarlo (sin proveedorId) → null; volver a ligarlo → 422" "1 1" "$(cod -X PUT -H "$AU" -H "$J" -d '{"nombre":"Arco en C","marcaModelo":"Siemens","cicloMax":50,"costoHora":900}' $EC/$EP >/dev/null; grep -c '"proveedor":null' $T/r) $(cod -X PUT -H "$AU" -H "$J" -d "{\"nombre\":\"Arco en C\",\"marcaModelo\":\"Siemens\",\"cicloMax\":50,\"costoHora\":900,\"proveedorId\":\"$PE\"}" $EC/$EP >/dev/null; grep -c '"field":"proveedorId"' $T/r)"
@@ -992,7 +998,7 @@ probar "editar el tipo → 200 con el nombre nuevo" "200 1" "$(cod -X PUT -H "$A
 XB="\"descripcion\":\"Gasa tipo prueba\",\"unidad\":\"PIEZA\",\"precio\":1,\"stockActual\":0,\"stockMinimo\":0"
 cod -H "$AU" -H "$J" -d "{$XB,\"tipoMaterialId\":\"$TP\"}" $IC >/dev/null; XI=$(id1)
 probar "baja del tipo con un insumo ligado → 204" 204 "$(cod -X DELETE -H "$AU" $TM/$TP)"
-probar "el insumo lo conserva con su nombre; el tipo ya no se consulta ni se lista" "1 404 0" "$(cod -H "$AU" $IC/$XI >/dev/null; grep -c "\"tipoMaterial\":{\"id\":\"$TP\",\"nombre\":\"Prueba Gasas esteriles\"}" $T/r) $(cod -H "$AU" $TM/$TP) $(cod -H "$AU" "$TM?q=prueba" >/dev/null; total)"
+probar "el insumo lo conserva con su nombre; el tipo se consulta (activo:false) pero no se lista por omisión" "1 200 0" "$(cod -H "$AU" $IC/$XI >/dev/null; grep -c "\"tipoMaterial\":{\"id\":\"$TP\",\"nombre\":\"Prueba Gasas esteriles\"}" $T/r) $(cod -H "$AU" $TM/$TP) $(cod -H "$AU" "$TM?q=prueba" >/dev/null; total)"
 probar "editar el insumo conservando el tipo inactivo → 200; un alta con él → 422 en tipoMaterialId" "200 1" "$(cod -X PUT -H "$AU" -H "$J" -d "{$XB,\"tipoMaterialId\":\"$TP\"}" $IC/$XI) $(cod -H "$AU" -H "$J" -d "{$XB,\"tipoMaterialId\":\"$TP\"}" $IC >/dev/null; grep -c '"field":"tipoMaterialId"' $T/r)"
 cod -H "$AU" -H "$J" -d '{"nombre":"Prueba Comida"}' $CG >/dev/null; CPR=$(id1)
 cod -H "$AU" -H "$J" -d "$(cir $(dia 47) 09:00 10:00 11:00 12:00 "" "" "")" $CI >/dev/null; GZ=$(id1)
@@ -1152,7 +1158,7 @@ probar "PK3 el siguiente kit es KIT-002; el listado busca por clave" "201 1" "$(
 probar "PK3 editar el nombre conserva clave y elementos" "200 1" "$(cod -X PUT -H "$AU" -H "$J" -d '{"nombre":"Instrumental laparoscopico"}' $KT/$KID) $(grep -c '"clave":"KIT-001","nombre":"Instrumental laparoscopico",[^}]*"numElementos":2' $T/r)"
 probar "PK6 baja del insumo: la plantilla y el kit lo marcan inactivo" "204 1 1" "$(cod -X DELETE -H "$AU" $IC/$PIN) $(cod -H "$AU" $P/$PPL >/dev/null; grep -c "\"insumoId\":\"$PIN\",[^}]*\"activo\":false" $T/r) $(cod -H "$AU" $KT/$KID >/dev/null; grep -c "\"insumoId\":\"$PIN\",[^}]*\"activo\":false" $T/r)"
 probar "PK6 el que ya estaba se conserva al guardar; en otro procedimiento → 422" "200 422 1" "$(cod -X PUT -H "$AU" -H "$J" -d "{\"nombre\":\"Holep Plantilla\",\"plantilla\":[$EP,$IP]}" $P/$PPL) $(cod -H "$AU" -H "$J" -d "{\"nombre\":\"Otro Plantilla\",\"plantilla\":[$IP]}" $P) $(grep -c '"field":"plantilla\[0\].insumoId"' $T/r)"
-probar "kits: baja → 204 y ya no se consulta (404); Doctor → 403; sin sesión → 401" "204 404 403 401" "$(cod -X DELETE -H "$AU" $KT/$KID) $(cod -H "$AU" $KT/$KID) $(cod -H "Authorization: Bearer $AD" $KT) $(cod $KT)"
+probar "kits: baja → 204 y se consulta con activo:false; Doctor → 403; sin sesión → 401" "204 200 403 401" "$(cod -X DELETE -H "$AU" $KT/$KID) $(cod -H "$AU" $KT/$KID) $(cod -H "Authorization: Bearer $AD" $KT) $(cod $KT)"
 
 reiniciar_limites
 echo "Ficha de hospital (FH1–FH5)"
@@ -1189,7 +1195,7 @@ probar "foto: sin archivo → 422; como JSON → 415; JSON de más de 1 MB fuera
 probar "foto: Doctor → 403 (ver, subir y ficha); sin sesión → 401" "403 403 403 401" "$(cod -H "Authorization: Bearer $AD" $FH/foto) $(cod -X PUT -H "Authorization: Bearer $AD" -F "foto=@$(arch $T/foto.png)" $FH/foto) $(cod -H "Authorization: Bearer $AD" $FH/ficha) $(cod $FH/foto)"
 probar "quitar foto → 204; luego GET foto → 404 y el hospital sin foto" "204 404 1" "$(cod -X DELETE -H "$AU" $FH/foto) $(cod -H "$AU" $FH/foto) $(cod -H "$AU" $FH >/dev/null; grep -c '"foto":null' $T/r)"
 cod -X PUT -H "$AU" -F "foto=@$(arch $T/foto.png)" $FH/foto >/dev/null
-probar "hospital dado de baja: su foto y su ficha → 404" "204 404 404" "$(cod -X DELETE -H "$AU" $FH) $(cod -H "$AU" $FH/foto) $(cod -H "$AU" $FH/ficha)"
+probar "hospital dado de baja: su foto y su ficha se siguen viendo; subir foto → 404" "204 200 200 404" "$(cod -X DELETE -H "$AU" $FH) $(cod -H "$AU" $FH/foto) $(cod -H "$AU" $FH/ficha) $(cod -X PUT -H "$AU" -F "foto=@$(arch $T/foto.png)" $FH/foto)"
 
 reiniciar_limites
 echo "Búsqueda sin acentos (BA1–BA4)"

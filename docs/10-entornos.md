@@ -55,3 +55,21 @@ Para desarrollar con recarga en caliente: levantar **pruebas** y correr `pnpm de
 3. En `.env.produccion`: `BIND_IP=0.0.0.0`, `HTTP_PORT=80`, `HTTPS_PORT=443`; en `frontend/nginx.prod.conf` la redirección a `https://$host$request_uri`.
 4. `bash scripts/entorno.sh produccion up` y `bash scripts/entorno.sh produccion probar`.
 5. Programar `respaldar` diario (cron) y copiar los respaldos fuera del servidor.
+
+## Revisar la app en el celular (USB, sin servidor ni túnel)
+La cámara solo funciona con HTTPS o `localhost`. Con `adb reverse`, el `localhost` del celular apunta a la PC y Chrome lo trata como seguro. Probado con un Xiaomi (POCO X8 Pro).
+
+**Una sola vez**
+1. `winget install --id Google.PlatformTools -e` (instala `adb`; reabrir la terminal).
+2. En el celular: Opciones de desarrollador › **Depuración USB** y, en Xiaomi, también **Depuración USB (ajustes de seguridad)** (pide cuenta Mi). Modo USB: Transferencia de archivos, con cable de datos.
+
+**Cada vez**
+1. Levantar pruebas: `bash scripts/entorno.sh pruebas up`.
+2. Front en dev **escuchando en IPv4**, desde `frontend/`: `pnpm dev --host 127.0.0.1` (si escucha solo en `[::1]`, `adb reverse` no conecta). En la PC se abre `http://127.0.0.1:3000`.
+3. Celular desbloqueado y conectado; aceptar "¿Permitir depuración USB?" (Permitir siempre).
+4. `adb devices` debe decir `device` (no `unauthorized`). Si dice `unauthorized`: `adb kill-server`, revocar autorizaciones en el celular y reconectar.
+5. `adb reverse tcp:3000 tcp:3000` (se repite si se desconecta el cable).
+6. En Chrome del celular: `http://localhost:3000`. Entrar con `qa-admin`.
+7. Captura de la pantalla del celular: `adb exec-out screencap -p > cel.png`.
+
+El proxy de Vite manda `/api` al backend de pruebas (:8080), así que solo se reenvía el 3000. Alternativa si falla el cable: túnel de Cloudflare (`cloudflared tunnel --url http://localhost:8081`, versión compilada). Producción real: `docs/13-despliegue-oracle.md`.

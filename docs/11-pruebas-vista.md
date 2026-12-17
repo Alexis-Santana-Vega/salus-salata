@@ -434,7 +434,7 @@ La cámara del celular requiere HTTPS (o `localhost`): en pruebas desde otro dis
 | ES10 | Personal | Solo check manual (no tiene código) | ✔ API |
 | EB1 | Registrar entrada con código de barras conocido | Muestra el insumo y su stock; piezas +/−; registra la entrada (método escaneo) | ✔ |
 | EB2 | Código de barras desconocido | Aviso; opción de escribirlo o elegir el insumo | ✔ API |
-| EB3 | Leer la serie de una unidad nueva en el formulario de equipo | Llena el campo serie | Pendiente (celular) |
+| EB3 | Leer la serie de una unidad nueva en el formulario de equipo | Llena el campo serie | ✔ celular 2026-12-01 (POCO X8 Pro, Chrome, `localhost:8081`): leyó `7502223705760` en "Número de serie" |
 | EB4 | Serie leída repetida | Error en el campo (como al teclearla) | Pendiente |
 | EB5 | Movimientos | La entrada guardada muestra si fue por escaneo | ✔ |
 | QR1 | Imprimir QR de una unidad | Etiqueta con QR, clave, nombre del modelo y serie | ✔ API |
@@ -491,3 +491,48 @@ Recorrido 2026-11-28 (Fases 7 y 8) con `qa-admin`, web y móvil: entrada por có
 Recorrido 2026-11-30 (Fase 9) con `qa-admin`: plantilla de "Cirugía General" que se precarga al programar, "Agregar kit" que suma piezas (3 + 2), diálogo "¿Reemplazar el material?" al volver a un procedimiento con plantilla (sin plantilla no pregunta); cirugía programada y reprogramada con su historial (fecha, ventana y cotización antes → después) y hoja de cotización imprimible; ficha del hospital con mosaicos, datos, contactos y cirugías, y "Programar cirugía aquí" que preelige el hospital; línea de tiempo del equipo con la renta en su día; reportes de diciembre (uso 1 cirugía / 5 h, por estado, económico estimado); búsqueda sin acentos (`CIRUGIA`, `angeles`, `aguayo` en cirugías, `camara`); 404 dentro del panel y aviso "Sin conexión" que se quita al volver la red. Corregido al probar: la ventana en el historial se lee "8:00 – 12:00 → 8:00 – 13:00"; el buscador de cirugías dice qué busca; el buscador global ignora acentos. Pendiente: revisión móvil de kits, ficha de hospital, línea de tiempo y reportes; subir foto desde la pantalla.
 
 Revisión móvil 2026-12-01 (375 px), sin desbordes horizontales: formulario de kit, ficha de hospital, línea de tiempo, reportes y Gastos (diálogo a pantalla completa). Corregido: teléfono con el azul del navegador (los enlaces de texto del contenido toman el color primario, en `styles/tipografia.scss`), título "Cirugías en este hospital" cortado (en móvil "Cirugías"), línea de tiempo con solo dos días visibles (52 px por día en móvil), importes partidos en las tarjetas de métricas (en móvil bajan a `text-headline-small` sin cortar) y el mes repetido en el total de Gastos.
+
+## Ajustes visuales del login (2026-12-01)
+| # | Prueba | Esperado | Estado |
+|---|---|---|---|
+| LG1 | Login en móvil (375 px) | Card centrada: mismo espacio arriba y abajo | ✔ 86 / 86 px |
+| LG2 | Subtítulo | "Ingrese sus datos para continuar." (sin "Nos alegra verle") | ✔ |
+| LG3 | Web 1440 px: ancho de la card | Más ancha que antes (886 → 1171 px) | ✔ |
+| LG4 | Web: animación del panel azul | Más grande (alto 55vh, ancho de toda la columna) | ✔ |
+| LG5 | Cambio de contraseña (mismo layout) | Mismo centrado y ancho | Pendiente |
+
+## Rediseño de shell y componentes compartidos (2026-12-01)
+| # | Prueba | Esperado | Estado |
+|---|---|---|---|
+| SH1 | Sidebar en lg o más | Fijo; el botón del header lo colapsa a iconos centrados con tooltip; las secciones con hijos llevan a su página base | Pendiente |
+| SH2 | Sidebar en tablet y móvil | Oculto; el botón lo muestra flotante | Pendiente |
+| SH3 | Header | Avatar de 40 px con iniciales más grandes; menú y buscador neutros | Pendiente |
+| SH4 | Menú de cuenta | Avatar a la izquierda; nombre y rol a la derecha | Pendiente |
+| SH5 | Buscador (Ctrl K) | Atajos suaves sin sombra; opciones de lista a 14 px; vacío "Sin resultados" | Pendiente |
+| DG1 | Diálogo de proveedor en web | Cerrar a la derecha; etiqueta del primer campo sin recortar; botones normales a la derecha | Pendiente |
+| DG2 | Diálogo de proveedor en móvil | Pantalla completa sin esquinas redondeadas; chevron de regreso; botones normales | Pendiente |
+| DG3 | Formulario de proveedor | Secciones Proveedor y Contacto; Surte como selector múltiple | Pendiente |
+| TB1 | Tabla de proveedores | Acciones con icono pequeño y tooltip; orden con chevrons; encabezados semibold | Pendiente |
+| TB2 | Pie de tabla | Filas por página a la izquierda; rango y paginación a la derecha | Pendiente |
+| EV5 | Listados sin datos o sin resultados | "Sin {plural}" / "Sin resultados" con su acción | Pendiente |
+| TS1 | Toast de éxito y de error | Fondo sólido por tipo, sombra suave | Pendiente |
+
+## Tablas y diálogos, segunda ronda (2026-12-01)
+| # | Prueba | Esperado | Estado |
+|---|---|---|---|
+| TB3 | Tabla en móvil | Diseño propio de `v-data-table` (fila apilada con título de columna), sin lista a mano ni `·` | Pendiente |
+| TB4 | Encabezados ordenables | Espacio pequeño entre título y chevron; filas sin negritas | Pendiente |
+| TB5 | Lista de "Filas por página" | Esquinas redondeadas (también selects y autocompletes) | Pendiente |
+| DG4 | Encabezado de diálogo | Botón de cerrar o regresar compacto, sin círculo gris de foco, espacio parejo a los lados | Pendiente |
+| TT1 | Tooltips | De color (error en bajas); botones de icono neutros | Pendiente |
+
+## Desactivados visibles y reactivación (2026-12-01)
+| # | Prueba | Esperado | Estado |
+|---|---|---|---|
+| IN1 | Desactivar un proveedor | Sigue en el listado con chip "Inactivo" y su fila tenue | Pendiente (backend en curso) |
+| IN2 | Filtro de estado | Todos (por omisión), Activos, Inactivos; la paginación respeta el filtro | Pendiente |
+| IN3 | Acciones de un inactivo | Solo "Reactivar" (sin Editar ni Eliminar) | Pendiente |
+| IN4 | Reactivar | Toast "Proveedor reactivado"; vuelve a Activo y se puede elegir en altas | Pendiente |
+| IN5 | Reactivar con nombre repetido entre activos | Error amigable (409), el registro sigue inactivo | Pendiente |
+| IN6 | Móvil | El chip Estado y la acción aparecen en la fila apilada de la tabla | Pendiente |
+| IN7 | Todos los catálogos | Mismo comportamiento en equipos, insumos, hospitales, doctores, técnicos, procedimientos, kits, usuarios y catálogos simples | Pendiente |
