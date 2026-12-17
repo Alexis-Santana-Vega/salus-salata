@@ -14,7 +14,7 @@
 <template>
   <v-dialog v-model="abierto" :fullscreen="completa">
     <v-card>
-      <v-card-item :class="completa ? 'ps-1 pe-4' : 'ps-4 pe-1'">
+      <v-card-item>
         <template v-if="completa" #prepend>
           <btn-icono
             aria-label="Volver"
