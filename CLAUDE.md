@@ -87,12 +87,15 @@ Cliente de base de datos del usuario: **DBeaver** (pruebas: `127.0.0.1:3050`, ba
 - **Tooltips** de color (`primary`; `error` en bajas) y botones de icono neutros; filas de tabla sin negritas.
 - **Prosa de dashboard**: directa y concisa; prohibidos los textos explicativos, los que traten al usuario como novato y las explicaciones técnicas. Sin tuteo y neutra: "* campos obligatorios", "Insumos" (no "Tus insumos"), "Reintente" (no "Intenta de nuevo"), "No se pudo cargar…" (no "No pudimos…"). Sin subtítulos ni ayudas de sección que repitan lo que ya dice el título.
 - **Celdas y fichas sin dato**: nunca un guion; usar `<dato :valor="…" vacio="Sin teléfono" />` (texto tenue). **Estado vacío**: siempre `EstadoVacio` (`sin-padding` en espacios apretados, `pagina` si reemplaza la vista); galería en `/dev/estados-vacios`. Acciones de tabla en una sola fila (`d-flex justify-end ga-2`).
-- **Botones**: `size large` ya es el default de todos (VBtn, BtnPrimario, BtnIcono…); no repetir `size`. **Alerts**: variante `outlined` (default); el icono de cada tipo sale de los alias `$info/$success/$warning/$error` en `src/plugins/icons.ts`.
+- **Botones**: el tamaño vive en los defaults (VBtn, BtnPrimario; BtnIcono y BtnAccion comparten el de las tablas); no repetir `size`.
+- **Fechas y horas**: siempre `CampoFecha` y `CampoHora` (calendario y reloj de Vuetify), nunca `type="date"`, `time` ni `datetime-local`.
+- **Renglones de lista** (elementos que se agregan): cada uno en `RenglonLista` (bloque con título y su botón de quitar). **Fotos**: `CargaFotos` (arrastrar y soltar) y `VisorFotos` (pantalla completa, girar, carrusel).
+- **Alerts**: variante `outlined` (default); el icono de cada tipo sale de los alias `$info/$success/$warning/$error` en `src/plugins/icons.ts`.
 - **Inspector de espacios** (`DevInspector.vue`, solo desarrollo): interruptor en el menú de la cuenta; pinta contenido, padding, borde y margen de todos los elementos. Usarlo para verificar los espacios antes de dar una pantalla por terminada.
 - **Usuarios de pruebas**: nunca borrar ni restablecer usuarios existentes. `prueba-integracion.sh` usa su propio `sysadmin-prueba` y solo borra lo que crea.
 - Páginas de error dentro del dashboard se pintan en el área de contenido, centradas (nunca reemplazan sidebar ni header).
 - Seguir `docs/05-guia-diseno.md`. Resumen: mobile first, Poppins, primario #0195B7 / secundario #4FB5AB, campos outlined, modo oscuro requerido, sin fondos negros, en pasteles el texto lleva el mismo tono más fuerte.
-- Botón primario sólido; secundario solo texto; de icono sin borde ni fondo. Si dispara una carga: se deshabilita, muestra spinner y dice "Cargando".
+- Botón primario sólido (`btn-primario`); secundario con contorno (`btn-secundario`); solo esos dos llevan el color del tema (texto e internos de Vuetify neutros); de icono sin borde ni fondo, siempre redondo (nunca aplastado) y del mismo tamaño que los de las tablas. Si dispara una carga: se deshabilita, muestra spinner y dice "Cargando".
 - El usuario da instrucciones de diseño al llegar al paso del front; no adelantarse.
 - **Errores al usuario siempre amigables** (toast o alerta según el caso): nunca mostrar códigos, enums, stack, `requestId` crudo ni mensajes técnicos. El front traduce cada `code` de la API a lenguaje del usuario; lo técnico queda en los logs.
 

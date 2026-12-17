@@ -552,3 +552,20 @@ Revisión móvil 2026-12-01 (375 px), sin desbordes horizontales: formulario de 
 | AC10 | Login tras 5 intentos fallidos | "Demasiados intentos. Reintente en N minutos." con los minutos reales | ✔ |
 | AC11 | Recordar usuario | Tras entrar y salir, el login trae el último usuario escrito y el foco en la contraseña | ✔ |
 | AC12 | Móvil 375 px | Login, activación y diálogo del enlace sin desbordes | ✔ |
+
+## Ajustes de interfaz: sidebar, fechas, encabezados, botones, renglones y fotos (2026-12-16)
+
+| # | Prueba | Esperado | Estado |
+|---|---|---|---|
+| UI1 | Sidebar en pantalla grande (≥ 1280 px) | Visible al entrar; el botón de menú lo colapsa a iconos (con tooltip) y lo vuelve a abrir | ✔ |
+| UI2 | Sidebar en tablet y móvil | Oculto; el botón de menú lo abre flotante y se cierra al tocar fuera | ✔ |
+| UI3 | Programar cirugía › Fecha y horario | Fecha con el calendario de Vuetify y horas con el reloj de Vuetify (AM / PM); ningún selector nativo; en md y lg los campos no se aplastan (etiquetas completas) | ✔ |
+| UI4 | Demás fechas y horas (unidades de equipo, gastos, filtros de cirugías, gastos y reportes, entregas, disponibilidad) | Mismo calendario y reloj de Vuetify; sin selectores nativos | ✔ |
+| UI5 | Listas de selects y autocompletes | Las opciones tienen espacio a los lados (no tocan el borde del menú) | ✔ |
+| UI6 | Encabezados con dos acciones (Inventario de insumos y demás) | Ambos botones visibles, separados; bajan de línea antes de esconderse | ✔ |
+| UI7 | Acciones secundarias (Registrar entrada, Cancelar, Agregar…) | Botón con contorno (outlined); el primario sigue sólido; solo esos dos llevan el color del tema (botones de texto y los del calendario, reloj y paginación quedan neutros) | ✔ |
+| UI8 | Renglones de lista (equipo e insumos al programar, plantilla y kits, contactos del hospital, unidades del equipo) | Cada renglón en su propio bloque con título ("Equipo 1"…) y su botón de quitar; se distingue qué campos son de cuál | ✔ |
+| UI9 | Botones de icono (quitar renglón y los de tablas) | Redondos, nunca aplastados; mismo tamaño que los de las tablas | ✔ |
+| UI10 | Foto del hospital (alta y edición) | Zona de arrastrar y soltar (o tocar para elegir), vista previa, tipo y tamaño validados con mensaje claro, quitar foto | ✔ |
+| UI11 | Visor de fotos (ficha del hospital) | Al tocar la foto se abre a pantalla completa con botón de girar; con varias fotos: flechas en web, deslizar en móvil y tira de miniaturas abajo | ✔ con una foto (girar, cabe completa también de lado). Varias fotos: el componente las soporta, ninguna pantalla las usa todavía |
+| UI12 | Móvil 375 px y modo oscuro | Todo lo anterior sin desbordes y legible | ✔ |

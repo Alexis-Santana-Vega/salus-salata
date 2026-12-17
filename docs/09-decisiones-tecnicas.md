@@ -382,3 +382,16 @@ Decidido por el usuario: la contraseña temporal se reemplaza por un enlace de u
 | Admin inicial | Sin cambios: entra con `INITIAL_ADMIN_PASSWORD` y debe cambiarla (`PASSWORD_CHANGE_REQUIRED`). |
 | Formularios de contraseña | Sin "Confirmar contraseña" (el ojo basta). `CampoContrasenaNueva`: el campo y su lista de requisitos en vivo (12 caracteres, sin usuario ni correo y, al cambiarla, distinta de la actual). |
 | Login | Aviso de Bloq Mayús; el último usuario se recuerda en `localStorage` (`salus.ultimoUsuario`, nunca la contraseña); el bloqueo por intentos dice cuántos minutos faltan (calculado sobre la ventana deslizante de `AUDITORIA_ACCESO`). |
+
+## 26. Ajustes de interfaz (2026-12-16, pedido del usuario)
+
+| Tema | Decisión |
+|---|---|
+| Fechas y horas | Nunca el selector nativo (`type="date"`, `time`, `datetime-local`). Fecha: `CampoFecha` (envuelve `v-date-input`, modelo `AAAA-MM-DD`). Hora: `CampoHora` (campo de solo lectura que abre `v-time-picker` en AM / PM y muestra "9:30 a. m."; modelo `HH:MM` en 24 h). Los dos llevan `:rules` como cualquier campo. |
+| Botones | Primario sólido (`btn-primario`); **secundario con contorno** (`btn-secundario`: Cancelar, Registrar entrada, Agregar…); de icono sin borde ni fondo; enlace en tablas y calendario `btn-enlace` (texto). **Solo los sólidos y los de contorno llevan el color del tema**: `VBtn` por defecto es de texto y neutro, así los internos de Vuetify (calendario, reloj, paginación) no salen en primario. `v-btn` suelto solo dentro de `v-btn-toggle`. |
+| Botones de icono | Siempre redondos (`rounded: 'circle'`), nunca aplastados: no van en columnas angostas donde `max-width: 100%` del `v-btn` los encoge. Mismo tamaño que los de las tablas (`BtnIcono` y `BtnAccion` comparten el default). |
+| Listas de selects | Las opciones llevan espacio a los lados (`listProps` en los defaults de `VSelect`, `VAutocomplete` y `VCombobox`). |
+| Encabezados | `PageHeader` acomoda sus acciones con `ga-2` y `flex-wrap`: bajan de línea antes de esconderse. Las páginas no envuelven sus botones en otro `div`. |
+| Renglones de lista | Cada renglón repetible (equipo e insumo al programar, plantilla y kits, contactos, unidades) va en `RenglonLista`: bloque con borde, título ("Equipo 1") y su botón de quitar arriba a la derecha. |
+| Fotos | `CargaFotos`: arrastrar y soltar (o tocar para elegir) con `v-file-upload`; una o varias (`multiple`), vista previa, validación de tipo y tamaño con mensaje claro. `VisorFotos`: pantalla completa con `v-window`, botón de girar, flechas solo en web (en móvil se desliza) y tira de miniaturas cuando hay varias. |
+| Sidebar | En `lg+` el drawer se muestra siempre (`permanent`, modelo forzado a visible); el botón solo alterna el rail. Antes arrancaba oculto porque el modelo empezaba en `false`. |
