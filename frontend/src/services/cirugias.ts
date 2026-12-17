@@ -18,7 +18,7 @@ export const ESTADOS = [
 export type Estado = typeof ESTADOS[number]['value']
 
 export function estado (e: string) {
-  return ESTADOS.find(x => x.value === e) ?? { value: e, title: e, color: 'text-secondary' }
+  return ESTADOS.find(x => x.value === e) ?? { value: e, title: e, color: 'surface-variant' }
 }
 
 // Referencia a un catálogo: la API puede mandar el objeto o solo el nombre.

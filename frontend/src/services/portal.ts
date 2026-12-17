@@ -44,7 +44,7 @@ export const ESTADOS_MATERIAL: { value: EstadoMaterial, title: string, color: st
 ]
 
 export function estadoMaterial (e: string) {
-  return ESTADOS_MATERIAL.find(x => x.value === e) ?? { value: e, title: e, color: 'text-secondary' }
+  return ESTADOS_MATERIAL.find(x => x.value === e) ?? { value: e, title: e, color: 'surface-variant' }
 }
 
 export interface ConceptoDoctor {

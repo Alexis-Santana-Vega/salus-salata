@@ -34,6 +34,7 @@ const claro = {
   'transito': '#4A2885',
   'text-secondary': '#4A5160',
   'text-muted': '#6B7280',
+  'muted': '#6B7280', // alias para color="text-muted": Vuetify quita el prefijo text- de la prop color
 }
 
 const oscuro = {
@@ -59,6 +60,7 @@ const oscuro = {
   'transito': '#C9B2F2',
   'text-secondary': '#B3BEC5',
   'text-muted': '#8A979F',
+  'muted': '#8A979F',
 }
 
 export default createVuetify({
@@ -108,7 +110,7 @@ export default createVuetify({
     // Botón secundario por defecto: solo texto.
     VBtn: { variant: 'text', color: 'primary', rounded: 'xl', size: 'x-large' },
     BtnPrimario: { variant: 'elevated', color: 'primary', elevation: 0, rounded: 'xl', size: 'x-large' },
-    BtnIcono: { variant: 'text', icon: true, color: 'text-secondary', rounded: 'xl', size: 'large' },
+    BtnIcono: { variant: 'text', icon: true, color: 'surface-variant', rounded: 'xl', size: 'large' },
     BtnEscanear: { variant: 'tonal', color: 'primary', rounded: 'xl', size: 'x-large', block: true, prependIcon: '$escanear' },
     BtnPeligro: { variant: 'elevated', color: 'error', elevation: 2, rounded: 'xl', size: 'x-large' },
     // Check de revisión: contorno sin marcar; la página pone variant 'flat' al marcarlo.
@@ -130,9 +132,10 @@ export default createVuetify({
 
     // Campos: siempre outlined con la etiqueta en el borde.
     VTextField: { variant: 'outlined', color: 'primary', rounded: 'xl', counter: true },
-    VSelect: { variant: 'outlined', color: 'primary', rounded: 'xl' },
-    VAutocomplete: { variant: 'outlined', color: 'primary', rounded: 'xl' },
-    VCombobox: { variant: 'outlined', color: 'primary', rounded: 'xl' },
+    // Las listas desplegables (select, autocomplete, combobox) también con esquinas redondeadas.
+    VSelect: { variant: 'outlined', color: 'primary', rounded: 'xl', menuProps: { contentClass: 'rounded-xl' } },
+    VAutocomplete: { variant: 'outlined', color: 'primary', rounded: 'xl', menuProps: { contentClass: 'rounded-xl' } },
+    VCombobox: { variant: 'outlined', color: 'primary', rounded: 'xl', menuProps: { contentClass: 'rounded-xl' } },
     // Cantidades con botones − / + a los lados (piezas, unidades).
     VNumberInput: { variant: 'outlined', color: 'primary', rounded: 'xl', controlVariant: 'split', inset: true },
     // Contador de caracteres en todo campo de texto: el tope lo da `maxlength` de
@@ -156,26 +159,34 @@ export default createVuetify({
     AlertaFormulario: { variant: 'outlined', color: 'error', icon: '$error', rounded: 'xl', class: 'mb-5' },
     // Conexión perdida (mock Estados): pastel de advertencia con el texto en el mismo tono.
     AlertaConexion: { variant: 'tonal', color: 'warning', icon: '$sinConexion', rounded: 'xl', border: false, density: 'compact' },
-    AvatarUsuario: { color: 'primary', variant: 'tonal', rounded: 'circle', size: 48 },
+    AvatarUsuario: { color: 'primary', variant: 'tonal', rounded: 'circle', size: 40 },
     VChip: { variant: 'tonal', rounded: 'xl', size: 'small' },
     // Elección con chips (procedimiento, ayudantes): el elegido en primario.
     VChipGroup: { color: 'primary', column: true, VChip: { size: 'default', filter: true } },
-    VSnackbar: { color: 'surface', elevation: 3, rounded: 'lg', location: 'top right', timeout: 4000 },
-    VDialog: { maxWidth: 560 },
+    VSnackbar: { variant: 'flat', elevation: 0, rounded: 'lg', location: 'top right', timeout: 4000 },
+    // Persistente: solo se sale con cerrar o Cancelar (el buscador lo desactiva).
+    VDialog: { maxWidth: 560, persistent: true },
 
     // Catálogos: tabla, estados vacíos, migas y paginación móvil.
-    VDataTableServer: { hover: true, itemsPerPageOptions: [10, 20, 50, 100], itemsPerPageText: 'Filas por página', firstIcon: '$first', lastIcon: '$last', showCurrentPage: false },
+    // Tablas con filas y encabezado de tamaño estándar (52 y 56 px), no los compactos del density global.
+    VDataTable: { density: 'default', hover: true },
+    VTable: { density: 'default' },
+    VDataTableServer: { density: 'default', hover: true, itemsPerPageOptions: [10, 20, 50, 100], itemsPerPageText: 'Filas por página', firstIcon: '$first', lastIcon: '$last', showCurrentPage: false },
     VEmptyState: { color: 'brand', size: 72, textWidth: 360 },
     VBreadcrumbs: { density: 'compact', color: 'primary', class: 'px-0' },
     VPagination: { density: 'comfortable', rounded: 'lg', activeColor: 'primary' },
     VFooter: { color: 'surface' },
     VSwitch: { color: 'primary', inset: true },
-    VSnackbarQueue: { color: 'surface', elevation: 3, rounded: 'lg', location: 'top right', timeout: 4000 },
+    VSnackbarQueue: { variant: 'flat', elevation: 0, rounded: 'lg', location: 'top right', timeout: 4000 },
+    // Atajos de teclado (buscador): suaves, sin sombra.
+    VHotkey: { variant: 'tonal', color: 'primary', elevation: 0 },
     VAvatar: { rounded: 'xl' },
     VMenu: { offset: 8, contentClass: 'rounded-xl' },
+    // Tooltips: en primario por defecto; la baja los pide en error (BtnAccion). Forma y texto en styles/tipografia.scss.
+    VTooltip: { color: 'primary', location: 'top' },
 
     // Navegación: drawer blanco con borde, lista anidada.
-    VNavigationDrawer: { elevation: 0, border: 'e', width: 280 },
+    VNavigationDrawer: { elevation: 0, border: 'e', width: 256, railWidth: 72 },
     VAppBar: { flat: true, border: 'b', color: 'surface', density: 'comfortable', class: 'px-4' },
     VList: { slim: true, color: 'primary', density: 'comfortable' },
     VListItem: { rounded: 'xl' },

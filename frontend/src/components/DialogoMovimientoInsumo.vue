@@ -7,118 +7,96 @@
   En móvil, a pantalla completa. Avisa con un toast y emite `hecho`.
 -->
 <template>
-  <v-dialog v-model="abierto" :fullscreen="mobile" :persistent="enviando" scrollable>
-    <v-card>
-      <v-card-item>
-        <v-card-title>{{ modo === 'entrada' ? 'Registrar entrada' : 'Ajuste de stock' }}</v-card-title>
-        <v-card-subtitle v-if="insumo" class="text-wrap">{{ `${insumo.clave} · ${insumo.descripcion} · ${stock(insumo)}` }}</v-card-subtitle>
+  <dialogo-base
+    v-model="abierto"
+    :enviando="enviando"
+    :etiqueta="modo === 'entrada' ? 'Registrar entrada' : 'Guardar ajuste'"
+    :form="idForm"
+    :subtitulo="insumo ? `${insumo.clave} · ${insumo.descripcion} · ${stock(insumo)}` : undefined"
+    :titulo="modo === 'entrada' ? 'Registrar entrada' : 'Ajuste de stock'"
+  >
 
-        <template #append>
-          <btn-icono aria-label="Cerrar" :disabled="enviando" icon="$close" @click="abierto = false" />
-        </template>
-      </v-card-item>
+    <v-form :id="idForm" ref="form" @submit.prevent="enviar">
+      <alerta-formulario v-if="error" :text="error" />
 
-      <v-card-text>
-        <v-form :id="idForm" ref="form" @submit.prevent="enviar">
-          <alerta-formulario v-if="error" :text="error" />
+      <v-row>
+        <!-- Entrada por código de barras: lector USB o teclado (Enter) o la cámara en móvil -->
+        <v-col v-if="porCodigo" cols="12">
+          <campo-escaneo
+            ref="campoCodigo"
+            v-model="datos.codigo"
+            autofocus
+            :error-messages="errores.codigo"
+            label="Código de barras"
+            :loading="buscando"
+            maxlength="64"
+            placeholder="Escanee con el lector USB o escriba el código"
+            :rules="[maximo(64), codigo]"
+            @keydown.enter.prevent="buscarCodigo(datos.codigo)"
+            @update:model-value="limpiar('codigo')"
+          >
+            <template v-if="mobile" #append-inner>
+              <btn-icono aria-label="Leer con la cámara" icon="$escanear" @click="lectorAbierto = true" />
+            </template>
+          </campo-escaneo>
+        </v-col>
 
-          <v-row>
-            <!-- Entrada por código de barras: lector USB o teclado (Enter) o la cámara en móvil -->
-            <v-col v-if="porCodigo" cols="12">
-              <campo-escaneo
-                ref="campoCodigo"
-                v-model="datos.codigo"
-                autofocus
-                :error-messages="errores.codigo"
-                label="Código de barras"
-                :loading="buscando"
-                maxlength="64"
-                placeholder="Escanee con el lector USB o escriba el código"
-                :rules="[maximo(64), codigo]"
-                @keydown.enter.prevent="buscarCodigo(datos.codigo)"
-                @update:model-value="limpiar('codigo')"
-              >
-                <template v-if="mobile" #append-inner>
-                  <btn-icono aria-label="Leer con la cámara" icon="$escanear" @click="lectorAbierto = true" />
-                </template>
-              </campo-escaneo>
-            </v-col>
+        <v-expand-transition>
+          <v-col v-if="escaneado && escaneado.id === datos.insumoId" cols="12">
+            <v-alert color="success" icon="$success" :text="stock(escaneado)" :title="`${escaneado.clave} · ${escaneado.descripcion}`" />
+          </v-col>
+        </v-expand-transition>
 
-            <v-expand-transition>
-              <v-col v-if="escaneado && escaneado.id === datos.insumoId" cols="12">
-                <v-alert color="success" icon="$success" :text="stock(escaneado)" :title="`${escaneado.clave} · ${escaneado.descripcion}`" />
-              </v-col>
-            </v-expand-transition>
+        <v-col v-if="!insumo" cols="12">
+          <v-autocomplete
+            v-model="datos.insumoId"
+            :error-messages="errores.insumoId"
+            :item-props="true"
+            :items="opciones.opciones.value"
+            label="Insumo *"
+            :loading="opciones.cargando.value"
+            no-data-text="No hay insumos con ese nombre"
+            :rules="[requerido, enLista(opciones.opciones.value)]"
+            @update:model-value="limpiar('insumoId')"
+          />
+        </v-col>
 
-            <v-col v-if="!insumo" cols="12">
-              <v-autocomplete
-                v-model="datos.insumoId"
-                :error-messages="errores.insumoId"
-                :item-props="true"
-                :items="opciones.opciones.value"
-                label="Insumo *"
-                :loading="opciones.cargando.value"
-                no-data-text="No hay insumos con ese nombre"
-                :rules="[requerido, enLista(opciones.opciones.value)]"
-                @update:model-value="limpiar('insumoId')"
-              />
-            </v-col>
+        <v-col v-if="modo === 'ajuste'" cols="12">
+          <v-btn-toggle v-model="datos.sentido" aria-label="Tipo de ajuste">
+            <v-btn prepend-icon="$agregar" value="suma">Sumar</v-btn>
+            <v-btn prepend-icon="$quitar" value="resta">Restar</v-btn>
+          </v-btn-toggle>
+        </v-col>
 
-            <v-col v-if="modo === 'ajuste'" cols="12">
-              <v-btn-toggle v-model="datos.sentido" aria-label="Tipo de ajuste">
-                <v-btn prepend-icon="$agregar" value="suma">Sumar</v-btn>
-                <v-btn prepend-icon="$quitar" value="resta">Restar</v-btn>
-              </v-btn-toggle>
-            </v-col>
+        <v-col cols="12">
+          <v-number-input
+            ref="campoCantidad"
+            v-model="datos.cantidad"
+            :autofocus="!porCodigo"
+            :error-messages="errores.cantidad"
+            label="Cantidad *"
+            :max="1_000_000"
+            :min="1"
+            :rules="[requerido, enteroEntre(1, 1_000_000)]"
+            :suffix="unidadElegida"
+            @update:model-value="limpiar('cantidad')"
+          />
+        </v-col>
 
-            <v-col cols="12">
-              <v-number-input
-                ref="campoCantidad"
-                v-model="datos.cantidad"
-                :autofocus="!porCodigo"
-                :error-messages="errores.cantidad"
-                label="Cantidad *"
-                :max="1_000_000"
-                :min="1"
-                :rules="[requerido, enteroEntre(1, 1_000_000)]"
-                :suffix="unidadElegida"
-                @update:model-value="limpiar('cantidad')"
-              />
-            </v-col>
-
-            <v-col cols="12">
-              <v-textarea
-                v-model="datos.nota"
-                auto-grow
-                :error-messages="modo === 'entrada' ? errores.nota : errores.motivo"
-                :label="modo === 'entrada' ? 'Nota' : 'Motivo *'"
-                maxlength="200"
-                rows="2"
-                :rules="modo === 'entrada' ? [maximo(200), textoGeneral] : [requerido, maximo(200), textoGeneral]"
-                @update:model-value="limpiar(modo === 'entrada' ? 'nota' : 'motivo')"
-              />
-            </v-col>
-          </v-row>
-        </v-form>
-      </v-card-text>
-
-      <v-divider />
-
-      <v-card-actions>
-        <v-spacer v-if="!mobile" />
-        <v-btn :class="{ 'flex-1-1': mobile }" :disabled="enviando" @click="abierto = false">Cancelar</v-btn>
-
-        <btn-primario
-          :class="{ 'flex-1-1': mobile }"
-          :disabled="enviando"
-          :form="idForm"
-          :loading="enviando"
-          type="submit"
-        >
-          {{ enviando ? 'Cargando' : (modo === 'entrada' ? 'Registrar entrada' : 'Guardar ajuste') }}
-        </btn-primario>
-      </v-card-actions>
-    </v-card>
+        <v-col cols="12">
+          <v-textarea
+            v-model="datos.nota"
+            auto-grow
+            :error-messages="modo === 'entrada' ? errores.nota : errores.motivo"
+            :label="modo === 'entrada' ? 'Nota' : 'Motivo *'"
+            maxlength="200"
+            rows="2"
+            :rules="modo === 'entrada' ? [maximo(200), textoGeneral] : [requerido, maximo(200), textoGeneral]"
+            @update:model-value="limpiar(modo === 'entrada' ? 'nota' : 'motivo')"
+          />
+        </v-col>
+      </v-row>
+    </v-form>
 
     <lector-codigos
       v-if="porCodigo && mobile"
@@ -133,7 +111,7 @@
         <btn-primario class="flex-1-1" @click="lectorAbierto = false">Elegir a mano</btn-primario>
       </template>
     </lector-codigos>
-  </v-dialog>
+  </dialogo-base>
 </template>
 
 <script lang="ts" setup>
@@ -141,6 +119,7 @@
   import type { VForm, VNumberInput, VTextField } from 'vuetify/components'
   import { computed, defineAsyncComponent, nextTick, reactive, ref, useId, watch } from 'vue'
   import { useDisplay } from 'vuetify'
+  import DialogoBase from '@/components/DialogoBase.vue'
   import { useOpciones } from '@/composables/useOpciones'
   import { ApiError } from '@/services/api'
   import { type Insumo, insumos, type MetodoMovimiento, nombreUnidad } from '@/services/insumos'

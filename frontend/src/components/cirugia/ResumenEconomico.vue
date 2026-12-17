@@ -12,13 +12,13 @@
     <v-list>
       <v-list-item :title="economico.tipo === 'NETA' ? 'Cotización final' : 'Cotización inicial'">
         <template #append>
-          <span class="text-body-large">{{ moneda(economico.cotizacion) }}</span>
+          <span class="text-body-medium">{{ moneda(economico.cotizacion) }}</span>
         </template>
       </v-list-item>
 
       <v-list-item title="Gastos ligados">
         <template #append>
-          <span class="text-body-large">{{ moneda(economico.gastos) }}</span>
+          <span class="text-body-medium">{{ moneda(economico.gastos) }}</span>
         </template>
       </v-list-item>
 

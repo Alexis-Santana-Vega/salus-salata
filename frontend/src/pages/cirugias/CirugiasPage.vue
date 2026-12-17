@@ -174,7 +174,7 @@
             :items-per-page="-1"
             @click:row="(_: unknown, { item }: { item: CirugiaResumen }) => router.push(`/cirugias/${item.id}`)"
           >
-            <template #[`item.folio`]="{ item }"><span class="text-title-small">{{ item.folio }}</span></template>
+            <template #[`item.folio`]="{ item }">{{ item.folio }}</template>
             <template #[`item.fecha`]="{ item }">{{ fecha(item.fecha) }}</template>
             <template #[`item.horario`]="{ item }">{{ horario(item.entrega, item.devolucion) }}</template>
             <template #[`item.procedimiento`]="{ item }">{{ nombreDe(item.procedimiento) }}</template>
@@ -184,7 +184,13 @@
             <template #[`item.total`]="{ item }">{{ moneda(item.total) }}</template>
 
             <template #[`item.acciones`]="{ item }">
-              <btn-icono :aria-label="`Abrir ${item.folio}`" icon="$abrir" :to="`/cirugias/${item.id}`" @click.stop />
+              <btn-accion
+                icono="$abrir"
+                :objeto="item.folio"
+                texto="Ver"
+                :to="`/cirugias/${item.id}`"
+                @click.stop
+              />
             </template>
           </v-data-table>
         </v-fade-transition>
@@ -211,6 +217,7 @@
   import { useRouter } from 'vue-router'
   import { useDisplay } from 'vuetify'
   import { VDialog, VMenu } from 'vuetify/components'
+  import BtnAccion from '@/components/BtnAccion.vue'
   import EstadoVacio from '@/components/EstadoVacio.vue'
   import PageHeader from '@/components/PageHeader.vue'
   import { useOpciones } from '@/composables/useOpciones'

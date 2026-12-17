@@ -5,7 +5,7 @@
 -->
 <template>
   <v-main>
-    <v-container class="fill-height">
+    <v-container class="fill-height d-flex align-center" fluid>
       <v-row align="center" justify="center">
         <v-col cols="12" lg="10" xl="8">
           <v-card class="d-flex flex-column overflow-hidden" min-height="640">
@@ -16,11 +16,11 @@
                   <v-row align-content="center" justify="center">
                     <v-col cols="10">
                       <h2 class="text-headline-large">Su equipo médico, siempre a la mano</h2>
-                      <p class="text-body-large">Cirugías, equipo e insumos en un solo lugar.</p>
+                      <p class="text-body-medium">Cirugías, equipo e insumos en un solo lugar.</p>
                     </v-col>
 
-                    <v-col cols="10">
-                      <animacion-lottie alto="40vh" src="/hospital-lottie.json" :velocidad="0.5" />
+                    <v-col cols="12">
+                      <animacion-lottie alto="55vh" src="/hospital-lottie.json" :velocidad="0.5" />
                     </v-col>
                   </v-row>
                 </v-sheet>
@@ -39,7 +39,7 @@
                           <slot />
                         </v-col>
 
-                        <v-col class="text-center text-body-small text-text-muted" cols="12">
+                        <v-col class="text-center text-body-small text-text-muted pt-6" cols="12">
                           © {{ anio }} Salus Salata. Todos los derechos reservados.
                         </v-col>
                       </v-row>

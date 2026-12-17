@@ -2,6 +2,7 @@
 <template>
   <listado-crud
     v-model:busqueda="busqueda"
+    v-model:estado="estado"
     v-model:orden="orden"
     v-model:pagina="pagina"
     v-model:por-pagina="porPagina"
@@ -14,12 +15,11 @@
     :listo="listo"
     :nuevo="{ texto: 'Nuevo kit', to: '/catalogos/kits/alta' }"
     placeholder="Buscar por clave o nombre"
-    :subtitulo="k => [k.clave, textoElementos(k.numElementos)].filter(Boolean).join(' · ')"
-    texto-vacio="Dé de alta el primero."
-    titulo-vacio="Aún no hay kits"
     :total="total"
+    vacio="kits"
     @editar="k => router.push(`/catalogos/kits/${k.id}`)"
     @eliminar="k => pedir(k)"
+    @reactivar="reactivar"
     @reintentar="cargar"
   >
     <template #[`item.numElementos`]="{ item }"><dato vacio="Sin elementos" :valor="textoElementos(item.numElementos)" /></template>
@@ -42,12 +42,14 @@
   import ListadoCrud from '@/components/ListadoCrud.vue'
   import { useBaja } from '@/composables/useBaja'
   import { useListado } from '@/composables/useListado'
+  import { useReactivar } from '@/composables/useReactivar'
   import { type Kit, kits } from '@/services/kits'
   import { textoElementos } from '@/services/plantillas'
 
   const router = useRouter()
-  const { items, total, cargando, listo, error, busqueda, pagina, porPagina, orden, hayBusqueda, cargar }
+  const { items, total, cargando, listo, error, busqueda, estado, pagina, porPagina, orden, hayBusqueda, cargar }
     = useListado(kits.listar, 'nombre')
+  const { reactivar } = useReactivar(kits.reactivar, 'Kit reactivado', cargar)
   const { abierto, eliminando, registro, pedir, confirmar }
     = useBaja<Kit>(kits.eliminar, 'Kit eliminado', cargar)
 

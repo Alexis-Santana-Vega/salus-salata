@@ -12,7 +12,7 @@
 
       <div>
         <h1 :class="mobile ? 'text-headline-small' : 'text-headline-large'">{{ info.titulo }}</h1>
-        <p class="text-body-large text-text-muted">{{ info.texto }}</p>
+        <p class="text-body-medium text-text-muted">{{ info.texto }}</p>
       </div>
 
       <div class="d-flex justify-center ga-2" :class="{ 'flex-column w-100': mobile }">

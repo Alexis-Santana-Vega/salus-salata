@@ -17,7 +17,7 @@ export const SURTE = [
 ] as const
 
 export function surte (s: string) {
-  return SURTE.find(x => x.value === s) ?? { value: s, title: s, color: 'text-secondary' }
+  return SURTE.find(x => x.value === s) ?? { value: s, title: s, color: 'surface-variant' }
 }
 
 export interface Proveedor {

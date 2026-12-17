@@ -5,148 +5,127 @@
   servicio. En móvil, a pantalla completa. Avisa con un toast y emite `hecho`.
 -->
 <template>
-  <v-dialog v-model="abierto" :fullscreen="mobile" :persistent="enviando" scrollable>
-    <v-card>
-      <v-card-item>
-        <v-card-title>{{ textos.titulo }}</v-card-title>
-        <v-card-subtitle class="text-wrap">{{ subtitulo }}</v-card-subtitle>
+  <dialogo-base
+    v-model="abierto"
+    :enviando="enviando"
+    :etiqueta="textos.boton"
+    :form="idForm"
+    :subtitulo="subtitulo"
+    :titulo="textos.titulo"
+  >
 
-        <template #append>
-          <btn-icono aria-label="Cerrar" :disabled="enviando" icon="$close" @click="abierto = false" />
+    <v-form :id="idForm" ref="form" @submit.prevent="enviar">
+      <alerta-formulario v-if="error" :text="error" />
+
+      <v-row>
+        <v-col v-if="textos.aviso" cols="12">
+          <v-alert :color="modo === 'fuera' ? 'warning' : 'info'" icon="$info" :text="textos.aviso" />
+        </v-col>
+
+        <!-- Registrar mantenimiento / purgar -->
+        <template v-if="esRegistro">
+          <v-col cols="12" md="6">
+            <v-select
+              v-if="modo === 'registrar'"
+              v-model="datos.tipo"
+              :error-messages="errores.tipo"
+              :items="tipos"
+              label="Tipo *"
+              :rules="[requerido, enLista(tipos)]"
+              @update:model-value="limpiar('tipo')"
+            />
+
+            <campo-generado v-else label="Tipo" valor="Purga" />
+          </v-col>
+
+          <v-col cols="12" md="6">
+            <v-text-field
+              v-model="datos.fecha"
+              :error-messages="errores.fecha"
+              label="Fecha *"
+              :max="hoy"
+              :rules="[requerido, fechaNoFutura(hoy)]"
+              type="date"
+              @update:model-value="limpiar('fecha')"
+            />
+          </v-col>
+
+          <v-col cols="12" md="6">
+            <v-text-field
+              v-model="datos.responsable"
+              :error-messages="errores.responsable"
+              label="Responsable / proveedor *"
+              maxlength="120"
+              :rules="[requerido, maximo(120), textoGeneral]"
+              @update:model-value="limpiar('responsable')"
+            />
+          </v-col>
+
+          <v-col cols="12" md="6">
+            <v-text-field
+              v-model="datos.costo"
+              :error-messages="errores.costo"
+              inputmode="decimal"
+              label="Costo (MXN)"
+              maxlength="13"
+              placeholder="0.00"
+              prefix="$"
+              :rules="[dinero]"
+              @update:model-value="limpiar('costo')"
+            />
+          </v-col>
+
+          <v-col cols="12">
+            <v-textarea
+              v-model="datos.notas"
+              auto-grow
+              :error-messages="errores.notas"
+              label="Notas"
+              maxlength="500"
+              rows="3"
+              :rules="[maximo(500), textoGeneral]"
+              @update:model-value="limpiar('notas')"
+            />
+          </v-col>
         </template>
-      </v-card-item>
 
-      <v-card-text>
-        <v-form :id="idForm" ref="form" @submit.prevent="enviar">
-          <alerta-formulario v-if="error" :text="error" />
+        <!-- Enviar a mantenimiento -->
+        <v-col v-if="modo === 'envio'" cols="12" md="6">
+          <v-text-field
+            v-model="datos.regresoEstimado"
+            :error-messages="errores.regresoEstimado"
+            label="Regreso estimado *"
+            :min="hoy"
+            :rules="[requerido, fechaDesde(() => hoy, 'El regreso no puede ser antes de hoy')]"
+            type="date"
+            @update:model-value="limpiar('regresoEstimado')"
+          />
+        </v-col>
 
-          <v-row>
-            <v-col v-if="textos.aviso" cols="12">
-              <v-alert :color="modo === 'fuera' ? 'warning' : 'info'" icon="$info" :text="textos.aviso" />
-            </v-col>
+        <!-- Enviar a mantenimiento (motivo opcional) y fuera de servicio (obligatorio) -->
+        <v-col v-if="!esRegistro" cols="12">
+          <v-textarea
+            v-model="datos.motivo"
+            auto-grow
+            :error-messages="errores.motivo"
+            :label="modo === 'fuera' ? 'Motivo *' : 'Motivo'"
+            maxlength="200"
+            rows="3"
+            :rules="modo === 'fuera' ? [requerido, maximo(200), textoGeneral] : [maximo(200), textoGeneral]"
+            @update:model-value="limpiar('motivo')"
+          />
+        </v-col>
+      </v-row>
+    </v-form>
 
-            <!-- Registrar mantenimiento / purgar -->
-            <template v-if="esRegistro">
-              <v-col cols="12" md="6">
-                <v-select
-                  v-if="modo === 'registrar'"
-                  v-model="datos.tipo"
-                  :error-messages="errores.tipo"
-                  :items="tipos"
-                  label="Tipo *"
-                  :rules="[requerido, enLista(tipos)]"
-                  @update:model-value="limpiar('tipo')"
-                />
-
-                <campo-generado v-else label="Tipo" valor="Purga" />
-              </v-col>
-
-              <v-col cols="12" md="6">
-                <v-text-field
-                  v-model="datos.fecha"
-                  :error-messages="errores.fecha"
-                  label="Fecha *"
-                  :max="hoy"
-                  :rules="[requerido, fechaNoFutura(hoy)]"
-                  type="date"
-                  @update:model-value="limpiar('fecha')"
-                />
-              </v-col>
-
-              <v-col cols="12" md="6">
-                <v-text-field
-                  v-model="datos.responsable"
-                  :error-messages="errores.responsable"
-                  label="Responsable / proveedor *"
-                  maxlength="120"
-                  :rules="[requerido, maximo(120), textoGeneral]"
-                  @update:model-value="limpiar('responsable')"
-                />
-              </v-col>
-
-              <v-col cols="12" md="6">
-                <v-text-field
-                  v-model="datos.costo"
-                  :error-messages="errores.costo"
-                  inputmode="decimal"
-                  label="Costo (MXN)"
-                  maxlength="13"
-                  placeholder="0.00"
-                  prefix="$"
-                  :rules="[dinero]"
-                  @update:model-value="limpiar('costo')"
-                />
-              </v-col>
-
-              <v-col cols="12">
-                <v-textarea
-                  v-model="datos.notas"
-                  auto-grow
-                  :error-messages="errores.notas"
-                  label="Notas"
-                  maxlength="500"
-                  rows="3"
-                  :rules="[maximo(500), textoGeneral]"
-                  @update:model-value="limpiar('notas')"
-                />
-              </v-col>
-            </template>
-
-            <!-- Enviar a mantenimiento -->
-            <v-col v-if="modo === 'envio'" cols="12" md="6">
-              <v-text-field
-                v-model="datos.regresoEstimado"
-                :error-messages="errores.regresoEstimado"
-                label="Regreso estimado *"
-                :min="hoy"
-                :rules="[requerido, fechaDesde(() => hoy, 'El regreso no puede ser antes de hoy')]"
-                type="date"
-                @update:model-value="limpiar('regresoEstimado')"
-              />
-            </v-col>
-
-            <!-- Enviar a mantenimiento (motivo opcional) y fuera de servicio (obligatorio) -->
-            <v-col v-if="!esRegistro" cols="12">
-              <v-textarea
-                v-model="datos.motivo"
-                auto-grow
-                :error-messages="errores.motivo"
-                :label="modo === 'fuera' ? 'Motivo *' : 'Motivo'"
-                maxlength="200"
-                rows="3"
-                :rules="modo === 'fuera' ? [requerido, maximo(200), textoGeneral] : [maximo(200), textoGeneral]"
-                @update:model-value="limpiar('motivo')"
-              />
-            </v-col>
-          </v-row>
-        </v-form>
-      </v-card-text>
-
-      <v-divider />
-
-      <v-card-actions>
-        <v-spacer v-if="!mobile" />
-        <v-btn :class="{ 'flex-1-1': mobile }" :disabled="enviando" @click="abierto = false">Cancelar</v-btn>
-
-        <btn-primario
-          :class="{ 'flex-1-1': mobile }"
-          :disabled="enviando"
-          :form="idForm"
-          :loading="enviando"
-          type="submit"
-        >
-          {{ enviando ? 'Cargando' : textos.boton }}
-        </btn-primario>
-      </v-card-actions>
-    </v-card>
-  </v-dialog>
+  </dialogo-base>
 </template>
 
 <script lang="ts" setup>
   import type { VForm } from 'vuetify/components'
   import { computed, reactive, ref, useId, watch } from 'vue'
-  import { useDisplay } from 'vuetify'
   import CampoGenerado from '@/components/CampoGenerado.vue'
+  import DialogoBase from '@/components/DialogoBase.vue'
   import { ApiError } from '@/services/api'
   import { mantenimiento, type ModoDialogo, TIPOS_MANTENIMIENTO, type UnidadFicha } from '@/services/equipos'
   import { useAvisosStore } from '@/stores/avisos'
@@ -161,7 +140,6 @@
   const emit = defineEmits<{ hecho: [] }>()
   const abierto = defineModel<boolean>({ required: true })
 
-  const { mobile } = useDisplay()
   const avisos = useAvisosStore()
   const idForm = `unidad-${useId()}`
   const form = ref<VForm>()

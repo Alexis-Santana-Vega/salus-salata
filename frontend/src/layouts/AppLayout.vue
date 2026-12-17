@@ -5,13 +5,11 @@
   <dev-inspector v-if="DevInspector" />
 
   <v-main>
-    <v-container class="fill-height align-start">
-      <div class="d-flex flex-column w-100 h-100">
-        <aviso-conexion />
+    <v-container class="d-flex flex-column h-100">
+      <aviso-conexion />
 
-        <div class="flex-grow-1">
-          <router-view />
-        </div>
+      <div class="flex-grow-1">
+        <router-view />
       </div>
     </v-container>
   </v-main>

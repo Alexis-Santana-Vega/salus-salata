@@ -33,6 +33,7 @@
     <v-col cols="12">
       <listado-crud
         v-model:busqueda="busqueda"
+        v-model:estado="estado"
         v-model:orden="orden"
         v-model:pagina="pagina"
         v-model:por-pagina="porPagina"
@@ -48,13 +49,13 @@
         :nuevo="{ texto: 'Nuevo insumo', to: '/insumos/alta' }"
         placeholder="Buscar insumo"
         :subtitulo="subtitulo"
-        texto-vacio="Dé de alta el primero."
-        titulo-vacio="Aún no hay insumos"
         :total="total"
+        vacio="insumos"
         @abrir="i => router.push(`/insumos/${i.id}`)"
         @editar="i => router.push(`/insumos/${i.id}/editar`)"
         @eliminar="i => pedir(i)"
         @limpiar="limpiarFiltros"
+        @reactivar="reactivar"
         @reintentar="cargar"
       >
         <template #filtros>
@@ -140,7 +141,7 @@
         </template>
 
         <template #[`item.clave`]="{ item }">
-          <router-link class="text-title-small text-primary" :to="`/insumos/${item.id}`" @click.stop>{{ item.clave }}</router-link>
+          <router-link class="text-primary" :to="`/insumos/${item.id}`" @click.stop>{{ item.clave }}</router-link>
         </template>
 
         <template #[`item.entradas`]="{ item }">{{ entero(item.entradas) }}</template>
@@ -249,6 +250,7 @@
   import { useBaja } from '@/composables/useBaja'
   import { useListado } from '@/composables/useListado'
   import { useOpciones } from '@/composables/useOpciones'
+  import { useReactivar } from '@/composables/useReactivar'
   import { ApiError } from '@/services/api'
   import { tiposMaterial } from '@/services/catalogosSimples'
   import {
@@ -268,8 +270,9 @@
   const vacios = (): Filtros => ({ estado: null, tipoMaterialId: null })
   const filtros = reactive<Filtros>(vacios())
 
-  const { items, total, cargando, listo, error, busqueda, pagina, porPagina, orden, hayBusqueda, cargar }
+  const { items, total, cargando, listo, error, busqueda, estado, pagina, porPagina, orden, hayBusqueda, cargar }
     = useListado(p => insumos.listarCon(p, { ...filtros }), 'clave')
+  const { reactivar } = useReactivar(insumos.reactivar, 'Insumo reactivado', cargar)
   const { abierto, eliminando, registro, pedir, confirmar }
     = useBaja<Insumo>(insumos.eliminar, 'Insumo eliminado', recargarTodo)
 

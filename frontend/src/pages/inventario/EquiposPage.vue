@@ -13,6 +13,7 @@
     <v-col cols="12">
       <listado-crud
         v-model:busqueda="busqueda"
+        v-model:estado="estado"
         v-model:orden="orden"
         v-model:pagina="pagina"
         v-model:por-pagina="porPagina"
@@ -27,13 +28,12 @@
         :listo="listo"
         :nuevo="{ texto: 'Nuevo equipo', to: '/equipos/alta' }"
         placeholder="Buscar por clave, nombre o marca"
-        :subtitulo="e => `${e.clave} · ${e.marcaModelo} · ${moneda(e.costoHora)} por hora · ${unidades(e.numUnidades)}`"
-        texto-vacio="Dé de alta el primero."
-        titulo-vacio="Aún no hay equipos"
         :total="total"
+        vacio="equipos"
         @abrir="e => router.push(`/equipos/${e.id}`)"
         @editar="e => router.push(`/equipos/${e.id}/editar`)"
         @eliminar="e => pedir(e)"
+        @reactivar="reactivar"
         @reintentar="cargar"
       >
         <template #[`item.costoHora`]="{ item }">{{ moneda(item.costoHora) }}</template>
@@ -62,13 +62,15 @@
   import PageHeader from '@/components/PageHeader.vue'
   import { useBaja } from '@/composables/useBaja'
   import { useListado } from '@/composables/useListado'
+  import { useReactivar } from '@/composables/useReactivar'
   import { type Equipo, equipos } from '@/services/equipos'
-  import { entero, moneda, unidades } from '@/utils/formato'
+  import { entero, moneda } from '@/utils/formato'
 
   const router = useRouter()
   const { mobile } = useDisplay()
-  const { items, total, cargando, listo, error, busqueda, pagina, porPagina, orden, hayBusqueda, cargar }
+  const { items, total, cargando, listo, error, busqueda, estado, pagina, porPagina, orden, hayBusqueda, cargar }
     = useListado(equipos.listar, 'clave')
+  const { reactivar } = useReactivar(equipos.reactivar, 'Equipo reactivado', cargar)
   const { abierto, eliminando, registro, pedir, confirmar }
     = useBaja<Equipo>(equipos.eliminar, 'Equipo eliminado', cargar)
 

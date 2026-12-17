@@ -90,7 +90,7 @@ const registro: Record<string, Component> = {
   collapse: ChevronUp, complete: Check, cancel: XCircle, close: X, delete: Trash2,
   clear: XCircle, success: CheckCircle2, info: Info, warning: AlertTriangle, error: AlertCircle,
   prev: ChevronLeft, next: ChevronRight, checkboxOn: SquareCheck, checkboxOff: Square,
-  checkboxIndeterminate: SquareMinus, delimiter: Circle, sortAsc: ArrowUp, sortDesc: ArrowDown,
+  checkboxIndeterminate: SquareMinus, delimiter: Circle, sortAsc: ChevronUp, sortDesc: ChevronDown,
   expand: ChevronDown, menu: Menu, subgroup: ChevronDown, dropdown: ChevronDown,
   radioOn: CircleDot, radioOff: Circle, edit: Pencil, ratingEmpty: Star, ratingFull: Star,
   ratingHalf: StarHalf, loading: Loader2, first: ChevronsLeft, last: ChevronsRight,

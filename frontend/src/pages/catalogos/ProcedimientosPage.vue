@@ -2,6 +2,7 @@
 <template>
   <listado-crud
     v-model:busqueda="busqueda"
+    v-model:estado="estado"
     v-model:orden="orden"
     v-model:pagina="pagina"
     v-model:por-pagina="porPagina"
@@ -14,12 +15,11 @@
     :listo="listo"
     :nuevo="{ texto: 'Nuevo procedimiento', to: '/catalogos/procedimientos/alta' }"
     placeholder="Buscar procedimiento"
-    :subtitulo="p => [p.duracionHoras ? `Duración típica: ${p.duracionHoras} h` : 'Sin duración típica', textoElementos(p.numElementos) || 'Sin plantilla'].join(' · ')"
-    texto-vacio="Dé de alta el primero."
-    titulo-vacio="Aún no hay procedimientos"
     :total="total"
+    vacio="procedimientos"
     @editar="p => router.push(`/catalogos/procedimientos/${p.id}`)"
     @eliminar="p => pedir(p)"
+    @reactivar="reactivar"
     @reintentar="cargar"
   >
     <template #[`item.duracionHoras`]="{ item }"><dato vacio="Sin duración" :valor="item.duracionHoras ? `${item.duracionHoras} h` : ''" /></template>
@@ -43,12 +43,14 @@
   import ListadoCrud from '@/components/ListadoCrud.vue'
   import { useBaja } from '@/composables/useBaja'
   import { useListado } from '@/composables/useListado'
+  import { useReactivar } from '@/composables/useReactivar'
   import { textoElementos } from '@/services/plantillas'
   import { type Procedimiento, procedimientos } from '@/services/procedimientos'
 
   const router = useRouter()
-  const { items, total, cargando, listo, error, busqueda, pagina, porPagina, orden, hayBusqueda, cargar }
+  const { items, total, cargando, listo, error, busqueda, estado, pagina, porPagina, orden, hayBusqueda, cargar }
     = useListado(procedimientos.listar, 'nombre')
+  const { reactivar } = useReactivar(procedimientos.reactivar, 'Procedimiento reactivado', cargar)
   const { abierto, eliminando, registro, pedir, confirmar }
     = useBaja<Procedimiento>(procedimientos.eliminar, 'Procedimiento eliminado', cargar)
 

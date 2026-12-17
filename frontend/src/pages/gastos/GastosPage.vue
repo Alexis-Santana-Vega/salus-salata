@@ -235,7 +235,7 @@
             :items-per-page="-1"
           >
             <template #[`item.folio`]="{ item }">
-              <router-link class="text-title-small text-primary" :to="`/cirugias/${item.cirugiaId}`">{{ item.folio }}</router-link>
+              <router-link class="text-primary" :to="`/cirugias/${item.cirugiaId}`">{{ item.folio }}</router-link>
             </template>
 
             <template #[`item.categoria`]="{ item }"><v-chip :text="item.categoria.nombre" /></template>
@@ -249,8 +249,15 @@
             <template #[`item.acciones`]="{ item }">
               <template v-if="aceptaGastos(item.estadoCirugia)">
                 <div class="d-flex justify-end ga-2">
-                  <btn-icono :aria-label="`Editar ${item.concepto}`" icon="$editar" @click="abrir(item)" />
-                  <btn-icono :aria-label="`Borrar ${item.concepto}`" icon="$eliminar" @click="baja.pedir(item)" />
+                  <btn-accion icono="$editar" :objeto="item.concepto" texto="Editar" @click="abrir(item)" />
+
+                  <btn-accion
+                    color="error"
+                    icono="$eliminar"
+                    :objeto="item.concepto"
+                    texto="Eliminar"
+                    @click="baja.pedir(item)"
+                  />
                 </div>
               </template>
             </template>
@@ -289,6 +296,7 @@
   import { computed, onMounted, reactive, ref, shallowRef, useId, watch } from 'vue'
   import { useDisplay } from 'vuetify'
   import { VDialog, VMenu } from 'vuetify/components'
+  import BtnAccion from '@/components/BtnAccion.vue'
   import DialogoEliminar from '@/components/DialogoEliminar.vue'
   import EstadoVacio from '@/components/EstadoVacio.vue'
   import DialogoGasto from '@/components/gastos/DialogoGasto.vue'

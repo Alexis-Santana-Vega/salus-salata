@@ -131,7 +131,7 @@
             @click:row="(_: unknown, { item }: { item: Proxima }) => router.push(`/cirugias/${item.id}`)"
           >
             <template #[`item.folio`]="{ item }">
-              <router-link class="text-title-small text-primary" :to="`/cirugias/${item.id}`" @click.stop>{{ item.folio }}</router-link>
+              <router-link class="text-primary" :to="`/cirugias/${item.id}`" @click.stop>{{ item.folio }}</router-link>
             </template>
 
             <template #[`item.ventana`]="{ item }">{{ diaCorto(item.fecha) }} · {{ horario(item.entrega, item.devolucion) }}</template>

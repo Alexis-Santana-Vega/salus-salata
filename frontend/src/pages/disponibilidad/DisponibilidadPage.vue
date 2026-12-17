@@ -208,7 +208,7 @@
                         v-for="u in m.ocupadas"
                         :key="`${u.unidadId}-${u.folio ?? u.motivo}`"
                         :append-icon="u.cirugiaId ? '$abrir' : undefined"
-                        :color="u.folio ? 'text-secondary' : 'warning'"
+                        :color="u.folio ? 'surface-variant' : 'warning'"
                         :text="`${u.clave} · ${motivoOcupada(u)}`"
                         :to="u.cirugiaId ? `/cirugias/${u.cirugiaId}` : undefined"
                       />

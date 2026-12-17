@@ -43,7 +43,7 @@ export interface DisponibilidadTecnico {
 // Estados del tablero (docs/09 › Tablero de unidades y Mantenimiento y semáforo).
 export const ESTADOS_UNIDAD = [
   { value: 'DISPONIBLE', title: 'Disponible', plural: 'Disponibles', contexto: 'en almacén', color: 'success' },
-  { value: 'RESERVADO', title: 'Reservado', plural: 'Reservados', contexto: 'salen esta semana', color: 'text-secondary' },
+  { value: 'RESERVADO', title: 'Reservado', plural: 'Reservados', contexto: 'salen esta semana', color: 'surface-variant' },
   { value: 'EN_TRANSITO', title: 'En tránsito', plural: 'En tránsito', contexto: 'rumbo al hospital', color: 'transito' },
   { value: 'EN_HOSPITAL', title: 'En hospital', plural: 'En hospital', contexto: 'en cirugía', color: 'info' },
   { value: 'MANTENIMIENTO', title: 'Mantenimiento', plural: 'Mantenimiento', contexto: 'en servicio técnico', color: 'warning' },
@@ -51,7 +51,7 @@ export const ESTADOS_UNIDAD = [
 ] as const
 
 export function estadoUnidad (e: string) {
-  return ESTADOS_UNIDAD.find(x => x.value === e) ?? { value: e, title: e, plural: e, contexto: '', color: 'text-secondary' }
+  return ESTADOS_UNIDAD.find(x => x.value === e) ?? { value: e, title: e, plural: e, contexto: '', color: 'surface-variant' }
 }
 
 export interface UnidadTablero {

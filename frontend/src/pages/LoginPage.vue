@@ -9,7 +9,7 @@
       <v-row>
         <v-col class="text-center pb-6" cols="12">
           <h1 :class="mobile ? 'text-headline-medium' : 'text-display-small'">Hola de nuevo</h1>
-          <p class="text-body-large text-text-muted">Nos alegra verle. Ingrese a su cuenta.</p>
+          <p class="text-body-medium text-text-muted">Ingrese sus datos para continuar.</p>
         </v-col>
 
         <v-expand-transition>

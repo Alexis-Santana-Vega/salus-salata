@@ -155,7 +155,7 @@
                 :items-per-page="-1"
                 @click:row="(_: Event, fila: { item: CirugiaDeHospital }) => router.push(`/cirugias/${fila.item.id}`)"
               >
-                <template #[`item.folio`]="{ item }"><span class="text-title-small">{{ item.folio }}</span></template>
+                <template #[`item.folio`]="{ item }">{{ item.folio }}</template>
                 <template #[`item.doctor`]="{ item }">{{ item.doctor.nombre }}</template>
                 <template #[`item.fecha`]="{ item }"><span class="text-no-wrap">{{ cuando(item) }}</span></template>
                 <template #[`item.equipos`]="{ item }"><dato vacio="Sin equipo" :valor="item.equipos.join(', ')" /></template>

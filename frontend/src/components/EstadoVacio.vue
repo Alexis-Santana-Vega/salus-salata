@@ -12,7 +12,7 @@
     class="d-flex flex-column align-center justify-center text-center ga-2"
     :class="{ 'pa-4': !sinPadding, 'h-100': pagina }"
   >
-    <avatar-usuario color="text-secondary" size="48">
+    <avatar-usuario color="surface-variant" size="48">
       <v-icon :icon="icon" />
     </avatar-usuario>
 

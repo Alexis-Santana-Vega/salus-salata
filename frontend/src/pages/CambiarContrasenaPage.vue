@@ -9,7 +9,7 @@
       <v-row>
         <v-col class="text-center pb-6" cols="12">
           <h1 :class="mobile ? 'text-headline-medium' : 'text-display-small'">Cambiar contraseña</h1>
-          <p class="text-body-large text-text-muted">{{ obligatorio ? 'Elija una contraseña nueva para continuar.' : 'Contraseña actual y nueva.' }}</p>
+          <p class="text-body-medium text-text-muted">{{ obligatorio ? 'Elija una contraseña nueva para continuar.' : 'Contraseña actual y nueva.' }}</p>
         </v-col>
 
         <v-expand-transition>

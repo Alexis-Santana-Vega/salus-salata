@@ -1,129 +1,116 @@
 <!--
-  Alta y edición de proveedor en diálogo (mock: Proveedores › diálogo).
-  "Surte" con dos botones de selección: Equipo médico, Insumos o ambos.
-  En móvil, a pantalla completa y con la baja (la lista solo abre la edición).
+  Alta y edición de proveedor en diálogo (mock: Proveedores › diálogo), en dos
+  secciones: Proveedor (nombre y qué surte) y Contacto (persona, teléfono y correo).
+  "Surte" es un selector múltiple: Equipo médico, Insumos o ambos.
   Avisa con un toast y emite `guardado`.
 -->
 <template>
-  <v-dialog v-model="abierto" :fullscreen="mobile" :persistent="guardando" scrollable>
-    <v-card>
-      <v-card-item>
-        <v-card-title>{{ proveedor ? 'Editar proveedor' : 'Nuevo proveedor' }}</v-card-title>
+  <dialogo-base
+    v-model="abierto"
+    :enviando="guardando"
+    etiqueta="Guardar"
+    :form="idForm"
+    :titulo="proveedor ? 'Editar proveedor' : 'Nuevo proveedor'"
+  >
+    <v-form :id="idForm" ref="form" @submit.prevent="guardar">
+      <alerta-formulario v-if="error" :text="error" />
 
-        <template #append>
-          <btn-icono aria-label="Cerrar" :disabled="guardando" icon="$close" @click="abierto = false" />
-        </template>
-      </v-card-item>
+      <v-row>
+        <v-col cols="12">
+          <h2 class="text-title-medium">Proveedor</h2>
+        </v-col>
 
-      <v-card-text>
-        <v-form :id="idForm" ref="form" @submit.prevent="guardar">
-          <alerta-formulario v-if="error" :text="error" />
+        <v-col cols="12">
+          <v-text-field
+            v-model="datos.nombre"
+            autofocus
+            :error-messages="errores.nombre"
+            label="Nombre del proveedor *"
+            maxlength="120"
+            :rules="[requerido, maximo(120), textoGeneral]"
+            @update:model-value="limpiar('nombre')"
+          />
+        </v-col>
 
-          <v-row>
-            <v-col cols="12">
-              <v-text-field
-                v-model="datos.nombre"
-                autofocus
-                :error-messages="errores.nombre"
-                label="Nombre del proveedor *"
-                maxlength="120"
-                :rules="[requerido, maximo(120), textoGeneral]"
-                @update:model-value="limpiar('nombre')"
-              />
-            </v-col>
+        <v-col cols="12">
+          <v-select
+            v-model="seleccion"
+            chips
+            :error-messages="errores.surte"
+            :items="opcionesSurte"
+            label="Surte *"
+            multiple
+            :rules="[requerido]"
+            @update:model-value="limpiar('surte')"
+          />
+        </v-col>
 
-            <v-col cols="12">
-              <v-input
-                :error-messages="errores.surte"
-                :model-value="seleccion"
-                :rules="[requerido]"
-              >
-                <div class="d-flex flex-column ga-2">
-                  <span class="text-body-small text-text-muted">Surte *</span>
+        <v-col cols="12">
+          <v-divider />
+        </v-col>
 
-                  <v-chip-group v-model="seleccion" aria-label="Surte" multiple @update:model-value="limpiar('surte')">
-                    <v-chip text="Equipo médico" value="EQUIPO" />
-                    <v-chip text="Insumos" value="INSUMO" />
-                  </v-chip-group>
-                </div>
-              </v-input>
-            </v-col>
+        <v-col cols="12">
+          <h2 class="text-title-medium">Contacto</h2>
+        </v-col>
 
-            <v-col cols="12" md="6">
-              <v-text-field
-                v-model="datos.contacto"
-                :error-messages="errores.contacto"
-                label="Contacto"
-                maxlength="120"
-                :rules="[maximo(120), nombrePersona]"
-                @update:model-value="limpiar('contacto')"
-              />
-            </v-col>
+        <v-col cols="12">
+          <v-text-field
+            v-model="datos.contacto"
+            :error-messages="errores.contacto"
+            label="Nombre del contacto"
+            maxlength="120"
+            :rules="[maximo(120), nombrePersona]"
+            @update:model-value="limpiar('contacto')"
+          />
+        </v-col>
 
-            <v-col cols="12" md="6">
-              <v-text-field
-                v-model="datos.telefono"
-                :error-messages="errores.telefono"
-                inputmode="tel"
-                label="Teléfono"
-                maxlength="20"
-                :rules="[maximo(20), telefono]"
-                type="tel"
-                @update:model-value="limpiar('telefono')"
-              />
-            </v-col>
+        <v-col cols="12" md="6">
+          <v-text-field
+            v-model="datos.telefono"
+            :error-messages="errores.telefono"
+            inputmode="tel"
+            label="Teléfono"
+            maxlength="20"
+            :rules="[maximo(20), telefono]"
+            type="tel"
+            @update:model-value="limpiar('telefono')"
+          />
+        </v-col>
 
-            <v-col cols="12">
-              <v-text-field
-                v-model="datos.correo"
-                :error-messages="errores.correo"
-                inputmode="email"
-                label="Correo"
-                maxlength="254"
-                :rules="[maximo(254), correo]"
-                type="email"
-                @update:model-value="limpiar('correo')"
-              />
-            </v-col>
-          </v-row>
-        </v-form>
-      </v-card-text>
+        <v-col cols="12" md="6">
+          <v-text-field
+            v-model="datos.correo"
+            :error-messages="errores.correo"
+            inputmode="email"
+            label="Correo"
+            maxlength="254"
+            :rules="[maximo(254), correo]"
+            type="email"
+            @update:model-value="limpiar('correo')"
+          />
+        </v-col>
+      </v-row>
+    </v-form>
 
-      <v-divider />
-
-      <v-card-actions class="flex-wrap">
-        <v-btn
-          v-if="proveedor && mobile"
-          block
-          color="error"
-          :disabled="guardando"
-          prepend-icon="$eliminar"
-          @click="emit('desactivar', proveedor)"
-        >
-          Desactivar
-        </v-btn>
-
-        <v-spacer v-if="!mobile" />
-        <v-btn :class="{ 'flex-1-1': mobile }" :disabled="guardando" @click="abierto = false">Cancelar</v-btn>
-
-        <btn-primario
-          :class="{ 'flex-1-1': mobile }"
-          :disabled="guardando"
-          :form="idForm"
-          :loading="guardando"
-          type="submit"
-        >
-          {{ guardando ? 'Cargando' : 'Guardar' }}
-        </btn-primario>
-      </v-card-actions>
-    </v-card>
-  </v-dialog>
+    <!-- Móvil: la baja se pide desde la edición (la lista solo abre el diálogo) -->
+    <template v-if="proveedor && mobile" #izquierda>
+      <v-btn
+        color="error"
+        :disabled="guardando"
+        prepend-icon="$eliminar"
+        @click="emit('desactivar', proveedor)"
+      >
+        Desactivar
+      </v-btn>
+    </template>
+  </dialogo-base>
 </template>
 
 <script lang="ts" setup>
   import type { VForm } from 'vuetify/components'
   import { reactive, ref, useId, watch } from 'vue'
   import { useDisplay } from 'vuetify'
+  import DialogoBase from '@/components/DialogoBase.vue'
   import { ApiError } from '@/services/api'
   import { aEnvio, type DatosProveedor, type Proveedor, proveedores, type Surte } from '@/services/proveedores'
   import { useAvisosStore } from '@/stores/avisos'
@@ -140,6 +127,7 @@
 
   const vacio = (): DatosProveedor => ({ nombre: '', surte: null, contacto: '', telefono: '', correo: '' })
   const datos = reactive<DatosProveedor>(vacio())
+  const opcionesSurte = [{ title: 'Equipo médico', value: 'EQUIPO' }, { title: 'Insumos', value: 'INSUMO' }]
   const seleccion = ref<string[]>([]) // EQUIPO, INSUMO o los dos (= AMBOS)
   const errores = reactive<Record<string, string[]>>({})
   const error = ref('')

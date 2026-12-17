@@ -4,7 +4,7 @@
   los equipos e insumos ligados lo conservan.
 -->
 <template>
-  <page-header titulo="Proveedores">
+  <page-header subtitulo="Gestión de proveedores de equipo médico e insumos" titulo="Proveedores">
     <template #acciones>
       <btn-primario :block="mobile" prepend-icon="$agregar" @click="abrir(null)">Nuevo proveedor</btn-primario>
     </template>
@@ -14,6 +14,7 @@
     <v-col cols="12">
       <listado-crud
         v-model:busqueda="busqueda"
+        v-model:estado="estado"
         v-model:orden="orden"
         v-model:pagina="pagina"
         v-model:por-pagina="porPagina"
@@ -26,15 +27,13 @@
         :items="items"
         :listo="listo"
         placeholder="Buscar proveedor"
-        :subtitulo="p => [surte(p.surte).title, p.contacto, p.telefono, ligados(p)].filter(Boolean).join(' · ')"
-        texto-vacio="Dé de alta el primero."
-        titulo-vacio="Aún no hay proveedores"
         :total="total"
+        vacio="proveedores"
         @editar="p => abrir(p)"
         @eliminar="p => pedir(p)"
+        @reactivar="reactivar"
         @reintentar="cargar"
       >
-        <template #[`item.nombre`]="{ item }"><span class="text-title-small">{{ item.nombre }}</span></template>
 
         <template #[`item.surte`]="{ item }">
           <v-chip :color="surte(item.surte).color" :text="surte(item.surte).title" />
@@ -70,11 +69,13 @@
   import PageHeader from '@/components/PageHeader.vue'
   import { useBaja } from '@/composables/useBaja'
   import { useListado } from '@/composables/useListado'
+  import { useReactivar } from '@/composables/useReactivar'
   import { ligados, type Proveedor, proveedores, surte } from '@/services/proveedores'
 
   const { mobile } = useDisplay()
-  const { items, total, cargando, listo, error, busqueda, pagina, porPagina, orden, hayBusqueda, cargar }
+  const { items, total, cargando, listo, error, busqueda, estado, pagina, porPagina, orden, hayBusqueda, cargar }
     = useListado(proveedores.listar, 'nombre')
+  const { reactivar } = useReactivar(proveedores.reactivar, 'Proveedor reactivado', cargar)
   const { abierto, eliminando, registro, pedir, confirmar }
     = useBaja<Proveedor>(proveedores.eliminar, 'Proveedor desactivado', cargar)
 

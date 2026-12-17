@@ -6,7 +6,7 @@
 <template>
   <btn-icono aria-label="Buscar" icon="$buscar" @click="abrir" />
 
-  <v-dialog v-model="abierto" max-width="640" scrollable>
+  <v-dialog v-model="abierto" max-width="640" :persistent="false" scrollable>
     <v-card>
       <v-card-text>
         <campo-busqueda
@@ -23,7 +23,7 @@
 
       <v-divider />
 
-      <v-sheet class="overflow-y-auto pa-4" height="360">
+      <v-sheet class="overflow-y-auto" height="360">
         <v-skeleton-loader v-if="cargando" type="list-item-two-line@3" />
 
         <estado-vacio
@@ -33,7 +33,7 @@
         />
 
         <template v-else>
-          <v-list v-for="g in grupos" :key="g.titulo">
+          <v-list v-for="g in grupos" :key="g.titulo" class="px-2 py-0">
             <v-list-subheader>{{ g.titulo }}</v-list-subheader>
 
             <v-list-item

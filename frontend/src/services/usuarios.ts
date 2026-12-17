@@ -10,11 +10,11 @@ import { crearRecurso, type Recurso } from './recursos'
 export const ROLES: { value: Rol, title: string, descripcion: string, color: string }[] = [
   { value: 'SYSADMIN', title: 'Sysadmin', descripcion: 'Toda la plataforma: usuarios, configuración y operación.', color: 'transito' },
   { value: 'ADMIN', title: 'Administrador', descripcion: 'Catálogos, programación, entregas, mantenimiento e inventario.', color: 'info' },
-  { value: 'DOCTOR', title: 'Doctor', descripcion: 'Solo consulta su agenda, su material y su cotización.', color: 'text-secondary' },
+  { value: 'DOCTOR', title: 'Doctor', descripcion: 'Solo consulta su agenda, su material y su cotización.', color: 'surface-variant' },
 ]
 
 export function rol (r: string) {
-  return ROLES.find(x => x.value === r) ?? { value: r, title: r, descripcion: '', color: 'text-secondary' }
+  return ROLES.find(x => x.value === r) ?? { value: r, title: r, descripcion: '', color: 'surface-variant' }
 }
 
 export interface Usuario {

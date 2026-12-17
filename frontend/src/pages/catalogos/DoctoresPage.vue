@@ -2,6 +2,7 @@
 <template>
   <listado-crud
     v-model:busqueda="busqueda"
+    v-model:estado="estado"
     v-model:orden="orden"
     v-model:pagina="pagina"
     v-model:por-pagina="porPagina"
@@ -14,12 +15,11 @@
     :listo="listo"
     :nuevo="{ texto: 'Nuevo doctor', to: '/catalogos/doctores/alta' }"
     placeholder="Buscar por nombre, número o correo"
-    :subtitulo="d => [d.correo, ciudad(d.direccion), d.usuario ? `Acceso: ${d.usuario.usuario}` : 'Sin acceso'].filter(Boolean).join(' · ')"
-    texto-vacio="Dé de alta el primero."
-    titulo-vacio="Aún no hay doctores"
     :total="total"
+    vacio="doctores"
     @editar="d => router.push(`/catalogos/doctores/${d.id}`)"
     @eliminar="d => pedir(d)"
+    @reactivar="reactivar"
     @reintentar="cargar"
   >
     <template #[`item.numero`]="{ item }"><dato vacio="" :valor="item.numero" /></template>
@@ -50,12 +50,14 @@
   import ListadoCrud from '@/components/ListadoCrud.vue'
   import { useBaja } from '@/composables/useBaja'
   import { useListado } from '@/composables/useListado'
+  import { useReactivar } from '@/composables/useReactivar'
   import { type Doctor, doctores } from '@/services/doctores'
   import { ciudad } from '@/utils/direccion'
 
   const router = useRouter()
-  const { items, total, cargando, listo, error, busqueda, pagina, porPagina, orden, hayBusqueda, cargar }
+  const { items, total, cargando, listo, error, busqueda, estado, pagina, porPagina, orden, hayBusqueda, cargar }
     = useListado(doctores.listar, 'nombre')
+  const { reactivar } = useReactivar(doctores.reactivar, 'Doctor reactivado', cargar)
   const { abierto, eliminando, registro, pedir, confirmar }
     = useBaja<Doctor>(doctores.eliminar, 'Doctor eliminado', cargar)
 

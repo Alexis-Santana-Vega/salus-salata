@@ -5,137 +5,116 @@
   pantalla completa. Avisa con un toast y emite `hecho`.
 -->
 <template>
-  <v-dialog v-model="abierto" :fullscreen="mobile" :persistent="enviando" scrollable>
-    <v-card>
-      <v-card-item>
-        <v-card-title>{{ gasto ? 'Editar gasto' : 'Registrar gasto' }}</v-card-title>
+  <dialogo-base
+    v-model="abierto"
+    :enviando="enviando"
+    etiqueta="Guardar gasto"
+    :form="idForm"
+    :titulo="gasto ? 'Editar gasto' : 'Registrar gasto'"
+  >
 
-        <template #append>
-          <btn-icono aria-label="Cerrar" :disabled="enviando" icon="$close" @click="abierto = false" />
-        </template>
-      </v-card-item>
+    <v-form :id="idForm" ref="form" @submit.prevent="enviar">
+      <v-expand-transition>
+        <div v-if="error">
+          <alerta-formulario :text="error" />
+        </div>
+      </v-expand-transition>
 
-      <v-card-text>
-        <v-form :id="idForm" ref="form" @submit.prevent="enviar">
-          <v-expand-transition>
-            <div v-if="error">
-              <alerta-formulario :text="error" />
-            </div>
-          </v-expand-transition>
+      <v-row>
+        <v-col cols="12" md="6">
+          <v-text-field
+            v-if="cirugiaFija"
+            :counter="false"
+            label="Cirugía"
+            :model-value="cirugiaFija"
+            readonly
+            :rules="[]"
+          />
 
-          <v-row>
-            <v-col cols="12" md="6">
-              <v-text-field
-                v-if="cirugiaFija"
-                :counter="false"
-                label="Cirugía"
-                :model-value="cirugiaFija"
-                readonly
-                :rules="[]"
-              />
+          <v-autocomplete
+            v-else
+            v-model="datos.cirugiaId"
+            v-model:search="busquedaCirugia"
+            :error-messages="errores.cirugiaId"
+            :items="cirugiasAbiertas"
+            label="Cirugía *"
+            :loading="cargandoCirugias"
+            no-data-text="Sin cirugías programadas o en entrega con ese folio"
+            :rules="[requerido, enLista(cirugiasAbiertas)]"
+            @update:model-value="limpiar('cirugiaId')"
+          />
+        </v-col>
 
-              <v-autocomplete
-                v-else
-                v-model="datos.cirugiaId"
-                v-model:search="busquedaCirugia"
-                :error-messages="errores.cirugiaId"
-                :items="cirugiasAbiertas"
-                label="Cirugía *"
-                :loading="cargandoCirugias"
-                no-data-text="Sin cirugías programadas o en entrega con ese folio"
-                :rules="[requerido, enLista(cirugiasAbiertas)]"
-                @update:model-value="limpiar('cirugiaId')"
-              />
-            </v-col>
+        <v-col cols="12" md="6">
+          <v-select
+            v-model="datos.categoriaId"
+            :error-messages="errores.categoriaId"
+            :items="categorias"
+            label="Categoría *"
+            :loading="cargandoCategorias"
+            no-data-text="Sin categorías de gasto"
+            :rules="[requerido, enLista(categorias)]"
+            @update:model-value="limpiar('categoriaId')"
+          />
+        </v-col>
 
-            <v-col cols="12" md="6">
-              <v-select
-                v-model="datos.categoriaId"
-                :error-messages="errores.categoriaId"
-                :items="categorias"
-                label="Categoría *"
-                :loading="cargandoCategorias"
-                no-data-text="Sin categorías de gasto"
-                :rules="[requerido, enLista(categorias)]"
-                @update:model-value="limpiar('categoriaId')"
-              />
-            </v-col>
+        <v-col cols="12">
+          <v-text-field
+            v-model="datos.concepto"
+            :error-messages="errores.concepto"
+            label="Concepto / proveedor *"
+            maxlength="200"
+            :rules="[requerido, maximo(200), textoGeneral]"
+            @update:model-value="limpiar('concepto')"
+          />
+        </v-col>
 
-            <v-col cols="12">
-              <v-text-field
-                v-model="datos.concepto"
-                :error-messages="errores.concepto"
-                label="Concepto / proveedor *"
-                maxlength="200"
-                :rules="[requerido, maximo(200), textoGeneral]"
-                @update:model-value="limpiar('concepto')"
-              />
-            </v-col>
+        <v-col cols="12" md="6">
+          <v-text-field
+            v-model="datos.monto"
+            :error-messages="errores.monto"
+            inputmode="decimal"
+            label="Monto (MXN) *"
+            maxlength="13"
+            placeholder="0.00"
+            prefix="$"
+            :rules="[requerido, dinero, dineroMayorACero]"
+            @update:model-value="limpiar('monto')"
+          />
+        </v-col>
 
-            <v-col cols="12" md="6">
-              <v-text-field
-                v-model="datos.monto"
-                :error-messages="errores.monto"
-                inputmode="decimal"
-                label="Monto (MXN) *"
-                maxlength="13"
-                placeholder="0.00"
-                prefix="$"
-                :rules="[requerido, dinero, dineroMayorACero]"
-                @update:model-value="limpiar('monto')"
-              />
-            </v-col>
+        <v-col cols="12" md="6">
+          <v-text-field
+            v-model="datos.fecha"
+            :error-messages="errores.fecha"
+            label="Fecha *"
+            :rules="[requerido]"
+            type="date"
+            @update:model-value="limpiar('fecha')"
+          />
+        </v-col>
 
-            <v-col cols="12" md="6">
-              <v-text-field
-                v-model="datos.fecha"
-                :error-messages="errores.fecha"
-                label="Fecha *"
-                :rules="[requerido]"
-                type="date"
-                @update:model-value="limpiar('fecha')"
-              />
-            </v-col>
+        <v-col cols="12">
+          <v-switch
+            v-model="datos.cobrable"
+            :error-messages="errores.cobrable"
+            hint="El monto se suma a la cotización de la cirugía."
+            label="Cobrar en la cotización"
+            persistent-hint
+            :rules="[]"
+          />
+        </v-col>
+      </v-row>
+    </v-form>
 
-            <v-col cols="12">
-              <v-switch
-                v-model="datos.cobrable"
-                :error-messages="errores.cobrable"
-                hint="El monto se suma a la cotización de la cirugía."
-                label="Cobrar en la cotización"
-                persistent-hint
-                :rules="[]"
-              />
-            </v-col>
-          </v-row>
-        </v-form>
-      </v-card-text>
-
-      <v-divider />
-
-      <v-card-actions>
-        <v-spacer v-if="!mobile" />
-        <v-btn :class="{ 'flex-1-1': mobile }" :disabled="enviando" @click="abierto = false">Cancelar</v-btn>
-
-        <btn-primario
-          :class="{ 'flex-1-1': mobile }"
-          :disabled="enviando"
-          :form="idForm"
-          :loading="enviando"
-          type="submit"
-        >
-          {{ enviando ? 'Cargando' : 'Guardar gasto' }}
-        </btn-primario>
-      </v-card-actions>
-    </v-card>
-  </v-dialog>
+  </dialogo-base>
 </template>
 
 <script lang="ts" setup>
   import type { Opcion } from '@/composables/useOpciones'
   import type { VForm } from 'vuetify/components'
   import { computed, reactive, ref, shallowRef, useId, watch } from 'vue'
-  import { useDisplay } from 'vuetify'
+  import DialogoBase from '@/components/DialogoBase.vue'
   import { ApiError } from '@/services/api'
   import { cirugias, nombreDe } from '@/services/cirugias'
   import { type Gasto, gastos } from '@/services/gastos'
@@ -152,7 +131,6 @@
   const emit = defineEmits<{ hecho: [] }>()
   const abierto = defineModel<boolean>({ required: true })
 
-  const { mobile } = useDisplay()
   const avisos = useAvisosStore()
   const idForm = `gasto-${useId()}`
   const form = ref<VForm>()

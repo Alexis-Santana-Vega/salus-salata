@@ -20,7 +20,6 @@ input, textarea, select {
 // Sidebar: un nivel menos que el texto base, peso normal, una sola línea.
 .v-navigation-drawer {
   .v-list-item-title {
-    font-size: .875rem;
     font-weight: 400;
     white-space: nowrap;
     overflow: visible;
@@ -30,11 +29,6 @@ input, textarea, select {
   .v-list-subheader {
     font-weight: 500;
   }
-}
-
-// Menús (cuenta): texto de 14 px.
-.v-menu .v-list-item-title {
-  font-size: .875rem;
 }
 
 // Migas: semibold.
@@ -66,4 +60,48 @@ h1, h2, h3, h4, h5, h6, p {
   &:hover {
     text-decoration: underline;
   }
+}
+
+// Título de toda opción de lista (sidebar, menús, buscador): text-body-medium.
+.v-list-item-title {
+  font-size: .875rem;
+  line-height: 1.25rem;
+}
+
+// Tablas: texto de 14 px y encabezados semibold, en el color del texto.
+.v-data-table,
+.v-table {
+  font-size: .875rem;
+
+  th,
+  .v-data-table__th {
+    font-weight: 600;
+    color: rgb(var(--v-theme-on-surface));
+  }
+}
+
+// Diálogos a pantalla completa (móvil): sin esquinas redondeadas ni borde,
+// para que tapen toda la vista. Fuera de pantalla completa conservan el radio de VCard.
+.v-dialog--fullscreen > .v-overlay__content > .v-card {
+  border-radius: 0;
+  border: 0;
+}
+
+// Toasts: sombra suave y limpia en lugar de la elevación por defecto.
+.v-snackbar__wrapper {
+  box-shadow: 0 8px 24px rgba(0, 0, 0, .16);
+}
+
+// Tooltips: text-body-small semibold y esquinas redondeadas; el color lo da la prop `color`.
+.v-tooltip > .v-overlay__content {
+  font-size: .75rem;
+  font-weight: 600;
+  line-height: 1.5;
+  border-radius: 8px;
+  padding: 4px 12px;
+}
+
+// Encabezados de tabla ordenables: un pequeño espacio entre el título y el chevron.
+.v-data-table-header__content {
+  gap: 4px;
 }

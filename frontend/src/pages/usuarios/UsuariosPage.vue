@@ -8,6 +8,7 @@
 
   <listado-crud
     v-model:busqueda="busqueda"
+    v-model:estado="estado"
     v-model:orden="orden"
     v-model:pagina="pagina"
     v-model:por-pagina="porPagina"
@@ -20,12 +21,11 @@
     :listo="listo"
     :nuevo="{ texto: 'Nuevo usuario', to: '/usuarios/alta' }"
     placeholder="Buscar por usuario, nombre o correo"
-    :subtitulo="u => [u.usuario, rol(u.rol).title, u.doctor?.nombre].filter(Boolean).join(' · ')"
-    texto-vacio="Dé de alta el primero."
-    titulo-vacio="Aún no hay usuarios"
     :total="total"
+    vacio="usuarios"
     @editar="u => router.push(`/usuarios/${u.id}`)"
     @eliminar="u => pedir(u)"
+    @reactivar="reactivar"
     @reintentar="cargar"
   >
     <template #[`item.rol`]="{ item }">
@@ -55,13 +55,15 @@
   import PageHeader from '@/components/PageHeader.vue'
   import { useBaja } from '@/composables/useBaja'
   import { useListado } from '@/composables/useListado'
+  import { useReactivar } from '@/composables/useReactivar'
   import { rol, type Usuario, usuarios } from '@/services/usuarios'
   import { fechaHora } from '@/utils/formato'
 
   const router = useRouter()
   const { mobile } = useDisplay()
-  const { items, total, cargando, listo, error, busqueda, pagina, porPagina, orden, hayBusqueda, cargar }
+  const { items, total, cargando, listo, error, busqueda, estado, pagina, porPagina, orden, hayBusqueda, cargar }
     = useListado(usuarios.listar, 'nombre')
+  const { reactivar } = useReactivar(usuarios.reactivar, 'Usuario reactivado', cargar)
   const { abierto, eliminando, registro, pedir, confirmar }
     = useBaja<Usuario>(usuarios.eliminar, 'Usuario eliminado', cargar)
 

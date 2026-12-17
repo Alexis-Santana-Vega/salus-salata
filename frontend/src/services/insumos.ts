@@ -24,7 +24,7 @@ export const ESTADOS_STOCK = [
 ] as const
 
 export function estadoStock (e: string) {
-  return ESTADOS_STOCK.find(x => x.value === e) ?? { value: e, title: e, color: 'text-secondary' }
+  return ESTADOS_STOCK.find(x => x.value === e) ?? { value: e, title: e, color: 'surface-variant' }
 }
 
 // Registro de catálogo dentro de otro (si se dio de baja, conserva su nombre).
@@ -90,7 +90,9 @@ const base = crearRecurso<Insumo, DatosInsumo>(ruta)
 
 function listarCon (p: ParametrosListado, f: FiltrosInsumos = {}): Promise<Pagina<Insumo>> {
   const qs = new URLSearchParams({ page: String(p.page), pageSize: String(p.pageSize) })
-  for (const [k, v] of Object.entries({ q: p.q, sort: p.sort, ...f })) {
+  // `estado` del API es el de la baja (activos, inactivos, todos); el filtro de stock (SIN, BAJO, OK) va en `stock`.
+  const { estado: stock, ...resto } = f
+  for (const [k, v] of Object.entries({ q: p.q, sort: p.sort, estado: p.estado, stock, ...resto })) {
     if (typeof v === 'string' && v !== '') {
       qs.set(k, v)
     }

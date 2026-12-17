@@ -2,7 +2,7 @@
 <template>
   <v-app-bar>
     <template #prepend>
-      <btn-icono aria-label="Abrir menú" icon="$menu" @click="app.drawer = !app.drawer" />
+      <btn-icono aria-label="Menú" icon="$menu" @click="alternarMenu" />
     </template>
 
     <v-app-bar-title v-if="mobile">
@@ -19,65 +19,51 @@
         <v-menu>
           <template #activator="{ props }">
             <avatar-usuario v-bind="props" aria-label="Cuenta" tag="button">
-              <span class="text-title-small">{{ auth.iniciales }}</span>
+              <span class="text-title-medium">{{ auth.iniciales }}</span>
             </avatar-usuario>
           </template>
 
           <v-card min-width="320">
-            <v-card-text class="d-flex flex-column align-center text-center ga-2">
-              <avatar-usuario size="56">
-                <span class="text-title-large">{{ auth.iniciales }}</span>
-              </avatar-usuario>
-
-              <p class="text-title-small">{{ auth.usuario?.nombre }}</p>
-
-              <v-chip color="primary" size="x-small">{{ auth.usuario ? NOMBRE_ROL[auth.usuario.rol] : '' }}</v-chip>
-            </v-card-text>
-
-            <v-divider />
-
+            <!-- Cuenta: avatar a la izquierda; nombre y rol a la derecha -->
             <v-list>
-              <v-list-item v-if="esDoctor" prepend-icon="$usuario" title="Mi perfil" to="/mi/perfil" />
-
               <v-list-item
-                :prepend-icon="app.esOscuro() ? '$modoOscuro' : '$modoClaro'"
-                title="Modo oscuro"
-                @click="app.alternarTema()"
+                :subtitle="auth.usuario ? NOMBRE_ROL[auth.usuario.rol] : ''"
+                :title="auth.usuario?.nombre"
               >
-                <template #append>
-                  <v-switch
-                    aria-label="Modo oscuro"
-                    hide-details
-                    :model-value="app.esOscuro()"
-                    @click.stop
-                    @update:model-value="app.alternarTema()"
-                  />
-                </template>
-              </v-list-item>
-
-              <!-- Solo desarrollo: muestra los límites de todos los elementos -->
-              <v-list-item
-                v-if="dev"
-                prepend-icon="$inspector"
-                title="Inspector"
-                @click="app.inspector = !app.inspector"
-              >
-                <template #append>
-                  <v-switch
-                    v-model="app.inspector"
-                    aria-label="Inspector de espacios"
-                    hide-details
-                    @click.stop
-                  />
+                <template #prepend>
+                  <avatar-usuario>
+                    <span class="text-title-medium">{{ auth.iniciales }}</span>
+                  </avatar-usuario>
                 </template>
               </v-list-item>
             </v-list>
 
             <v-divider />
 
-            <v-card-text>
-              <btn-primario block prepend-icon="$salir" @click="salir">Cerrar sesión</btn-primario>
-            </v-card-text>
+            <!-- Opciones compactas: cada una es una acción (sin interruptores), con su texto en la acción que hará -->
+            <v-list density="compact">
+              <v-list-item v-if="esDoctor" prepend-icon="$usuario" title="Mi perfil" to="/mi/perfil" />
+
+              <v-list-item
+                :prepend-icon="app.esOscuro() ? '$modoClaro' : '$modoOscuro'"
+                :title="app.esOscuro() ? 'Modo claro' : 'Modo oscuro'"
+                @click="app.alternarTema()"
+              />
+
+              <!-- Solo desarrollo: muestra los límites de todos los elementos -->
+              <v-list-item
+                v-if="dev"
+                prepend-icon="$inspector"
+                :title="app.inspector ? 'Ocultar inspector' : 'Mostrar inspector'"
+                @click="app.inspector = !app.inspector"
+              />
+            </v-list>
+
+            <v-divider />
+
+            <v-list density="compact">
+              <v-list-item prepend-icon="$salir" title="Cerrar sesión" @click="salir" />
+            </v-list>
           </v-card>
         </v-menu>
       </div>
@@ -95,12 +81,18 @@
   import { NOMBRE_ROL, useAuthStore } from '@/stores/auth'
 
   const app = useAppStore()
-  const { mobile } = useDisplay()
+  const { mobile, lgAndUp } = useDisplay()
   const dev = import.meta.env.DEV
 
   const auth = useAuthStore()
   const esDoctor = computed(() => auth.tieneRol(['DOCTOR']))
   const router = useRouter()
+
+  // lg o más: colapsa el sidebar a iconos; menor: lo muestra u oculta (flotante).
+  function alternarMenu () {
+    if (lgAndUp.value) app.rail = !app.rail
+    else app.drawer = !app.drawer
+  }
 
   async function salir () {
     await auth.logout()

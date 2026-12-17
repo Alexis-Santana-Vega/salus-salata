@@ -1,35 +1,25 @@
 <!--
-  Confirmación de baja (guía 05 › Eliminar): icono en pastel rojo, texto que
-  explica la consecuencia, Cancelar (texto) y Eliminar sólido en rojo.
+  Confirmación de baja (guía 05 › Eliminar), con el diálogo estándar (DialogoBase):
+  encabezado con título y cerrar, texto que explica la consecuencia, y pie con
+  Cancelar y la baja, ambos en rojo. Persistente: solo se sale con cerrar o Cancelar.
 -->
 <template>
-  <v-dialog v-model="abierto" :persistent="eliminando">
-    <v-card>
-      <v-card-item>
-        <template #prepend>
-          <v-avatar color="error" icon="$eliminar" variant="tonal" />
-        </template>
-
-        <v-card-title>{{ titulo }}</v-card-title>
-      </v-card-item>
-
-      <v-card-text>
-        <p class="text-body-medium text-text-secondary">{{ texto }}</p>
-      </v-card-text>
-
-      <v-card-actions>
-        <v-spacer />
-        <v-btn :disabled="eliminando" @click="abierto = false">Cancelar</v-btn>
-
-        <btn-peligro :disabled="eliminando" :loading="eliminando" @click="emit('confirmar')">
-          {{ eliminando ? 'Cargando' : (accion ?? 'Eliminar') }}
-        </btn-peligro>
-      </v-card-actions>
-    </v-card>
-  </v-dialog>
+  <dialogo-base
+    v-model="abierto"
+    :enviando="eliminando"
+    :etiqueta="accion ?? 'Eliminar'"
+    :pantalla-completa="false"
+    peligro
+    :titulo="titulo"
+    @confirmar="emit('confirmar')"
+  >
+    <p class="text-body-medium text-text-secondary">{{ texto }}</p>
+  </dialogo-base>
 </template>
 
 <script lang="ts" setup>
+  import DialogoBase from '@/components/DialogoBase.vue'
+
   defineProps<{ titulo: string, texto: string, eliminando: boolean, accion?: string }>() // accion: texto del botón ("Desactivar")
   const emit = defineEmits<{ confirmar: [] }>()
   const abierto = defineModel<boolean>({ required: true })

@@ -110,7 +110,7 @@
                 show-select
                 @click:row="(_: Event, fila: { item: UnidadFicha }) => elegir(fila.item.id)"
               >
-                <template #[`item.clave`]="{ item }"><span class="text-title-small">{{ item.clave }}</span></template>
+                <template #[`item.clave`]="{ item }">{{ item.clave }}</template>
                 <template #[`item.numSerie`]="{ item }"><dato vacio="" :valor="item.numSerie" /></template>
                 <template #[`item.estado`]="{ item }"><v-chip :color="estadoUnidad(item.estado).color" :text="estadoUnidad(item.estado).title" /></template>
                 <template #[`item.donde`]="{ item }">{{ donde(item) }}</template>
@@ -410,7 +410,7 @@
     lista.push({
       etiqueta: 'Costo de renta',
       valor: moneda(f.value.equipo.costoHora),
-      color: 'text-secondary',
+      color: 'surface-variant',
       contexto: f.value.equipo.numUnidades > 1 ? `por hora · igual en las ${f.value.equipo.numUnidades}` : 'por hora',
     })
     return lista
