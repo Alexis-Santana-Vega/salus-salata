@@ -14,8 +14,8 @@
         <template #append>
           <div class="d-flex align-center ga-2">
             <span v-if="fotos.length > 1" class="text-body-medium text-text-muted">{{ actual + 1 }} de {{ fotos.length }}</span>
-            <btn-accion icono="$girar" texto="Girar" @click="girar" />
-            <btn-accion icono="$cerrar" texto="Cerrar" @click="abierto = false" />
+            <btn-icono aria-label="Girar" icon="$girar" @click="girar" />
+            <btn-icono aria-label="Cerrar" icon="$cerrar" @click="abierto = false" />
           </div>
         </template>
       </v-toolbar>
@@ -75,7 +75,6 @@
 <script lang="ts" setup>
   import { reactive, ref, watch } from 'vue'
   import { useDisplay } from 'vuetify'
-  import BtnAccion from '@/components/BtnAccion.vue'
 
   const props = withDefaults(defineProps<{ fotos: string[], titulo?: string, inicial?: number }>(), { titulo: 'Foto', inicial: 0 })
   const abierto = defineModel<boolean>({ required: true })

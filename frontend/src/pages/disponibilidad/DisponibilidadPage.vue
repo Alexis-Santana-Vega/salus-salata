@@ -65,7 +65,7 @@
             >
               <template #actions>
                 <btn-secundario v-if="unidades.length > 0" prepend-icon="$limpiar" @click="limpiarFiltros">Limpiar filtros</btn-secundario>
-                <btn-primario v-else prepend-icon="$agregar" to="/equipos">Ir a equipos</btn-primario>
+                <btn-secundario v-else prepend-icon="$agregar" to="/equipos">Ir a equipos</btn-secundario>
               </template>
             </estado-vacio>
 

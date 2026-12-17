@@ -1,7 +1,7 @@
 <!--
   Estado vacío estandarizado: sin datos, sin resultados, error o sin señal.
-  Icono en un avatar neutro, título (Poppins), texto corto y acciones
-  secundarias en el slot "actions" (reintentar, recargar, limpiar filtros).
+  Icono solo y tenue, título (Poppins), texto corto y acciones en el slot
+  "actions", siempre con contorno (btn-secundario).
   Sin texto ni acciones, el título se muestra con el diseño del subtítulo.
   Por defecto lleva padding; `sin-padding` lo quita para espacios apretados
   (tablas, cards). `pagina` lo centra en el área de contenido cuando
@@ -12,9 +12,7 @@
     class="d-flex flex-column align-center justify-center text-center ga-2"
     :class="{ 'pa-4': !sinPadding, 'h-100': pagina }"
   >
-    <avatar-usuario color="surface-variant" size="48">
-      <v-icon :icon="icon" />
-    </avatar-usuario>
+    <v-icon :icon="icon" opacity=".4" size="48" />
 
     <div>
       <h3 v-if="detalle" class="text-title-medium">{{ title }}</h3>

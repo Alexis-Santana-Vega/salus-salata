@@ -64,7 +64,7 @@
                 title="Este equipo aún no tiene unidades"
               >
                 <template #actions>
-                  <btn-primario prepend-icon="$agregar" :to="`/equipos/${f.equipo.id}/editar?agregar`">Agregar unidades</btn-primario>
+                  <btn-secundario prepend-icon="$agregar" :to="`/equipos/${f.equipo.id}/editar?agregar`">Agregar unidades</btn-secundario>
                 </template>
               </estado-vacio>
 

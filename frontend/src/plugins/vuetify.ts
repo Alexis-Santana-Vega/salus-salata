@@ -115,8 +115,8 @@ export default createVuetify({
     BtnSecundario: { variant: 'outlined', color: 'primary', rounded: 'xl', size: 'x-large' },
     BtnEnlace: { variant: 'text', rounded: 'xl', size: 'x-large' },
     BtnPrimario: { variant: 'elevated', color: 'primary', elevation: 0, rounded: 'xl', size: 'x-large' },
-    // Solo icono: siempre redondo y del tamaño de los de las tablas (BtnAccion usa este mismo default).
-    BtnIcono: { variant: 'text', icon: true, color: 'surface-variant', rounded: 'circle', size: 'small' },
+    // Solo icono: siempre redondo (nunca aplastado). Los de las tablas y los de quitar renglón son más chicos (BtnAccion).
+    BtnIcono: { variant: 'text', icon: true, color: 'surface-variant', rounded: 'circle', size: 'large' },
     BtnEscanear: { variant: 'tonal', color: 'primary', rounded: 'xl', size: 'x-large', block: true, prependIcon: '$escanear' },
     BtnPeligro: { variant: 'elevated', color: 'error', elevation: 2, rounded: 'xl', size: 'x-large' },
     // Check de revisión: contorno sin marcar; la página pone variant 'flat' al marcarlo.
@@ -180,9 +180,10 @@ export default createVuetify({
 
     // Catálogos: tabla, estados vacíos, migas y paginación móvil.
     // Tablas con filas y encabezado de tamaño estándar (52 y 56 px), no los compactos del density global.
-    VDataTable: { density: 'default', hover: true },
+    // En móvil (debajo de md) cada fila se muestra como lista: el diseño móvil propio de v-data-table.
+    VDataTable: { density: 'default', hover: true, mobileBreakpoint: 'md' },
     VTable: { density: 'default' },
-    VDataTableServer: { density: 'default', hover: true, itemsPerPageOptions: [10, 20, 50, 100], itemsPerPageText: 'Filas por página', firstIcon: '$first', lastIcon: '$last', showCurrentPage: false },
+    VDataTableServer: { density: 'default', hover: true, mobileBreakpoint: 'md', itemsPerPageOptions: [10, 20, 50, 100], itemsPerPageText: 'Filas por página', firstIcon: '$first', lastIcon: '$last', showCurrentPage: false },
     VEmptyState: { color: 'brand', size: 72, textWidth: 360 },
     VBreadcrumbs: { density: 'compact', color: 'primary', class: 'px-0' },
     VPagination: { density: 'comfortable', rounded: 'lg', activeColor: 'primary' },

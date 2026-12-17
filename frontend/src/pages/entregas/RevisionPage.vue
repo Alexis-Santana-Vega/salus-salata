@@ -18,7 +18,7 @@
     :title="`${nombreEtapa} sin iniciar`"
   >
     <template #actions>
-      <btn-primario to="/entregas">Ir a entregas y devoluciones</btn-primario>
+      <btn-secundario to="/entregas">Ir a entregas y devoluciones</btn-secundario>
     </template>
   </estado-vacio>
 

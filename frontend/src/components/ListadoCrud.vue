@@ -74,7 +74,7 @@
       >
         <template #actions>
           <btn-secundario v-if="hayBusqueda" prepend-icon="$limpiar" @click="busqueda = ''">Limpiar búsqueda</btn-secundario>
-          <btn-primario v-else-if="nuevo" prepend-icon="$agregar" :to="nuevo.to">{{ nuevo.texto }}</btn-primario>
+          <btn-secundario v-else-if="nuevo" prepend-icon="$agregar" :to="nuevo.to">{{ nuevo.texto }}</btn-secundario>
         </template>
       </estado-vacio>
 
@@ -136,11 +136,11 @@
           <div class="d-flex flex-wrap align-center justify-space-between ga-4 pa-4">
             <v-select
               v-model="porPagina"
+              aria-label="Filas por página"
               density="compact"
               hide-details
               :items="[10, 20, 50, 100]"
-              label="Filas por página"
-              max-width="180"
+              max-width="104"
             />
 
             <div class="d-flex align-center ga-4">
@@ -236,7 +236,7 @@
   const paginas = computed(() => Math.max(1, Math.ceil(props.total / porPagina.value)))
   const rango = computed(() => {
     const desde = (pagina.value - 1) * porPagina.value + 1
-    return `${desde}-${Math.min(pagina.value * porPagina.value, props.total)} de ${props.total}`
+    return `${desde} - ${Math.min(pagina.value * porPagina.value, props.total)} de ${props.total}`
   })
 
   function abrirFila (_: Event, fila: { item: T }) {

@@ -198,7 +198,7 @@
           >
             <template #actions>
               <btn-secundario v-if="hayFiltros" prepend-icon="$limpiar" @click="limpiarTodo">Limpiar filtros</btn-secundario>
-              <btn-primario v-else prepend-icon="$agregar" @click="abrir(null)">Registrar gasto</btn-primario>
+              <btn-secundario v-else prepend-icon="$agregar" @click="abrir(null)">Registrar gasto</btn-secundario>
             </template>
           </estado-vacio>
 

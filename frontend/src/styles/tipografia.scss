@@ -68,18 +68,6 @@ h1, h2, h3, h4, h5, h6, p {
   line-height: 1.25rem;
 }
 
-// Tablas: texto de 14 px y encabezados semibold, en el color del texto.
-.v-data-table,
-.v-table {
-  font-size: .875rem;
-
-  th,
-  .v-data-table__th {
-    font-weight: 600;
-    color: rgb(var(--v-theme-on-surface));
-  }
-}
-
 // Diálogos a pantalla completa (móvil): sin esquinas redondeadas ni borde,
 // para que tapen toda la vista. Fuera de pantalla completa conservan el radio de VCard.
 .v-dialog--fullscreen > .v-overlay__content > .v-card {

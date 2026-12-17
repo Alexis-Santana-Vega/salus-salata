@@ -35,7 +35,7 @@
       title="Solo se reprograman cirugías programadas"
     >
       <template #actions>
-        <btn-primario :to="`/cirugias/${id}`">Ver ficha</btn-primario>
+        <btn-secundario :to="`/cirugias/${id}`">Ver ficha</btn-secundario>
       </template>
     </estado-vacio>
 
