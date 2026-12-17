@@ -94,14 +94,14 @@
 
     <!-- Móvil: la baja se pide desde la edición (la lista solo abre el diálogo) -->
     <template v-if="proveedor && mobile" #izquierda>
-      <v-btn
+      <btn-secundario
         color="error"
         :disabled="guardando"
         prepend-icon="$eliminar"
         @click="emit('desactivar', proveedor)"
       >
         Desactivar
-      </v-btn>
+      </btn-secundario>
     </template>
   </dialogo-base>
 </template>

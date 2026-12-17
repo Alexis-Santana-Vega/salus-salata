@@ -27,6 +27,16 @@ export const fechaHora = (iso: string) => instantes.format(new Date(iso))
 // "09:00" → "9:00"
 export const hora = (h: string) => h.replace(/^0(\d)/, '$1')
 
+// "14:05" → "2:05 p. m." (campos de hora y su entorno, docs/09 §26)
+export function hora12 (h: string) {
+  const m = /^(d{2}):(d{2})$/.exec(h)
+  if (!m) {
+    return ''
+  }
+  const n = Number(m[1])
+  return `${n % 12 || 12}:${m[2]} ${n < 12 ? 'a. m.' : 'p. m.'}`
+}
+
 // "09:00", "14:20" → "9:00 – 14:20"
 export const horario = (desde: string, hasta: string) => `${hora(desde)} – ${hora(hasta)}`
 

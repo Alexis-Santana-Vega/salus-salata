@@ -41,7 +41,7 @@
 
       <div v-for="(semana, i) in semanasMes" :key="i" class="d-flex">
         <celda-mes v-for="dia in semana" :key="dia.fecha" class="flex-1-1-0">
-          <v-btn
+          <btn-enlace
             :aria-label="`Ver el ${fechaLarga(dia.fecha)}`"
             :class="{ 'text-title-small': dia.fecha === hoy }"
             :color="dia.fecha === hoy ? 'primary' : dia.delMes ? 'on-surface' : 'text-muted'"
@@ -49,7 +49,7 @@
             @click="emit('dia', dia.fecha)"
           >
             {{ Number(dia.fecha.slice(8)) }}
-          </v-btn>
+          </btn-enlace>
 
           <v-chip
             v-for="c in dia.cirugias.slice(0, MAX_CHIPS)"
@@ -63,14 +63,14 @@
             :to="ruta(c)"
           />
 
-          <v-btn
+          <btn-enlace
             v-if="dia.cirugias.length > MAX_CHIPS"
             :aria-label="`Ver las ${dia.cirugias.length} cirugías del ${fechaLarga(dia.fecha)}`"
             size="small"
             @click="emit('dia', dia.fecha)"
           >
             +{{ dia.cirugias.length - MAX_CHIPS }}
-          </v-btn>
+          </btn-enlace>
         </celda-mes>
       </div>
     </div>

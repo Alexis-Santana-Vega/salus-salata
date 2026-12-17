@@ -20,16 +20,16 @@
         title="No se pudo cargar el hospital"
       >
         <template #actions>
-          <v-btn :disabled="cargando" :loading="cargando" prepend-icon="$reintentar" @click="cargar">
+          <btn-secundario :disabled="cargando" :loading="cargando" prepend-icon="$reintentar" @click="cargar">
             {{ cargando ? 'Cargando' : 'Reintentar' }}
-          </v-btn>
+          </btn-secundario>
         </template>
       </estado-vacio>
 
       <div v-else key="ficha">
         <page-header :subtitulo="subtitulo" :titulo="h!.nombre">
           <template #acciones>
-            <v-btn :block="mobile" prepend-icon="$editar" :to="`/catalogos/hospitales/${h!.id}/editar`">Editar</v-btn>
+            <btn-secundario prepend-icon="$editar" :to="`/catalogos/hospitales/${h!.id}/editar`">Editar</btn-secundario>
             <btn-primario v-if="!mobile" prepend-icon="$agregar" :to="programar">Programar cirugía aquí</btn-primario>
           </template>
         </page-header>
@@ -75,7 +75,7 @@
                         <div class="d-flex flex-wrap align-center ga-2">
                           <dato class="text-body-medium" vacio="Sin coordenadas" :valor="coordenadas" />
 
-                          <v-btn
+                          <btn-secundario
                             v-if="mapa"
                             :href="mapa"
                             prepend-icon="$mapa"
@@ -83,7 +83,7 @@
                             target="_blank"
                           >
                             Abrir mapa
-                          </v-btn>
+                          </btn-secundario>
                         </div>
                       </v-col>
                     </v-row>
@@ -124,7 +124,7 @@
             <v-card>
               <v-card-item :title="mobile ? 'Cirugías' : 'Cirugías en este hospital'">
                 <template #append>
-                  <v-btn :to="`/agenda?hospitalId=${h!.id}`">Ver en agenda</v-btn>
+                  <btn-secundario :to="`/agenda?hospitalId=${h!.id}`">Ver en agenda</btn-secundario>
                 </template>
               </v-card-item>
 
@@ -163,9 +163,9 @@
               </v-data-table>
 
               <v-card-actions v-if="siguiente">
-                <v-btn :disabled="cargandoMas" :loading="cargandoMas" prepend-icon="$expand" @click="cargarMas">
+                <btn-secundario :disabled="cargandoMas" :loading="cargandoMas" prepend-icon="$expand" @click="cargarMas">
                   {{ cargandoMas ? 'Cargando' : 'Ver más' }}
-                </v-btn>
+                </btn-secundario>
               </v-card-actions>
             </v-card>
           </v-col>

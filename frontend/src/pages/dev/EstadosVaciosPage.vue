@@ -10,7 +10,7 @@
         <v-divider />
 
         <estado-vacio :icon="e.icono" :text="e.texto" :title="e.titulo">
-          <v-btn v-if="e.accion" :prepend-icon="e.iconoAccion">{{ e.accion }}</v-btn>
+          <btn-secundario v-if="e.accion" :prepend-icon="e.iconoAccion">{{ e.accion }}</btn-secundario>
         </estado-vacio>
       </v-card>
     </v-col>
@@ -32,7 +32,7 @@
         <v-divider />
 
         <estado-vacio icon="$sinConexion" pagina text="Revise la conexión." title="Sin conexión">
-          <v-btn prepend-icon="$reintentar">Reintentar</v-btn>
+          <btn-secundario prepend-icon="$reintentar">Reintentar</btn-secundario>
         </estado-vacio>
       </v-card>
     </v-col>

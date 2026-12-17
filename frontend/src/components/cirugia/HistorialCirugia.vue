@@ -20,7 +20,7 @@
       title="No se pudo cargar el historial"
     >
       <template #actions>
-        <v-btn prepend-icon="$reintentar" @click="cargar">Reintentar</v-btn>
+        <btn-secundario prepend-icon="$reintentar" @click="cargar">Reintentar</btn-secundario>
       </template>
     </estado-vacio>
 
@@ -50,9 +50,9 @@
 
       <v-expand-transition>
         <div v-if="siguiente">
-          <v-btn :disabled="masCargando" :loading="masCargando" @click="cargarMas">
+          <btn-secundario :disabled="masCargando" :loading="masCargando" @click="cargarMas">
             {{ masCargando ? 'Cargando' : 'Ver más' }}
-          </v-btn>
+          </btn-secundario>
         </div>
       </v-expand-transition>
     </v-card-text>

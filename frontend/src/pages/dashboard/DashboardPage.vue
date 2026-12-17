@@ -6,7 +6,7 @@
 <template>
   <page-header :subtitulo="`Semana del ${periodo(semana.desde, semana.hasta)}`" titulo="Dashboard">
     <template #acciones>
-      <btn-primario :block="mobile" prepend-icon="$agregar" to="/cirugias/programar">Programar cirugía</btn-primario>
+      <btn-primario prepend-icon="$agregar" to="/cirugias/programar">Programar cirugía</btn-primario>
     </template>
   </page-header>
 
@@ -22,9 +22,9 @@
       title="No se pudo cargar el dashboard"
     >
       <template #actions>
-        <v-btn :disabled="cargando" :loading="cargando" prepend-icon="$reintentar" @click="cargar">
+        <btn-secundario :disabled="cargando" :loading="cargando" prepend-icon="$reintentar" @click="cargar">
           {{ cargando ? 'Cargando' : 'Reintentar' }}
-        </v-btn>
+        </btn-secundario>
       </template>
     </estado-vacio>
 
@@ -97,7 +97,7 @@
         <v-card class="h-100">
           <v-card-item title="Próximas cirugías">
             <template #append>
-              <v-btn to="/agenda">Ver agenda</v-btn>
+              <btn-secundario to="/agenda">Ver agenda</btn-secundario>
             </template>
           </v-card-item>
 

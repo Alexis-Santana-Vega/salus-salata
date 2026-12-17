@@ -1,6 +1,6 @@
 <!--
-  Botón de acción de una fila de tabla (editar, eliminar, abrir): icono pequeño con
-  tooltip. ÚNICO lugar con su tamaño y su tooltip: cambiarlo aquí cambia todas las tablas.
+  Botón de acción de una fila de tabla (editar, eliminar, abrir): btn-icono (su tamaño es el default) con
+  tooltip. El tamaño es el de todo btn-icono (plugins/vuetify.ts); el tooltip vive aquí.
   `texto` es la acción ("Editar"); `objeto` (opcional) completa la etiqueta de accesibilidad
   ("Editar Equipos Médicos SA") sin repetirlo en el tooltip. Pasa `to` o `@click` como a un botón.
 -->
@@ -11,7 +11,6 @@
         v-bind="{ ...tooltip, ...$attrs }"
         :aria-label="objeto ? `${texto} ${objeto}` : texto"
         :icon="icono"
-        size="small"
       />
     </template>
   </v-tooltip>

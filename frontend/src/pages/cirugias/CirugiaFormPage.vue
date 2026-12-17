@@ -13,18 +13,16 @@
   <template v-else>
     <page-header :subtitulo="subtitulo" :titulo="titulo">
       <template v-if="!mobile && editable" #acciones>
-        <div class="d-flex ga-2">
-          <v-btn :disabled="guardando" @click="volver">Cancelar</v-btn>
+        <btn-secundario :disabled="guardando" @click="volver">Cancelar</btn-secundario>
 
-          <btn-primario
-            :disabled="guardando || cargando"
-            :form="idForm"
-            :loading="guardando"
-            type="submit"
-          >
-            {{ guardando ? 'Cargando' : etiquetaGuardar }}
-          </btn-primario>
-        </div>
+        <btn-primario
+          :disabled="guardando || cargando"
+          :form="idForm"
+          :loading="guardando"
+          type="submit"
+        >
+          {{ guardando ? 'Cargando' : etiquetaGuardar }}
+        </btn-primario>
       </template>
     </page-header>
 
@@ -85,7 +83,7 @@
                     </v-col>
 
                     <v-col cols="12">
-                      <v-btn :disabled="cargandoPlantilla" prepend-icon="$agregar" @click="dialogoKit = true">Agregar kit</v-btn>
+                      <btn-secundario :disabled="cargandoPlantilla" prepend-icon="$agregar" @click="dialogoKit = true">Agregar kit</btn-secundario>
                     </v-col>
                   </seccion-formulario>
 
@@ -156,52 +154,48 @@
                   </seccion-formulario>
 
                   <seccion-formulario titulo="3 · Fecha y horario">
-                    <v-col cols="12">
-                      <v-text-field
+                    <v-col cols="12" sm="6">
+                      <campo-fecha
                         v-model="datos.fecha"
                         :error-messages="errores.fecha"
                         label="Fecha *"
                         :rules="[requerido]"
-                        type="date"
                         @update:model-value="limpiarError('fecha')"
                       />
                     </v-col>
 
-                    <v-col cols="6" lg="3">
-                      <v-text-field
+                    <v-col cols="12" sm="6">
+                      <campo-hora
                         v-model="datos.entrega"
                         :error-messages="errores.entrega"
                         label="Entrega en hospital *"
                         :rules="[requerido]"
-                        type="time"
                         @update:model-value="limpiarError('entrega')"
                       />
                     </v-col>
 
-                    <v-col cols="6" lg="3">
-                      <v-text-field
+                    <v-col cols="12" sm="6">
+                      <campo-hora
                         v-model="datos.inicio"
                         :error-messages="errores.inicio"
                         label="Inicio cirugía *"
                         :rules="[requerido, horaDespuesDe(() => datos.entrega, 'No puede ser antes de la entrega')]"
-                        type="time"
                         @update:model-value="limpiarError('inicio')"
                       />
                     </v-col>
 
-                    <v-col cols="6" lg="3">
-                      <v-text-field
+                    <v-col cols="12" sm="6">
+                      <campo-hora
                         v-model="datos.fin"
                         :error-messages="errores.fin"
                         label="Fin cirugía *"
                         :rules="[requerido, horaDespuesDe(() => datos.inicio, 'Debe ser después del inicio', true), horaDespuesDe(() => datos.entrega, 'Debe ser después de la entrega', true)]"
-                        type="time"
                         @update:model-value="limpiarError('fin')"
                       />
                     </v-col>
 
                     <!-- Horas completas desde la entrega (docs/09 › Horas completas) -->
-                    <v-col cols="6" lg="3">
+                    <v-col cols="12" sm="6">
                       <v-select
                         v-model="datos.devolucion"
                         :disabled="minutos(datos.entrega) == null"
@@ -222,14 +216,14 @@
                             color="primary"
                             label
                             :style="{ flex: ventana.antes }"
-                            :text="`Entrega ${hora(datos.entrega)}`"
+                            :text="`Entrega ${hora12(datos.entrega)}`"
                           />
 
                           <v-chip
                             color="brand"
                             label
                             :style="{ flex: ventana.cirugia }"
-                            :text="`Cirugía ${horario(datos.inicio, datos.fin)}`"
+                            :text="`Cirugía ${hora12(datos.inicio)} a ${hora12(datos.fin)}`"
                             variant="flat"
                           />
 
@@ -238,7 +232,7 @@
                             color="primary"
                             label
                             :style="{ flex: ventana.despues }"
-                            :text="hora(datos.devolucion)"
+                            :text="hora12(datos.devolucion)"
                           />
                         </div>
 
@@ -261,7 +255,7 @@
                   <v-card-item>
                     <div class="d-flex flex-wrap align-center justify-space-between ga-2">
                       <h2 class="text-title-large">Equipo</h2>
-                      <v-btn :disabled="!ventanaRenta || datos.equipos.length >= 50" prepend-icon="$agregar" @click="agregarEquipo">Agregar equipo</v-btn>
+                      <btn-secundario :disabled="!ventanaRenta || datos.equipos.length >= 50" prepend-icon="$agregar" @click="agregarEquipo">Agregar equipo</btn-secundario>
                     </div>
                   </v-card-item>
 
@@ -282,47 +276,47 @@
                       />
                     </v-fade-transition>
 
-                    <v-row v-for="(e, i) in datos.equipos" :key="e.fila">
-                      <v-col cols="12" md="7">
-                        <v-autocomplete
-                          v-model="e.equipoId"
-                          :error-messages="mensajes(`equipos.${i}.equipoId`, motivoEquipo(e))"
-                          :hint="pistaEquipo(e.equipoId)"
-                          :items="opcionesEquipo(i)"
-                          label="Equipo *"
-                          no-data-text="No hay equipos con ese nombre"
-                          persistent-hint
-                          :rules="[requerido, disponible(() => motivoEquipo(e))]"
-                          @update:model-value="limpiarError(`equipos.${i}.equipoId`)"
-                        />
-                      </v-col>
+                    <v-row v-if="datos.equipos.length > 0">
+                      <v-col v-for="(e, i) in datos.equipos" :key="e.fila" cols="12">
+                        <renglon-lista :titulo="`Equipo ${i + 1}`" @quitar="datos.equipos.splice(i, 1)">
+                          <v-col cols="12" md="8">
+                            <v-autocomplete
+                              v-model="e.equipoId"
+                              :error-messages="mensajes(`equipos.${i}.equipoId`, motivoEquipo(e))"
+                              :hint="pistaEquipo(e.equipoId)"
+                              :items="opcionesEquipo(i)"
+                              label="Equipo *"
+                              no-data-text="No hay equipos con ese nombre"
+                              persistent-hint
+                              :rules="[requerido, disponible(() => motivoEquipo(e))]"
+                              @update:model-value="limpiarError(`equipos.${i}.equipoId`)"
+                            />
+                          </v-col>
 
-                      <v-col cols="9" md="4">
-                        <v-number-input
-                          v-model="e.cantidad"
-                          :error-messages="errores[`equipos.${i}.cantidad`]"
-                          label="Cantidad *"
-                          :max="maxCantidad(e.equipoId)"
-                          :min="1"
-                          :rules="[requerido, enteroEntre(1, 20)]"
-                          @update:model-value="limpiarError(`equipos.${i}.cantidad`)"
-                        />
-                      </v-col>
+                          <v-col cols="12" md="4">
+                            <v-number-input
+                              v-model="e.cantidad"
+                              :error-messages="errores[`equipos.${i}.cantidad`]"
+                              label="Cantidad *"
+                              :max="maxCantidad(e.equipoId)"
+                              :min="1"
+                              :rules="[requerido, enteroEntre(1, 20)]"
+                              @update:model-value="limpiarError(`equipos.${i}.cantidad`)"
+                            />
+                          </v-col>
 
-                      <v-col cols="3" md="1">
-                        <btn-icono :aria-label="`Quitar equipo ${i + 1}`" icon="$eliminar" @click="datos.equipos.splice(i, 1)" />
+                          <v-expand-transition>
+                            <v-col v-if="e.equipoId && !motivoEquipo(e) && asignacion(e.equipoId)?.unidades.length" class="d-flex flex-wrap align-center ga-2" cols="12">
+                              <template v-for="u in asignacion(e.equipoId)!.unidades" :key="u.unidadId">
+                                <span class="text-title-small">{{ u.clave }}</span>
+                                <v-chip color="success" text="Libre" />
+                                <v-chip v-if="u.semaforo === 'ROJO'" color="warning" prepend-icon="$choque" :text="`Ciclo en rojo · ${u.cicloUsos}/${u.cicloMax}`" />
+                                <v-chip v-if="u.purgaPendiente" color="warning" prepend-icon="$choque" text="Purga pendiente" />
+                              </template>
+                            </v-col>
+                          </v-expand-transition>
+                        </renglon-lista>
                       </v-col>
-
-                      <v-expand-transition>
-                        <v-col v-if="e.equipoId && !motivoEquipo(e) && asignacion(e.equipoId)?.unidades.length" class="d-flex flex-wrap align-center ga-2" cols="12">
-                          <template v-for="u in asignacion(e.equipoId)!.unidades" :key="u.unidadId">
-                            <span class="text-title-small">{{ u.clave }}</span>
-                            <v-chip color="success" text="Libre" />
-                            <v-chip v-if="u.semaforo === 'ROJO'" color="warning" prepend-icon="$choque" :text="`Ciclo en rojo · ${u.cicloUsos}/${u.cicloMax}`" />
-                            <v-chip v-if="u.purgaPendiente" color="warning" prepend-icon="$choque" text="Purga pendiente" />
-                          </template>
-                        </v-col>
-                      </v-expand-transition>
                     </v-row>
                   </v-card-text>
                 </v-card>
@@ -334,42 +328,43 @@
                   <v-card-item>
                     <div class="d-flex flex-wrap align-center justify-space-between ga-2">
                       <h2 class="text-title-large">Insumos</h2>
-                      <v-btn :disabled="datos.insumos.length >= 200" prepend-icon="$agregar" @click="agregarInsumo">Agregar insumo</v-btn>
+                      <btn-secundario :disabled="datos.insumos.length >= 200" prepend-icon="$agregar" @click="agregarInsumo">Agregar insumo</btn-secundario>
                     </div>
                   </v-card-item>
 
                   <v-card-text>
                     <estado-vacio v-if="datos.insumos.length === 0" icon="$insumos" sin-padding title="Sin insumos agregados" />
 
-                    <v-row v-for="(n, i) in datos.insumos" :key="n.fila">
-                      <v-col cols="12" md="7">
-                        <v-autocomplete
-                          v-model="n.insumoId"
-                          :error-messages="errores[`insumos.${i}.insumoId`]"
-                          :hint="pistaInsumo(n.insumoId)"
-                          :items="opcionesInsumo(i)"
-                          label="Insumo *"
-                          no-data-text="No hay insumos con ese nombre"
-                          persistent-hint
-                          :rules="[requerido]"
-                          @update:model-value="limpiarError(`insumos.${i}.insumoId`)"
-                        />
-                      </v-col>
+                    <v-row v-else>
+                      <v-col v-for="(n, i) in datos.insumos" :key="n.fila" cols="12">
+                        <renglon-lista :titulo="`Insumo ${i + 1}`" @quitar="datos.insumos.splice(i, 1)">
+                          <v-col cols="12" md="8">
+                            <v-autocomplete
+                              v-model="n.insumoId"
+                              :error-messages="errores[`insumos.${i}.insumoId`]"
+                              :hint="pistaInsumo(n.insumoId)"
+                              :items="opcionesInsumo(i)"
+                              label="Insumo *"
+                              no-data-text="No hay insumos con ese nombre"
+                              persistent-hint
+                              :rules="[requerido]"
+                              @update:model-value="limpiarError(`insumos.${i}.insumoId`)"
+                            />
+                          </v-col>
 
-                      <v-col cols="9" md="4">
-                        <v-number-input
-                          v-model="n.piezas"
-                          :error-messages="errores[`insumos.${i}.piezas`]"
-                          label="Piezas *"
-                          :max="Math.max(1, Math.min(9999, stockDe(n.insumoId)?.disponible ?? 9999))"
-                          :min="1"
-                          :rules="[requerido, enteroEntre(1, 9999), hastaStock(() => stockDe(n.insumoId)?.disponible ?? null, () => mensajeStock(n.insumoId))]"
-                          @update:model-value="limpiarError(`insumos.${i}.piezas`)"
-                        />
-                      </v-col>
+                          <v-col cols="12" md="4">
+                            <v-number-input
+                              v-model="n.piezas"
+                              :error-messages="errores[`insumos.${i}.piezas`]"
+                              label="Piezas *"
+                              :max="Math.max(1, Math.min(9999, stockDe(n.insumoId)?.disponible ?? 9999))"
+                              :min="1"
+                              :rules="[requerido, enteroEntre(1, 9999), hastaStock(() => stockDe(n.insumoId)?.disponible ?? null, () => mensajeStock(n.insumoId))]"
+                              @update:model-value="limpiarError(`insumos.${i}.piezas`)"
+                            />
+                          </v-col>
 
-                      <v-col cols="3" md="1">
-                        <btn-icono :aria-label="`Quitar insumo ${i + 1}`" icon="$eliminar" @click="datos.insumos.splice(i, 1)" />
+                        </renglon-lista>
                       </v-col>
                     </v-row>
                   </v-card-text>
@@ -466,7 +461,7 @@
 
           <v-card-actions>
             <v-spacer />
-            <v-btn @click="reemplazo.abierto = false">Conservar</v-btn>
+            <btn-secundario @click="reemplazo.abierto = false">Conservar</btn-secundario>
             <btn-primario @click="confirmarReemplazo">Reemplazar</btn-primario>
           </v-card-actions>
         </v-card>
@@ -494,7 +489,7 @@
 
           <v-card-actions>
             <v-spacer />
-            <v-btn :disabled="cargandoPlantilla" @click="dialogoKit = false">Cancelar</v-btn>
+            <btn-secundario :disabled="cargandoPlantilla" @click="dialogoKit = false">Cancelar</btn-secundario>
 
             <btn-primario :disabled="!kitElegido || cargandoPlantilla" :loading="cargandoPlantilla" @click="agregarKit">
               {{ cargandoPlantilla ? 'Cargando' : 'Agregar' }}
@@ -527,11 +522,14 @@
   import { computed, nextTick, onMounted, reactive, ref, shallowRef, useId, watch } from 'vue'
   import { useRoute, useRouter } from 'vue-router'
   import { useDisplay } from 'vuetify'
+  import CampoFecha from '@/components/CampoFecha.vue'
+  import CampoHora from '@/components/CampoHora.vue'
   import Dato from '@/components/Dato.vue'
   import ErrorPagina from '@/components/ErrorPagina.vue'
   import EstadoVacio from '@/components/EstadoVacio.vue'
   import FormActions from '@/components/FormActions.vue'
   import PageHeader from '@/components/PageHeader.vue'
+  import RenglonLista from '@/components/RenglonLista.vue'
   import SeccionFormulario from '@/components/SeccionFormulario.vue'
   import { useOpciones } from '@/composables/useOpciones'
   import { ApiError, type CodigoError, codigoPagina } from '@/services/api'
@@ -548,7 +546,7 @@
   import { tecnicos as apiTecnicos, nombrePuesto } from '@/services/tecnicos'
   import { useAvisosStore } from '@/stores/avisos'
   import { direccionCompleta } from '@/utils/direccion'
-  import { aHora, duracion, entero, hora, horario, minutos, moneda, piezas, unidades } from '@/utils/formato'
+  import { aHora, duracion, entero, hora12, minutos, moneda, piezas, unidades } from '@/utils/formato'
   import { disponible, enteroEntre, hastaStock, horaDespuesDe, horasCompletasDesde, requerido } from '@/utils/rules'
 
   interface FilaEquipo { fila: number, equipoId: string | null, cantidad: number | null }
@@ -817,7 +815,7 @@
       const m = entrega + h * 60
       if (fin == null || m >= fin) {
         const t = aHora(m)!
-        lista.push({ value: t, title: `${hora(t)} · ${h} h` })
+        lista.push({ value: t, title: `${hora12(t)}, ${h} h` })
       }
     }
     return lista

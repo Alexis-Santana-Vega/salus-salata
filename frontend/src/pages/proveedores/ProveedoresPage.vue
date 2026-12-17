@@ -6,7 +6,7 @@
 <template>
   <page-header subtitulo="Gestión de proveedores de equipo médico e insumos" titulo="Proveedores">
     <template #acciones>
-      <btn-primario :block="mobile" prepend-icon="$agregar" @click="abrir(null)">Nuevo proveedor</btn-primario>
+      <btn-primario prepend-icon="$agregar" @click="abrir(null)">Nuevo proveedor</btn-primario>
     </template>
   </page-header>
 
@@ -61,7 +61,6 @@
 <script lang="ts" setup>
   import type { DataTableHeader } from 'vuetify'
   import { computed, ref, shallowRef } from 'vue'
-  import { useDisplay } from 'vuetify'
   import Dato from '@/components/Dato.vue'
   import DialogoEliminar from '@/components/DialogoEliminar.vue'
   import DialogoProveedor from '@/components/DialogoProveedor.vue'
@@ -72,7 +71,6 @@
   import { useReactivar } from '@/composables/useReactivar'
   import { ligados, type Proveedor, proveedores, surte } from '@/services/proveedores'
 
-  const { mobile } = useDisplay()
   const { items, total, cargando, listo, error, busqueda, estado, pagina, porPagina, orden, hayBusqueda, cargar }
     = useListado(proveedores.listar, 'nombre')
   const { reactivar } = useReactivar(proveedores.reactivar, 'Proveedor reactivado', cargar)

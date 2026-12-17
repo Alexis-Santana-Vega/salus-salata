@@ -19,7 +19,7 @@
       title="No se pudo cargar la cirugía"
     >
       <template #actions>
-        <v-btn prepend-icon="$reintentar" @click="cargar">Reintentar</v-btn>
+        <btn-secundario prepend-icon="$reintentar" @click="cargar">Reintentar</btn-secundario>
       </template>
     </estado-vacio>
 
@@ -29,24 +29,22 @@
         :titulo="`${c.folio} · ${c.procedimiento.nombre}`"
       >
         <template #acciones>
-          <div class="d-flex flex-column flex-sm-row align-sm-center ga-2">
-            <v-chip :color="estado(c.estado).color" :text="estado(c.estado).title" />
+          <v-chip :color="estado(c.estado).color" :text="estado(c.estado).title" />
 
-            <template v-if="c.estado === 'PROGRAMADA'">
-              <v-btn prepend-icon="$reprogramar" :to="`/cirugias/${c.id}/editar`">Reprogramar</v-btn>
-              <v-btn color="error" prepend-icon="$cancelarCirugia" @click="cancelarAbierto = true">Cancelar cirugía</v-btn>
-            </template>
+          <template v-if="c.estado === 'PROGRAMADA'">
+            <btn-secundario prepend-icon="$reprogramar" :to="`/cirugias/${c.id}/editar`">Reprogramar</btn-secundario>
+            <btn-secundario color="error" prepend-icon="$cancelarCirugia" @click="cancelarAbierto = true">Cancelar cirugía</btn-secundario>
+          </template>
 
-            <btn-primario
-              v-if="principal && !mobile"
-              :disabled="trabajando"
-              :loading="trabajando"
-              :prepend-icon="principal.icono"
-              @click="ejecutar"
-            >
-              {{ trabajando ? 'Cargando' : principal.texto }}
-            </btn-primario>
-          </div>
+          <btn-primario
+            v-if="principal && !mobile"
+            :disabled="trabajando"
+            :loading="trabajando"
+            :prepend-icon="principal.icono"
+            @click="ejecutar"
+          >
+            {{ trabajando ? 'Cargando' : principal.texto }}
+          </btn-primario>
         </template>
       </page-header>
 
@@ -228,7 +226,7 @@
                   <p v-if="p.detalle" class="text-body-small">{{ p.detalle }}</p>
 
                   <div v-if="p.ver">
-                    <v-btn :color="p.color" prepend-icon="$revision" :to="`/entregas/${c.id}/${p.etapa}`">Ver lo revisado</v-btn>
+                    <btn-secundario :color="p.color" prepend-icon="$revision" :to="`/entregas/${c.id}/${p.etapa}`">Ver lo revisado</btn-secundario>
                   </div>
 
                   <btn-primario
@@ -353,7 +351,7 @@
 
         <v-card-actions>
           <v-spacer />
-          <v-btn :disabled="cancelando" @click="cancelarAbierto = false">Volver</v-btn>
+          <btn-secundario :disabled="cancelando" @click="cancelarAbierto = false">Volver</btn-secundario>
 
           <btn-peligro :disabled="cancelando" :loading="cancelando" @click="cancelar">
             {{ cancelando ? 'Cargando' : 'Cancelar cirugía' }}
@@ -381,7 +379,7 @@
 
         <v-card-actions>
           <v-spacer />
-          <v-btn :disabled="trabajando" @click="cerrarAbierto = false">Volver</v-btn>
+          <btn-secundario :disabled="trabajando" @click="cerrarAbierto = false">Volver</btn-secundario>
 
           <btn-primario :disabled="trabajando" :loading="trabajando" @click="cerrar">
             {{ trabajando ? 'Cargando' : 'Cerrar cirugía' }}

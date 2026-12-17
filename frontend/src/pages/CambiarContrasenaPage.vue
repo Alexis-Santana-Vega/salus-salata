@@ -53,8 +53,8 @@
         </v-col>
 
         <v-col cols="12">
-          <v-btn v-if="obligatorio" block @click="salir">Cerrar sesión</v-btn>
-          <v-btn v-else block @click="volver">Cancelar</v-btn>
+          <btn-secundario v-if="obligatorio" block @click="salir">Cerrar sesión</btn-secundario>
+          <btn-secundario v-else block @click="volver">Cancelar</btn-secundario>
         </v-col>
       </v-row>
     </v-form>

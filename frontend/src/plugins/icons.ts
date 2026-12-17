@@ -11,7 +11,7 @@ import {
   BookOpen, Calendar, CalendarClock, CalendarDays, CalendarX, CameraOff, ChartColumn, Check, CheckCircle2, ChevronDown, ChevronLeft, ChevronRight,
   ChevronsLeft, ChevronsRight, ChevronUp, Circle, CircleCheckBig, CircleDot, ClipboardCheck, ClipboardList, ClipboardPlus, Clock,
   Command, Copy, CornerDownLeft, Delete, Droplets, Eye, EyeOff, File, Flashlight, FlashlightOff, Hospital, ImageIcon, ImageOff, Info, Keyboard, KeyRound, LayoutDashboard, Link, ListChecks, Loader2, LogOut, Mail, MapPin, Menu, Minus, Monitor,
-  Moon, Package, PackagePlus, Pencil, Phone, Pipette, Plus, Printer, QrCode, RefreshCw, RotateCcw, ScanLine, ScanSearch, Search, SearchX, Share2, SlidersHorizontal, Square, SquareCheck, SquareMinus,
+  Moon, Package, PackagePlus, Pencil, Phone, Pipette, Plus, Printer, QrCode, RefreshCw, RotateCcw, RotateCw, ScanLine, ScanSearch, Search, SearchX, Share2, SlidersHorizontal, Square, SquareCheck, SquareMinus,
   Star, StarHalf, Store, Sun, Tag, Trash2, Truck, Undo2, Upload, User, UserPlus, Users,
   WifiOff, Wrench, X, XCircle,
 } from 'lucide-vue-next'
@@ -88,6 +88,8 @@ const registro: Record<string, Component> = {
   imprimir: Printer,
   foto: ImageIcon,
   quitarFoto: ImageOff,
+  girar: RotateCw,
+  cerrar: X,
   mapa: MapPin,
   // Internos de Vuetify (botones de cerrar, checkboxes, paginación, etc.)
   collapse: ChevronUp, complete: Check, cancel: XCircle, close: X, delete: Trash2,

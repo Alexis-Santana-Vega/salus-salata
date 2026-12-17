@@ -14,7 +14,7 @@
     @guardar="guardar"
   >
     <template v-if="esEdicion" #acciones>
-      <v-btn :block="mobile" color="error" prepend-icon="$eliminar" @click="baja.pedir({ id: id! })">Eliminar</v-btn>
+      <btn-secundario color="error" prepend-icon="$eliminar" @click="baja.pedir({ id: id! })">Eliminar</btn-secundario>
     </template>
 
     <seccion-formulario primera titulo="Datos del técnico">
@@ -84,7 +84,6 @@
 <script lang="ts" setup>
   import { computed } from 'vue'
   import { useRoute, useRouter } from 'vue-router'
-  import { useDisplay } from 'vuetify'
   import DialogoEliminar from '@/components/DialogoEliminar.vue'
   import ErrorPagina from '@/components/ErrorPagina.vue'
   import FormularioCrud from '@/components/FormularioCrud.vue'
@@ -96,7 +95,6 @@
 
   const route = useRoute()
   const router = useRouter()
-  const { mobile } = useDisplay()
   const id = computed(() => (route.params.id as string | undefined) || undefined)
 
   const { datos, errores, error, cargando, guardando, codigoError, esEdicion, cargar, guardar, limpiarError }

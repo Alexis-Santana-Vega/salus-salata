@@ -16,7 +16,7 @@
       </div>
 
       <div class="d-flex justify-center ga-2" :class="{ 'flex-column w-100': mobile }">
-        <v-btn
+        <btn-secundario
           v-if="info.secundaria"
           :block="mobile"
           :disabled="ocupado"
@@ -24,7 +24,7 @@
           @click="secundaria"
         >
           {{ ocupado ? 'Cargando' : info.secundaria }}
-        </v-btn>
+        </btn-secundario>
 
         <btn-primario :block="mobile" to="/">Volver al inicio</btn-primario>
       </div>

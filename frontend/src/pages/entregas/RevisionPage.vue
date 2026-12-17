@@ -30,7 +30,7 @@
     title="No se pudo cargar la revisión"
   >
     <template #actions>
-      <v-btn prepend-icon="$reintentar" @click="cargar">Reintentar</v-btn>
+      <btn-secundario prepend-icon="$reintentar" @click="cargar">Reintentar</btn-secundario>
     </template>
   </estado-vacio>
 
@@ -206,7 +206,7 @@
             <v-card-actions>
               <span class="text-body-small text-text-muted">{{ nota }}</span>
               <v-spacer />
-              <v-btn :disabled="enviando" @click="volver">Volver</v-btn>
+              <btn-secundario :disabled="enviando" @click="volver">Volver</btn-secundario>
 
               <btn-primario
                 v-if="abierta"
@@ -237,7 +237,7 @@
           {{ enviando ? 'Cargando' : `Confirmar ${nombreEtapa.toLowerCase()}` }}
         </btn-primario>
 
-        <v-btn v-else block @click="volver">Volver</v-btn>
+        <btn-secundario v-else block @click="volver">Volver</btn-secundario>
       </div>
     </v-footer>
 

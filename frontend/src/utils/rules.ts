@@ -6,7 +6,7 @@
  * mejoran la experiencia; la seguridad real está en el backend (valida de
  * nuevo y usa SQL parametrizado) y en Vue (escapa todo lo que se pinta).
  */
-type Regla = (v: unknown) => true | string
+export type Regla = (v: unknown) => true | string
 
 const texto = (v: unknown) => (v == null ? '' : String(v))
 
@@ -116,16 +116,15 @@ export function juntoCon (otra: () => string, mensaje: string): Regla {
 
 // Archivo de imagen opcional: tipo permitido y tamaño máximo (el back revisa
 // además los bytes, no el tipo que dice el navegador).
+// Una o varias fotos: cada una del tipo y del tamaño permitidos.
 export function imagen (tipos: readonly string[], maxBytes: number): Regla {
   return v => {
-    const f = (Array.isArray(v) ? v[0] : v) as File | null | undefined
-    if (!f) {
-      return true
-    }
-    if (!tipos.includes(f.type)) {
+    const fotos = (Array.isArray(v) ? v : [v]).filter(Boolean) as File[]
+    if (fotos.some(f => !tipos.includes(f.type))) {
       return 'Solo fotos JPEG, PNG o WebP'
     }
-    return f.size <= maxBytes || `La foto pesa más de ${Math.round(maxBytes / 1024 / 1024)} MB`
+    const mb = Math.round(maxBytes / 1024 / 1024)
+    return fotos.every(f => f.size <= maxBytes) || (fotos.length > 1 ? `Cada foto debe pesar máximo ${mb} MB` : `La foto pesa más de ${mb} MB`)
   }
 }
 

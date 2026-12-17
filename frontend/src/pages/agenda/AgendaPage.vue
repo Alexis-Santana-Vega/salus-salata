@@ -8,7 +8,7 @@
 <template>
   <page-header :subtitulo="textoPeriodo" :titulo="mobile ? 'Agenda' : 'Programación de cirugías'">
     <template #acciones>
-      <btn-primario :block="mobile" prepend-icon="$agregar" to="/cirugias/programar">Programar cirugía</btn-primario>
+      <btn-primario prepend-icon="$agregar" to="/cirugias/programar">Programar cirugía</btn-primario>
     </template>
   </page-header>
 
@@ -19,7 +19,7 @@
           <!-- Periodo y vista -->
           <div class="d-flex flex-wrap align-center ga-2">
             <btn-icono :aria-label="`${NOMBRE_VISTA[vista]} anterior`" icon="$diaAnterior" @click="mover(-1)" />
-            <v-btn :disabled="esHoy" @click="irA({ fecha: undefined })">Hoy</v-btn>
+            <btn-secundario :disabled="esHoy" @click="irA({ fecha: undefined })">Hoy</btn-secundario>
             <btn-icono :aria-label="`${NOMBRE_VISTA[vista]} siguiente`" icon="$diaSiguiente" @click="mover(1)" />
             <v-spacer />
 
@@ -27,10 +27,10 @@
               <v-btn v-for="v in VISTAS" :key="v" :text="NOMBRE_VISTA[v]" :value="v" />
             </v-btn-toggle>
 
-            <v-btn v-if="mobile" prepend-icon="$filtros" @click="verFiltros = !verFiltros">
+            <btn-secundario v-if="mobile" prepend-icon="$filtros" @click="verFiltros = !verFiltros">
               Filtros
               <v-badge v-if="numFiltros > 0" color="primary" :content="numFiltros" inline />
-            </v-btn>
+            </btn-secundario>
           </div>
 
           <!-- Filtros: en línea en web; en móvil se despliegan con "Filtros" -->
@@ -66,7 +66,7 @@
             title="No se pudo cargar la agenda"
           >
             <template #actions>
-              <v-btn prepend-icon="$reintentar" @click="cargar">Reintentar</v-btn>
+              <btn-secundario prepend-icon="$reintentar" @click="cargar">Reintentar</btn-secundario>
             </template>
           </estado-vacio>
 
@@ -78,7 +78,7 @@
             :title="numFiltros > 0 ? 'Sin cirugías con esos filtros' : `Sin cirugías ${VACIO_PERIODO[vista]}`"
           >
             <template #actions>
-              <v-btn v-if="numFiltros > 0" prepend-icon="$limpiar" @click="limpiarFiltros">Limpiar filtros</v-btn>
+              <btn-secundario v-if="numFiltros > 0" prepend-icon="$limpiar" @click="limpiarFiltros">Limpiar filtros</btn-secundario>
               <btn-primario v-else prepend-icon="$agregar" to="/cirugias/programar">Programar cirugía</btn-primario>
             </template>
           </estado-vacio>

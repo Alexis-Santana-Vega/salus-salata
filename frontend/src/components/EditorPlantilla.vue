@@ -1,8 +1,8 @@
 <!--
   Renglones de una plantilla de material (mock: AltaProcedimiento › "Plantilla
   base"): la del procedimiento y la de cada kit (docs/09 §18). Cada renglón es
-  un modelo de equipo o un insumo con su cantidad; en móvil, un renglón por
-  bloque en una columna. Va dentro de un FormularioCrud (usa su v-form).
+  un modelo de equipo o un insumo con su cantidad, cada uno en su RenglonLista.
+  Va dentro de un FormularioCrud (usa su v-form).
 -->
 <template>
   <seccion-formulario :titulo="titulo">
@@ -10,8 +10,8 @@
       <v-spacer />
 
       <div class="d-flex flex-wrap ga-2">
-        <v-btn :disabled="filas.length >= MAX_ELEMENTOS" prepend-icon="$agregar" @click="agregar('EQUIPO')">Agregar equipo</v-btn>
-        <v-btn :disabled="filas.length >= MAX_ELEMENTOS" prepend-icon="$agregar" @click="agregar('INSUMO')">Agregar insumo</v-btn>
+        <btn-secundario :disabled="filas.length >= MAX_ELEMENTOS" prepend-icon="$agregar" @click="agregar('EQUIPO')">Agregar equipo</btn-secundario>
+        <btn-secundario :disabled="filas.length >= MAX_ELEMENTOS" prepend-icon="$agregar" @click="agregar('INSUMO')">Agregar insumo</btn-secundario>
       </div>
     </template>
 
@@ -25,49 +25,44 @@
       <estado-vacio icon="$vacio" sin-padding :text="textoVacio" title="Plantilla vacía" />
     </v-col>
 
-    <template v-for="(f, i) in filas" :key="f.fila">
-      <v-col v-if="!mobile" class="d-flex align-center" md="2">
-        <v-chip :color="f.tipo === 'EQUIPO' ? 'info' : undefined" :text="f.tipo === 'EQUIPO' ? 'Equipo' : 'Insumo'" />
-      </v-col>
+    <v-col v-for="(f, i) in filas" :key="f.fila" cols="12">
+      <renglon-lista :titulo="`${f.tipo === 'EQUIPO' ? 'Equipo' : 'Insumo'} ${i + 1}`" @quitar="filas.splice(i, 1)">
+        <v-col cols="12" md="8">
+          <v-autocomplete
+            v-model="f.id"
+            :error-messages="errores[`${campo}[${i}].${f.tipo === 'EQUIPO' ? 'equipoId' : 'insumoId'}`]"
+            :hint="f.activo === false ? 'Dado de baja' : undefined"
+            :items="opcionesDe(f)"
+            :label="f.tipo === 'EQUIPO' ? 'Equipo *' : 'Insumo *'"
+            :loading="f.tipo === 'EQUIPO' ? equipos.cargando.value : insumos.cargando.value"
+            :no-data-text="f.tipo === 'EQUIPO' ? 'No hay equipos con ese nombre' : 'No hay insumos con ese nombre'"
+            persistent-hint
+            :rules="[requerido, disponible(() => repetido(i))]"
+            @update:model-value="elegido(f, `${campo}[${i}].${f.tipo === 'EQUIPO' ? 'equipoId' : 'insumoId'}`)"
+          />
+        </v-col>
 
-      <v-col cols="12" md="6">
-        <v-autocomplete
-          v-model="f.id"
-          :error-messages="errores[`${campo}[${i}].${f.tipo === 'EQUIPO' ? 'equipoId' : 'insumoId'}`]"
-          :hint="f.activo === false ? 'Dado de baja' : undefined"
-          :items="opcionesDe(f)"
-          :label="f.tipo === 'EQUIPO' ? 'Equipo *' : 'Insumo *'"
-          :loading="f.tipo === 'EQUIPO' ? equipos.cargando.value : insumos.cargando.value"
-          :no-data-text="f.tipo === 'EQUIPO' ? 'No hay equipos con ese nombre' : 'No hay insumos con ese nombre'"
-          persistent-hint
-          :rules="[requerido, disponible(() => repetido(i))]"
-          @update:model-value="elegido(f, `${campo}[${i}].${f.tipo === 'EQUIPO' ? 'equipoId' : 'insumoId'}`)"
-        />
-      </v-col>
+        <v-col cols="12" md="4">
+          <v-number-input
+            v-model="f.cantidad"
+            :error-messages="errores[`${campo}[${i}].cantidad`]"
+            :label="f.tipo === 'EQUIPO' ? 'Unidades *' : 'Piezas *'"
+            :max="MAX_CANTIDAD[f.tipo]"
+            :min="1"
+            :rules="[requerido, enteroEntre(1, MAX_CANTIDAD[f.tipo])]"
+            @update:model-value="limpiar(`${campo}[${i}].cantidad`)"
+          />
+        </v-col>
 
-      <v-col cols="9" md="3">
-        <v-number-input
-          v-model="f.cantidad"
-          :error-messages="errores[`${campo}[${i}].cantidad`]"
-          :label="f.tipo === 'EQUIPO' ? 'Unidades *' : 'Piezas *'"
-          :max="MAX_CANTIDAD[f.tipo]"
-          :min="1"
-          :rules="[requerido, enteroEntre(1, MAX_CANTIDAD[f.tipo])]"
-          @update:model-value="limpiar(`${campo}[${i}].cantidad`)"
-        />
-      </v-col>
-
-      <v-col cols="3" md="1">
-        <btn-icono :aria-label="`Quitar elemento ${i + 1}`" icon="$eliminar" @click="filas.splice(i, 1)" />
-      </v-col>
-    </template>
+      </renglon-lista>
+    </v-col>
   </seccion-formulario>
 </template>
 
 <script lang="ts" setup>
   import type { Opcion } from '@/composables/useOpciones'
-  import { useDisplay } from 'vuetify'
   import EstadoVacio from '@/components/EstadoVacio.vue'
+  import RenglonLista from '@/components/RenglonLista.vue'
   import SeccionFormulario from '@/components/SeccionFormulario.vue'
   import { useOpciones } from '@/composables/useOpciones'
   import { equipos as apiEquipos } from '@/services/equipos'
@@ -83,8 +78,6 @@
   }>()
   const emit = defineEmits<{ limpiar: [campo: string] }>()
   const filas = defineModel<FilaPlantilla[]>({ required: true })
-
-  const { mobile } = useDisplay()
 
   const equipos = useOpciones(apiEquipos.listar, 'nombre', e => ({ value: e.id, title: e.nombre, subtitle: e.clave }))
   const insumos = useOpciones(apiInsumos.listar, 'descripcion', n => ({ value: n.id, title: n.descripcion, subtitle: n.clave }))

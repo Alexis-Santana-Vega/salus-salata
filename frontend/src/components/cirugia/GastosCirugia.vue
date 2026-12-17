@@ -9,7 +9,7 @@
     <v-card-item>
       <div class="d-flex flex-wrap align-center justify-space-between ga-2">
         <h2 class="text-title-large">Gastos ligados</h2>
-        <v-btn v-if="cirugia.aceptaGastos" prepend-icon="$agregar" @click="abrir(null)">Registrar gasto</v-btn>
+        <btn-secundario v-if="cirugia.aceptaGastos" prepend-icon="$agregar" @click="abrir(null)">Registrar gasto</btn-secundario>
       </div>
     </v-card-item>
 

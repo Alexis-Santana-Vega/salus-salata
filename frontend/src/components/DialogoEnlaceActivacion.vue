@@ -42,7 +42,7 @@
       </v-card-text>
 
       <v-card-actions>
-        <v-btn v-if="puedeCompartir" prepend-icon="$compartir" @click="compartir">Compartir</v-btn>
+        <btn-secundario v-if="puedeCompartir" prepend-icon="$compartir" @click="compartir">Compartir</btn-secundario>
         <v-spacer />
         <btn-primario @click="cerrar">Listo</btn-primario>
       </v-card-actions>

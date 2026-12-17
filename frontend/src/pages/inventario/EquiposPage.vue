@@ -5,7 +5,7 @@
 <template>
   <page-header subtitulo="Renta por hora" titulo="Equipos">
     <template #acciones>
-      <btn-primario :block="mobile" prepend-icon="$agregar" to="/equipos/alta">Nuevo equipo</btn-primario>
+      <btn-primario prepend-icon="$agregar" to="/equipos/alta">Nuevo equipo</btn-primario>
     </template>
   </page-header>
 
@@ -56,7 +56,6 @@
 <script lang="ts" setup>
   import type { DataTableHeader } from 'vuetify'
   import { useRouter } from 'vue-router'
-  import { useDisplay } from 'vuetify'
   import DialogoEliminar from '@/components/DialogoEliminar.vue'
   import ListadoCrud from '@/components/ListadoCrud.vue'
   import PageHeader from '@/components/PageHeader.vue'
@@ -67,7 +66,6 @@
   import { entero, moneda } from '@/utils/formato'
 
   const router = useRouter()
-  const { mobile } = useDisplay()
   const { items, total, cargando, listo, error, busqueda, estado, pagina, porPagina, orden, hayBusqueda, cargar }
     = useListado(equipos.listar, 'clave')
   const { reactivar } = useReactivar(equipos.reactivar, 'Equipo reactivado', cargar)

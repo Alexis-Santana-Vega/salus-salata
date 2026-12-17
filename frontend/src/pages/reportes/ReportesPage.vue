@@ -17,12 +17,12 @@
         <btn-icono aria-label="Mes anterior" icon="$diaAnterior" @click="moverMes(-1)" />
         <span class="text-title-medium">{{ textoPeriodo }}</span>
         <btn-icono aria-label="Mes siguiente" icon="$diaSiguiente" @click="moverMes(1)" />
-        <v-btn v-if="!esMesActual" @click="irAMesActual">Mes en curso</v-btn>
+        <btn-secundario v-if="!esMesActual" @click="irAMesActual">Mes en curso</btn-secundario>
         <v-spacer />
 
         <component :is="mobile ? VDialog : VMenu" v-model="rangoAbierto" v-bind="propsRango">
           <template #activator="{ props: activador }">
-            <v-btn v-bind="activador" prepend-icon="$filtros">Rango</v-btn>
+            <btn-secundario v-bind="activador" prepend-icon="$filtros">Rango</btn-secundario>
           </template>
 
           <v-card>
@@ -38,15 +38,14 @@
               <v-form :id="idRango" ref="formRango" @submit.prevent="aplicar">
                 <v-row>
                   <v-col cols="6">
-                    <v-text-field v-model="borrador.desde" label="Desde *" :rules="[requerido]" type="date" />
+                    <campo-fecha v-model="borrador.desde" label="Desde *" :rules="[requerido]" />
                   </v-col>
 
                   <v-col cols="6">
-                    <v-text-field
+                    <campo-fecha
                       v-model="borrador.hasta"
                       label="Hasta *"
                       :rules="[requerido, fechaDesde(() => borrador.desde, 'No puede ser antes de “Desde”')]"
-                      type="date"
                     />
                   </v-col>
                 </v-row>
@@ -55,7 +54,7 @@
 
             <v-card-actions>
               <v-spacer />
-              <v-btn @click="rangoAbierto = false">Cancelar</v-btn>
+              <btn-secundario @click="rangoAbierto = false">Cancelar</btn-secundario>
               <btn-primario :form="idRango" type="submit">Aplicar</btn-primario>
             </v-card-actions>
           </v-card>
@@ -75,7 +74,7 @@
           title="No se pudieron cargar los reportes"
         >
           <template #actions>
-            <v-btn prepend-icon="$reintentar" @click="cargar">Reintentar</v-btn>
+            <btn-secundario prepend-icon="$reintentar" @click="cargar">Reintentar</btn-secundario>
           </template>
         </estado-vacio>
 
@@ -187,7 +186,7 @@
                 <tbody>
                   <tr v-for="c in r.economico.porCirugia" :key="c.cirugiaId">
                     <td class="text-no-wrap">
-                      <v-btn :to="`/cirugias/${c.cirugiaId}`">{{ c.folio }}</v-btn>
+                      <btn-enlace :to="`/cirugias/${c.cirugiaId}`">{{ c.folio }}</btn-enlace>
                     </td>
 
                     <td class="text-no-wrap">{{ fecha(c.fecha) }}</td>
@@ -224,6 +223,7 @@
   import { computed, reactive, ref, shallowRef, useId, watch } from 'vue'
   import { useDisplay } from 'vuetify'
   import { VDialog, VMenu } from 'vuetify/components'
+  import CampoFecha from '@/components/CampoFecha.vue'
   import EstadoVacio from '@/components/EstadoVacio.vue'
   import PageHeader from '@/components/PageHeader.vue'
   import TarjetaMetrica from '@/components/TarjetaMetrica.vue'

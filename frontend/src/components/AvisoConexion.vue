@@ -10,7 +10,7 @@
         <div class="d-flex flex-wrap align-center justify-space-between ga-2">
           <span><strong>Sin conexión.</strong> No se pudo comunicar con el servidor.</span>
 
-          <v-btn
+          <btn-secundario
             color="warning"
             :disabled="conexion.verificando"
             :loading="conexion.verificando"
@@ -18,7 +18,7 @@
             @click="conexion.verificar()"
           >
             {{ conexion.verificando ? 'Cargando' : 'Reintentar' }}
-          </v-btn>
+          </btn-secundario>
         </div>
       </alerta-conexion>
     </div>

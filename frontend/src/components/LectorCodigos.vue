@@ -56,7 +56,7 @@
             </div>
           </v-fade-transition>
 
-          <v-btn v-if="!manual" prepend-icon="$escribirCodigo" @click="abrirManual">Escribir código</v-btn>
+          <btn-secundario v-if="!manual" prepend-icon="$escribirCodigo" @click="abrirManual">Escribir código</btn-secundario>
 
           <!-- Código escrito a mano -->
           <v-expand-transition>
@@ -111,7 +111,7 @@
             <slot name="resultado" :resultado="resultado" />
 
             <div class="d-flex ga-2">
-              <v-btn class="flex-1-1" @click="seguir">Seguir escaneando</v-btn>
+              <btn-secundario class="flex-1-1" @click="seguir">Seguir escaneando</btn-secundario>
 
               <slot name="accion" :resultado="resultado">
                 <btn-primario class="flex-1-1" @click="abierto = false">Listo</btn-primario>

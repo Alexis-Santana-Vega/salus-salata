@@ -7,8 +7,8 @@
 <template>
   <page-header subtitulo="Stock y precios" titulo="Inventario de insumos">
     <template #acciones>
-      <v-btn :block="mobile" prepend-icon="$entrada" @click="entradaAbierta = true">Registrar entrada</v-btn>
-      <btn-primario :block="mobile" prepend-icon="$agregar" to="/insumos/alta">Nuevo insumo</btn-primario>
+      <btn-secundario prepend-icon="$entrada" @click="entradaAbierta = true">Registrar entrada</btn-secundario>
+      <btn-primario prepend-icon="$agregar" to="/insumos/alta">Nuevo insumo</btn-primario>
     </template>
   </page-header>
 
@@ -61,10 +61,10 @@
         <template #filtros>
           <component :is="mobile ? VDialog : VMenu" v-model="filtrosAbiertos" v-bind="propsFiltros">
             <template #activator="{ props: activador }">
-              <v-btn v-bind="activador" prepend-icon="$filtros">
+              <btn-secundario v-bind="activador" prepend-icon="$filtros">
                 Filtros
                 <v-badge v-if="activos.length > 0" color="primary" :content="activos.length" inline />
-              </v-btn>
+              </btn-secundario>
             </template>
 
             <v-card>
@@ -116,7 +116,7 @@
 
               <v-card-actions>
                 <v-spacer />
-                <v-btn @click="restablecer">Restablecer</v-btn>
+                <btn-secundario @click="restablecer">Restablecer</btn-secundario>
                 <btn-primario :form="idFiltros" type="submit">Aplicar</btn-primario>
               </v-card-actions>
             </v-card>
@@ -135,7 +135,7 @@
                 @click:close="quitar(a.clave)"
               />
 
-              <v-btn prepend-icon="$limpiar" @click="limpiarFiltros">Limpiar filtros</v-btn>
+              <btn-secundario prepend-icon="$limpiar" @click="limpiarFiltros">Limpiar filtros</btn-secundario>
             </div>
           </v-expand-transition>
         </template>
@@ -170,7 +170,7 @@
             :text="errorMovimientos"
             title="No se pudo cargar la información"
           >
-            <v-btn prepend-icon="$reintentar" @click="cargarMovimientos">Reintentar</v-btn>
+            <btn-secundario prepend-icon="$reintentar" @click="cargarMovimientos">Reintentar</btn-secundario>
           </estado-vacio>
 
           <estado-vacio v-else-if="ultimos.length === 0" key="vacio" icon="$vacio" title="Sin movimientos" />

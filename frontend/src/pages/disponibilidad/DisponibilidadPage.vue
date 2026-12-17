@@ -20,9 +20,9 @@
       title="No se pudo cargar la disponibilidad"
     >
       <template #actions>
-        <v-btn :disabled="cargando" :loading="cargando" prepend-icon="$reintentar" @click="cargar">
+        <btn-secundario :disabled="cargando" :loading="cargando" prepend-icon="$reintentar" @click="cargar">
           {{ cargando ? 'Cargando' : 'Reintentar' }}
-        </v-btn>
+        </btn-secundario>
       </template>
     </estado-vacio>
 
@@ -64,7 +64,7 @@
               :title="unidades.length > 0 ? 'Sin unidades con ese filtro' : 'Aún no hay unidades de equipo'"
             >
               <template #actions>
-                <v-btn v-if="unidades.length > 0" prepend-icon="$limpiar" @click="limpiarFiltros">Limpiar filtros</v-btn>
+                <btn-secundario v-if="unidades.length > 0" prepend-icon="$limpiar" @click="limpiarFiltros">Limpiar filtros</btn-secundario>
                 <btn-primario v-else prepend-icon="$agregar" to="/equipos">Ir a equipos</btn-primario>
               </template>
             </estado-vacio>
@@ -80,16 +80,16 @@
 
                 <v-card-text class="d-flex flex-column ga-2">
                   <div class="d-flex flex-wrap align-center ga-2">
-                    <v-btn :to="`/equipos/${u.equipoId}`">{{ u.clave }}</v-btn>
+                    <btn-enlace :to="`/equipos/${u.equipoId}`">{{ u.clave }}</btn-enlace>
                     <span class="text-body-medium text-text-secondary">{{ donde(u) }}</span>
                   </div>
 
                   <div class="d-flex flex-wrap align-center justify-space-between ga-2 text-body-small text-text-muted">
                     <span>Libre: <strong>{{ libre(u) }}</strong></span>
 
-                    <v-btn v-if="u.proximaReserva" :to="`/cirugias/${u.proximaReserva.cirugiaId}`">
+                    <btn-enlace v-if="u.proximaReserva" :to="`/cirugias/${u.proximaReserva.cirugiaId}`">
                       {{ reserva(u) }}
-                    </v-btn>
+                    </btn-enlace>
 
                     <span v-else>Sin reservas</span>
                   </div>
@@ -107,14 +107,14 @@
               :items="visibles"
               :items-per-page="-1"
             >
-              <template #[`item.clave`]="{ item }"><v-btn :to="`/equipos/${item.equipoId}`">{{ item.clave }}</v-btn></template>
+              <template #[`item.clave`]="{ item }"><btn-enlace :to="`/equipos/${item.equipoId}`">{{ item.clave }}</btn-enlace></template>
               <template #[`item.modelo`]="{ item }">{{ item.equipoNombre }} · unidad {{ item.posicion }} de {{ item.numUnidades }}</template>
               <template #[`item.estado`]="{ item }"><v-chip :color="estadoUnidad(item.estado).color" :text="estadoUnidad(item.estado).title" /></template>
               <template #[`item.donde`]="{ item }">{{ donde(item) }}</template>
               <template #[`item.libre`]="{ item }">{{ libre(item) }}</template>
 
               <template #[`item.reserva`]="{ item }">
-                <v-btn v-if="item.proximaReserva" :to="`/cirugias/${item.proximaReserva.cirugiaId}`">{{ reserva(item) }}</v-btn>
+                <btn-enlace v-if="item.proximaReserva" :to="`/cirugias/${item.proximaReserva.cirugiaId}`">{{ reserva(item) }}</btn-enlace>
                 <dato v-else vacio="Sin reserva" />
               </template>
             </v-data-table>
@@ -133,21 +133,28 @@
           <v-card-text>
             <v-form :id="idConsulta" ref="formConsulta" @submit.prevent="consultar">
               <v-row>
-                <v-col cols="12" md="5">
-                  <v-text-field
-                    v-model="ventana.desde"
-                    label="Desde *"
-                    :rules="[requerido]"
-                    type="datetime-local"
+                <v-col cols="12" md="3" sm="6">
+                  <campo-fecha v-model="ventana.desdeFecha" label="Desde *" :rules="[requerido]" />
+                </v-col>
+
+                <v-col cols="12" md="2" sm="6">
+                  <campo-hora v-model="ventana.desdeHora" label="Hora *" :rules="[requerido]" />
+                </v-col>
+
+                <v-col cols="12" md="3" sm="6">
+                  <campo-fecha
+                    v-model="ventana.hastaFecha"
+                    label="Hasta *"
+                    :min="ventana.desdeFecha || undefined"
+                    :rules="[requerido, fechaDesde(() => ventana.desdeFecha, 'No puede ser antes de “Desde”')]"
                   />
                 </v-col>
 
-                <v-col cols="12" md="5">
-                  <v-text-field
-                    v-model="ventana.hasta"
-                    label="Hasta *"
-                    :rules="[requerido, fechaHoraDespuesDe(() => ventana.desde, 'Debe ser después de “Desde”')]"
-                    type="datetime-local"
+                <v-col cols="12" md="2" sm="6">
+                  <campo-hora
+                    v-model="ventana.hastaHora"
+                    label="Hora *"
+                    :rules="[requerido, () => fechaHoraDespuesDe(() => desde, 'Debe ser después de “Desde”')(hasta)]"
                   />
                 </v-col>
 
@@ -176,7 +183,7 @@
                 :text="errorConsulta"
                 title="No se pudo consultar la disponibilidad"
               >
-                <v-btn prepend-icon="$reintentar" @click="consultar">Reintentar</v-btn>
+                <btn-secundario prepend-icon="$reintentar" @click="consultar">Reintentar</btn-secundario>
               </estado-vacio>
 
               <estado-vacio
@@ -229,6 +236,8 @@
   import type { VForm } from 'vuetify/components'
   import { computed, onMounted, reactive, ref, shallowRef, useId } from 'vue'
   import { useDisplay } from 'vuetify'
+  import CampoFecha from '@/components/CampoFecha.vue'
+  import CampoHora from '@/components/CampoHora.vue'
   import Dato from '@/components/Dato.vue'
   import EstadoVacio from '@/components/EstadoVacio.vue'
   import PageHeader from '@/components/PageHeader.vue'
@@ -238,7 +247,7 @@
     disponibilidad, type DisponibilidadEquipo, dondeEsta, ESTADOS_UNIDAD, estadoUnidad, libresDe, motivoOcupada, type UnidadTablero,
   } from '@/services/disponibilidad'
   import { fechaHora } from '@/utils/formato'
-  import { fechaHoraDespuesDe, requerido } from '@/utils/rules'
+  import { fechaDesde, fechaHoraDespuesDe, requerido } from '@/utils/rules'
 
   const TODOS = 'TODOS'
 
@@ -317,7 +326,9 @@
   // ¿Qué está libre de A a B?
   const idConsulta = `consulta-${useId()}`
   const formConsulta = ref<VForm>()
-  const ventana = reactive({ desde: '', hasta: '' })
+  const ventana = reactive({ desdeFecha: '', desdeHora: '', hastaFecha: '', hastaHora: '' })
+  const desde = computed(() => (ventana.desdeFecha && ventana.desdeHora ? `${ventana.desdeFecha}T${ventana.desdeHora}` : ''))
+  const hasta = computed(() => (ventana.hastaFecha && ventana.hastaHora ? `${ventana.hastaFecha}T${ventana.hastaHora}` : ''))
   const modelos = shallowRef<DisponibilidadEquipo[] | null>(null)
   const consultando = ref(false)
   const errorConsulta = ref('')
@@ -330,7 +341,7 @@
     consultando.value = true
     errorConsulta.value = ''
     try {
-      modelos.value = await disponibilidad.equipos({ desde: ventana.desde, hasta: ventana.hasta })
+      modelos.value = await disponibilidad.equipos({ desde: desde.value, hasta: hasta.value })
     } catch (error_) {
       modelos.value = null
       errorConsulta.value = error_ instanceof ApiError ? error_.mensaje : 'Algo salió mal. Reintente.'

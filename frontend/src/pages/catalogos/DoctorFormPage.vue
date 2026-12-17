@@ -14,7 +14,7 @@
     @guardar="guardar"
   >
     <template v-if="esEdicion" #acciones>
-      <v-btn :block="mobile" color="error" prepend-icon="$eliminar" @click="baja.pedir({ id: id! })">Eliminar</v-btn>
+      <btn-secundario color="error" prepend-icon="$eliminar" @click="baja.pedir({ id: id! })">Eliminar</btn-secundario>
     </template>
 
     <seccion-formulario primera titulo="Datos del doctor">
@@ -120,7 +120,6 @@
 <script lang="ts" setup>
   import { computed, ref } from 'vue'
   import { useRoute, useRouter } from 'vue-router'
-  import { useDisplay } from 'vuetify'
   import CampoGenerado from '@/components/CampoGenerado.vue'
   import CamposDireccion from '@/components/CamposDireccion.vue'
   import DialogoEliminar from '@/components/DialogoEliminar.vue'
@@ -137,7 +136,6 @@
 
   const route = useRoute()
   const router = useRouter()
-  const { mobile } = useDisplay()
   const id = computed(() => (route.params.id as string | undefined) || undefined)
 
   // Usuario del portal vinculado (solo lectura; no viaja al guardar).

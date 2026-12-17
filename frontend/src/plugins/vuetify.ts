@@ -87,7 +87,9 @@ export default createVuetify({
   // Componentes virtuales: variantes que se repiten en toda la app.
   aliases: {
     BtnPrimario: VBtn, // acción principal: sólido sin sombra
+    BtnSecundario: VBtn, // acción secundaria (Cancelar, Registrar entrada, Agregar…): con contorno
     BtnIcono: VBtn, // solo icono, sin borde ni fondo
+    BtnEnlace: VBtn, // enlace dentro de una tabla, tarjeta o calendario (folio, clave, día): solo texto
     CampoBusqueda: VTextField, // buscador junto a tablas y en el header
     AlertaFormulario: VAlert, // alerta arriba de los campos de un formulario
     AlertaConexion: VAlert, // conexión perdida: franja arriba del contenido (AvisoConexion)
@@ -107,10 +109,14 @@ export default createVuetify({
     // Densidad comfortable en todos los componentes que la admiten.
     global: { ripple: true, density: 'comfortable' },
 
-    // Botón secundario por defecto: solo texto.
-    VBtn: { variant: 'text', color: 'primary', rounded: 'xl', size: 'x-large' },
+    // Solo los botones sólidos y con contorno llevan el color del tema; los de texto
+    // (los internos de Vuetify: calendario, reloj, paginación…) quedan neutros.
+    VBtn: { variant: 'text', rounded: 'xl', size: 'x-large' },
+    BtnSecundario: { variant: 'outlined', color: 'primary', rounded: 'xl', size: 'x-large' },
+    BtnEnlace: { variant: 'text', rounded: 'xl', size: 'x-large' },
     BtnPrimario: { variant: 'elevated', color: 'primary', elevation: 0, rounded: 'xl', size: 'x-large' },
-    BtnIcono: { variant: 'text', icon: true, color: 'surface-variant', rounded: 'xl', size: 'large' },
+    // Solo icono: siempre redondo y del tamaño de los de las tablas (BtnAccion usa este mismo default).
+    BtnIcono: { variant: 'text', icon: true, color: 'surface-variant', rounded: 'circle', size: 'small' },
     BtnEscanear: { variant: 'tonal', color: 'primary', rounded: 'xl', size: 'x-large', block: true, prependIcon: '$escanear' },
     BtnPeligro: { variant: 'elevated', color: 'error', elevation: 2, rounded: 'xl', size: 'x-large' },
     // Check de revisión: contorno sin marcar; la página pone variant 'flat' al marcarlo.
@@ -133,9 +139,14 @@ export default createVuetify({
     // Campos: siempre outlined con la etiqueta en el borde.
     VTextField: { variant: 'outlined', color: 'primary', rounded: 'xl', counter: true },
     // Las listas desplegables (select, autocomplete, combobox) también con esquinas redondeadas.
-    VSelect: { variant: 'outlined', color: 'primary', rounded: 'xl', menuProps: { contentClass: 'rounded-xl' } },
-    VAutocomplete: { variant: 'outlined', color: 'primary', rounded: 'xl', menuProps: { contentClass: 'rounded-xl' } },
-    VCombobox: { variant: 'outlined', color: 'primary', rounded: 'xl', menuProps: { contentClass: 'rounded-xl' } },
+    // Las opciones llevan espacio a los lados (no tocan el borde del menú).
+    VSelect: { variant: 'outlined', color: 'primary', rounded: 'xl', counter: false, menuProps: { contentClass: 'rounded-xl' }, listProps: { class: 'px-2' } },
+    VAutocomplete: { variant: 'outlined', color: 'primary', rounded: 'xl', counter: false, menuProps: { contentClass: 'rounded-xl' }, listProps: { class: 'px-2' } },
+    VCombobox: { variant: 'outlined', color: 'primary', rounded: 'xl', counter: false, menuProps: { contentClass: 'rounded-xl' }, listProps: { class: 'px-2' } },
+    // Fecha y hora con el calendario y el reloj de Vuetify (CampoFecha, CampoHora): nunca los nativos.
+    VDateInput: { variant: 'outlined', color: 'primary', rounded: 'xl', prependIcon: '', prependInnerIcon: '$calendar' },
+    VDatePicker: { color: 'primary', rounded: 'xl' },
+    VTimePicker: { color: 'primary', rounded: 'xl', elevation: 8 },
     // Cantidades con botones − / + a los lados (piezas, unidades).
     VNumberInput: { variant: 'outlined', color: 'primary', rounded: 'xl', controlVariant: 'split', inset: true },
     // Contador de caracteres en todo campo de texto: el tope lo da `maxlength` de

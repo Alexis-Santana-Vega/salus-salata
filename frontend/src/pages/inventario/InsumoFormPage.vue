@@ -19,7 +19,7 @@
     @guardar="guardar"
   >
     <template v-if="esEdicion" #acciones>
-      <v-btn :block="mobile" color="error" prepend-icon="$eliminar" @click="pedirBaja({ id: id! })">Eliminar</v-btn>
+      <btn-secundario color="error" prepend-icon="$eliminar" @click="pedirBaja({ id: id! })">Eliminar</btn-secundario>
     </template>
 
     <seccion-formulario primera titulo="Datos generales">
@@ -167,7 +167,6 @@
 <script lang="ts" setup>
   import { computed } from 'vue'
   import { useRoute, useRouter } from 'vue-router'
-  import { useDisplay } from 'vuetify'
   import CampoGenerado from '@/components/CampoGenerado.vue'
   import DialogoEliminar from '@/components/DialogoEliminar.vue'
   import ErrorPagina from '@/components/ErrorPagina.vue'
@@ -184,7 +183,6 @@
 
   const route = useRoute()
   const router = useRouter()
-  const { mobile } = useDisplay()
   const id = computed(() => (route.params.id as string | undefined) || undefined)
 
   // Solo activos (y que surtan insumos); el que ya tenía el registro se asegura aunque esté de baja.

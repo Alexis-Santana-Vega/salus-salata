@@ -16,7 +16,7 @@
         title="Enlace no válido"
       >
         <template #actions>
-          <v-btn to="/login">Iniciar sesión</v-btn>
+          <btn-secundario to="/login">Iniciar sesión</btn-secundario>
         </template>
       </estado-vacio>
 
@@ -27,7 +27,7 @@
         title="No se pudo cargar el enlace"
       >
         <template #actions>
-          <v-btn prepend-icon="$reintentar" @click="consultar">Reintentar</v-btn>
+          <btn-secundario prepend-icon="$reintentar" @click="consultar">Reintentar</btn-secundario>
         </template>
       </estado-vacio>
 

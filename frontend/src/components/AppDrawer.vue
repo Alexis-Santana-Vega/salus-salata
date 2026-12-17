@@ -1,15 +1,17 @@
 <!--
   Sidebar (mock: Sidebar): marca arriba, secciones con título y opciones sola o expandible.
-  lg o más: fijo; el botón del encabezado lo colapsa a un rail de solo iconos, con un
+  lg o más: fijo y siempre visible (el modelo se fuerza; solo cambia el rail); el botón
+  del encabezado lo colapsa a un rail de solo iconos, con un
   tooltip por opción (las secciones con hijos llevan a su página base, la primera).
   Menor a lg (tablet y móvil): oculto y flotante.
 -->
 <template>
   <v-navigation-drawer
-    v-model="app.drawer"
+    :model-value="lgAndUp || app.drawer"
     :permanent="lgAndUp"
     :rail="rail"
     :temporary="!lgAndUp"
+    @update:model-value="(v: boolean) => app.drawer = v"
   >
     <template #prepend>
       <v-list class="pa-2">

@@ -20,18 +20,18 @@
         title="No se pudo cargar el insumo"
       >
         <template #actions>
-          <v-btn :disabled="cargando" :loading="cargando" prepend-icon="$reintentar" @click="cargar">
+          <btn-secundario :disabled="cargando" :loading="cargando" prepend-icon="$reintentar" @click="cargar">
             {{ cargando ? 'Cargando' : 'Reintentar' }}
-          </v-btn>
+          </btn-secundario>
         </template>
       </estado-vacio>
 
       <div v-else key="ficha">
         <page-header :subtitulo="`${i.clave} · ${estadoStock(i.estado).title}`" :titulo="i.descripcion">
           <template #acciones>
-            <v-btn :block="mobile" prepend-icon="$editar" :to="`/insumos/${i.id}/editar`">Editar</v-btn>
-            <v-btn :block="mobile" prepend-icon="$ajuste" @click="abrir('ajuste')">Ajuste</v-btn>
-            <btn-primario :block="mobile" prepend-icon="$entrada" @click="abrir('entrada')">Registrar entrada</btn-primario>
+            <btn-secundario prepend-icon="$editar" :to="`/insumos/${i.id}/editar`">Editar</btn-secundario>
+            <btn-secundario prepend-icon="$ajuste" @click="abrir('ajuste')">Ajuste</btn-secundario>
+            <btn-primario prepend-icon="$entrada" @click="abrir('entrada')">Registrar entrada</btn-primario>
           </template>
         </page-header>
 
@@ -109,7 +109,7 @@
                   :text="errorMov"
                   title="No se pudo cargar la información"
                 >
-                  <v-btn prepend-icon="$reintentar" @click="cargarMovimientos()">Reintentar</v-btn>
+                  <btn-secundario prepend-icon="$reintentar" @click="cargarMovimientos()">Reintentar</btn-secundario>
                 </estado-vacio>
 
                 <estado-vacio v-else-if="movs.length === 0" key="vacio" icon="$vacio" title="Sin movimientos" />
@@ -164,9 +164,9 @@
 
               <v-expand-transition>
                 <v-card-actions v-if="movListos && (cargandoMas || (cursor && !cargandoMov))" class="justify-center">
-                  <v-btn :disabled="cargandoMas" :loading="cargandoMas" @click="cargarMovimientos(true)">
+                  <btn-secundario :disabled="cargandoMas" :loading="cargandoMas" @click="cargarMovimientos(true)">
                     {{ cargandoMas ? 'Cargando' : 'Cargar más' }}
-                  </v-btn>
+                  </btn-secundario>
                 </v-card-actions>
               </v-expand-transition>
             </v-card>

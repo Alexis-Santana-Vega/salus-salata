@@ -51,7 +51,7 @@
       <v-card-actions>
         <slot name="izquierda" />
         <v-spacer />
-        <v-btn :color="peligro ? 'error' : undefined" :disabled="enviando" @click="abierto = false">Cancelar</v-btn>
+        <btn-secundario :color="peligro ? 'error' : undefined" :disabled="enviando" @click="abierto = false">Cancelar</btn-secundario>
 
         <component
           :is="peligro ? BtnPeligro : BtnPrimario"

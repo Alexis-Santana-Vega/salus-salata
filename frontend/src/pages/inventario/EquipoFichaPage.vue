@@ -20,29 +20,29 @@
         title="No se pudo cargar el equipo"
       >
         <template #actions>
-          <v-btn :disabled="cargando" :loading="cargando" prepend-icon="$reintentar" @click="cargar">
+          <btn-secundario :disabled="cargando" :loading="cargando" prepend-icon="$reintentar" @click="cargar">
             {{ cargando ? 'Cargando' : 'Reintentar' }}
-          </v-btn>
+          </btn-secundario>
         </template>
       </estado-vacio>
 
       <div v-else key="ficha">
         <page-header :subtitulo="`Modelo ${f.equipo.clave} · ${f.equipo.marcaModelo} · ${unidades(f.equipo.numUnidades)}`" :titulo="f.equipo.nombre">
           <template #acciones>
-            <v-btn :block="mobile" prepend-icon="$editar" :to="`/equipos/${f.equipo.id}/editar`">Editar modelo</v-btn>
+            <btn-secundario prepend-icon="$editar" :to="`/equipos/${f.equipo.id}/editar`">Editar modelo</btn-secundario>
 
-            <v-btn
+            <btn-secundario
               v-if="f.unidades.length > 0"
-              :block="mobile"
+
               :disabled="!!imprimiendo"
               :loading="imprimiendo === 'todas'"
               prepend-icon="$imprimir"
               @click="imprimirQr(f.unidades, 'todas')"
             >
               {{ imprimiendo === 'todas' ? 'Cargando' : 'Imprimir QR de todas' }}
-            </v-btn>
+            </btn-secundario>
 
-            <btn-primario :block="mobile" prepend-icon="$agregar" :to="`/equipos/${f.equipo.id}/editar?agregar`">Agregar unidades</btn-primario>
+            <btn-primario prepend-icon="$agregar" :to="`/equipos/${f.equipo.id}/editar?agregar`">Agregar unidades</btn-primario>
           </template>
         </page-header>
 
@@ -130,9 +130,9 @@
                 <template #[`item.usos`]="{ item }">{{ entero(item.usos) }}</template>
 
                 <template #[`item.reserva`]="{ item }">
-                  <v-btn v-if="item.proximaReserva" :to="`/cirugias/${item.proximaReserva.cirugiaId}`" @click.stop>
+                  <btn-enlace v-if="item.proximaReserva" :to="`/cirugias/${item.proximaReserva.cirugiaId}`" @click.stop>
                     {{ reserva(item) }}
-                  </v-btn>
+                  </btn-enlace>
 
                   <dato v-else vacio="Sin reserva" />
                 </template>
@@ -187,16 +187,16 @@
               <!-- Acciones de servicio -->
               <v-card-actions class="flex-wrap">
                 <template v-if="u.servicio.estado !== 'FUERA'">
-                  <v-btn :disabled="regresando" prepend-icon="$registrarMantenimiento" @click="abrir('registrar')">Registrar mantenimiento</v-btn>
+                  <btn-secundario :disabled="regresando" prepend-icon="$registrarMantenimiento" @click="abrir('registrar')">Registrar mantenimiento</btn-secundario>
                 </template>
 
                 <template v-if="u.servicio.estado === 'ACTIVA'">
-                  <v-btn v-if="f.equipo.requierePurga" prepend-icon="$purga" @click="abrir('purga')">Purgar ahora</v-btn>
-                  <v-btn prepend-icon="$enviarMantenimiento" @click="abrir('envio')">Enviar a mantenimiento</v-btn>
-                  <v-btn color="error" prepend-icon="$fueraServicio" @click="abrir('fuera')">Fuera de servicio</v-btn>
+                  <btn-secundario v-if="f.equipo.requierePurga" prepend-icon="$purga" @click="abrir('purga')">Purgar ahora</btn-secundario>
+                  <btn-secundario prepend-icon="$enviarMantenimiento" @click="abrir('envio')">Enviar a mantenimiento</btn-secundario>
+                  <btn-secundario color="error" prepend-icon="$fueraServicio" @click="abrir('fuera')">Fuera de servicio</btn-secundario>
                 </template>
 
-                <v-btn
+                <btn-secundario
                   v-else
                   :disabled="regresando"
                   :loading="regresando"
@@ -204,16 +204,16 @@
                   @click="regresar"
                 >
                   {{ regresando ? 'Cargando' : 'Regresar a servicio' }}
-                </v-btn>
+                </btn-secundario>
 
-                <v-btn
+                <btn-secundario
                   :disabled="!!imprimiendo"
                   :loading="imprimiendo === 'una'"
                   prepend-icon="$qr"
                   @click="imprimirQr([u], 'una')"
                 >
                   {{ imprimiendo === 'una' ? 'Cargando' : 'Imprimir QR' }}
-                </v-btn>
+                </btn-secundario>
               </v-card-actions>
 
               <v-divider />
@@ -231,7 +231,7 @@
                   <v-skeleton-loader v-if="cargandoUsos" type="list-item-two-line@3" />
 
                   <estado-vacio v-else-if="errorUsos" icon="$sinConexion" :text="errorUsos" title="No se pudo cargar la información">
-                    <v-btn prepend-icon="$reintentar" @click="cargarHistoriales">Reintentar</v-btn>
+                    <btn-secundario prepend-icon="$reintentar" @click="cargarHistoriales">Reintentar</btn-secundario>
                   </estado-vacio>
 
                   <estado-vacio v-else-if="usos.length === 0" icon="$cirugias" title="Sin cirugías" />
@@ -255,7 +255,7 @@
                   <v-skeleton-loader v-if="cargandoMantenimientos" type="list-item-three-line@3" />
 
                   <estado-vacio v-else-if="errorMantenimientos" icon="$sinConexion" :text="errorMantenimientos" title="No se pudo cargar la información">
-                    <v-btn prepend-icon="$reintentar" @click="cargarHistoriales">Reintentar</v-btn>
+                    <btn-secundario prepend-icon="$reintentar" @click="cargarHistoriales">Reintentar</btn-secundario>
                   </estado-vacio>
 
                   <estado-vacio v-else-if="mantenimientos.length === 0" icon="$enviarMantenimiento" title="Sin mantenimientos" />

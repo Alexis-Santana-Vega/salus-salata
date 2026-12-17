@@ -14,16 +14,15 @@
           <div class="d-flex flex-wrap align-center ga-2">
             <div class="d-flex align-center ga-2">
               <btn-icono aria-label="Día anterior" icon="$diaAnterior" @click="irA(sumarDias(fecha, -1))" />
-              <v-btn :disabled="esHoy" @click="irA(hoyISO())">Hoy</v-btn>
+              <btn-secundario :disabled="esHoy" @click="irA(hoyISO())">Hoy</btn-secundario>
               <btn-icono aria-label="Día siguiente" icon="$diaSiguiente" @click="irA(sumarDias(fecha, 1))" />
             </div>
 
-            <v-text-field
+            <campo-fecha
               :counter="false"
               label="Día"
               :model-value="fecha"
               :rules="[requerido]"
-              type="date"
               @update:model-value="elegirFecha"
             />
           </div>
@@ -41,7 +40,7 @@
             title="No se pudieron cargar las entregas y devoluciones"
           >
             <template #actions>
-              <v-btn prepend-icon="$reintentar" @click="cargar">Reintentar</v-btn>
+              <btn-secundario prepend-icon="$reintentar" @click="cargar">Reintentar</btn-secundario>
             </template>
           </estado-vacio>
 
@@ -82,7 +81,7 @@
                       {{ iniciando === clave(m) ? 'Cargando' : accion(m).texto }}
                     </btn-primario>
 
-                    <v-btn v-else block @click="abrir(m)">{{ accion(m).texto }}</v-btn>
+                    <btn-secundario v-else block @click="abrir(m)">{{ accion(m).texto }}</btn-secundario>
                   </v-card-actions>
                 </v-card>
               </v-card-text>
@@ -114,7 +113,7 @@
                       {{ iniciando === clave(m) ? 'Cargando' : accion(m).texto }}
                     </btn-primario>
 
-                    <v-btn v-else @click="abrir(m)">{{ accion(m).texto }}</v-btn>
+                    <btn-secundario v-else @click="abrir(m)">{{ accion(m).texto }}</btn-secundario>
                   </template>
                 </v-list-item>
               </v-list>
@@ -130,6 +129,7 @@
   import { computed, ref, shallowRef, watch } from 'vue'
   import { useRoute, useRouter } from 'vue-router'
   import { useDisplay } from 'vuetify'
+  import CampoFecha from '@/components/CampoFecha.vue'
   import EstadoVacio from '@/components/EstadoVacio.vue'
   import PageHeader from '@/components/PageHeader.vue'
   import { ApiError } from '@/services/api'

@@ -30,7 +30,7 @@
       title="No se pudo cargar el seguimiento"
     >
       <template #actions>
-        <v-btn prepend-icon="$reintentar" @click="cargar">Reintentar</v-btn>
+        <btn-secundario prepend-icon="$reintentar" @click="cargar">Reintentar</btn-secundario>
       </template>
     </estado-vacio>
 

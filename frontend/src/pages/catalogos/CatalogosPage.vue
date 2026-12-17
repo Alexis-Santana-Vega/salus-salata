@@ -5,7 +5,7 @@
 <template>
   <page-header subtitulo="Datos base" titulo="Catálogos">
     <template v-if="activa" #acciones>
-      <btn-primario :block="mobile" prepend-icon="$agregar" :to="activa.nuevo.to">
+      <btn-primario prepend-icon="$agregar" :to="activa.nuevo.to">
         {{ activa.nuevo.texto }}
       </btn-primario>
     </template>
@@ -28,12 +28,10 @@
 <script lang="ts" setup>
   import { computed } from 'vue'
   import { useRoute } from 'vue-router'
-  import { useDisplay } from 'vuetify'
   import PageHeader from '@/components/PageHeader.vue'
   import { pestanasCatalogos } from '@/config/catalogos'
 
   const route = useRoute()
-  const { mobile } = useDisplay()
 
   const activa = computed(() => pestanasCatalogos.find(p => route.path.startsWith(p.to)))
 </script>

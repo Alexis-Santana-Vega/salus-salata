@@ -19,7 +19,7 @@
     @guardar="guardar"
   >
     <template v-if="esEdicion" #acciones>
-      <v-btn :block="mobile" color="error" prepend-icon="$eliminar" @click="pedirBaja({ id: id! })">Eliminar</v-btn>
+      <btn-secundario color="error" prepend-icon="$eliminar" @click="pedirBaja({ id: id! })">Eliminar</btn-secundario>
     </template>
 
     <seccion-formulario primera titulo="1 · Modelo">
@@ -135,60 +135,54 @@
         <v-chip color="primary" :text="unidades(datos.unidades.length)" />
       </template>
 
-      <template v-for="(u, i) in datos.unidades" :key="u.id ?? `nueva-${u.clave}-${i}`">
-        <v-col cols="12" md="2">
-          <campo-generado label="Unidad" :valor="u.clave || 'Al guardar'" />
-        </v-col>
+      <v-col v-for="(u, i) in datos.unidades" :key="u.id ?? `nueva-${u.clave}-${i}`" cols="12">
+        <renglon-lista :titulo="u.clave ? `Unidad ${u.clave}` : `Unidad ${i + 1} (clave al guardar)`" @quitar="datos.unidades.splice(i, 1)">
+          <v-col cols="12" md="5">
+            <v-text-field
+              v-model="u.numSerie"
+              :error-messages="errores[`unidades[${i}].numSerie`]"
+              label="Número de serie"
+              maxlength="60"
+              :rules="[maximo(60), serie]"
+              @update:model-value="limpiarError(`unidades[${i}].numSerie`)"
+            >
+              <!-- Móvil: leer la serie con la cámara (en web el lector USB escribe en el campo) -->
+              <template v-if="mobile" #append-inner>
+                <btn-icono :aria-label="`Leer la serie de la unidad ${u.clave || i + 1} con la cámara`" icon="$escanear" @click="leerSerie(i)" />
+              </template>
+            </v-text-field>
+          </v-col>
 
-        <v-col cols="12" md="4">
-          <v-text-field
-            v-model="u.numSerie"
-            :error-messages="errores[`unidades[${i}].numSerie`]"
-            label="Número de serie"
-            maxlength="60"
-            :rules="[maximo(60), serie]"
-            @update:model-value="limpiarError(`unidades[${i}].numSerie`)"
-          >
-            <!-- Móvil: leer la serie con la cámara (en web el lector USB escribe en el campo) -->
-            <template v-if="mobile" #append-inner>
-              <btn-icono :aria-label="`Leer la serie de la unidad ${u.clave || i + 1} con la cámara`" icon="$escanear" @click="leerSerie(i)" />
-            </template>
-          </v-text-field>
-        </v-col>
+          <v-col cols="12" md="4" sm="6">
+            <campo-fecha
+              v-model="u.fechaAlta"
+              :error-messages="errores[`unidades[${i}].fechaAlta`]"
+              label="Fecha de alta *"
+              :max="hoy"
+              :rules="[requerido, fechaNoFutura(hoy)]"
+              @update:model-value="limpiarError(`unidades[${i}].fechaAlta`)"
+            />
+          </v-col>
 
-        <v-col cols="6" md="3">
-          <v-text-field
-            v-model="u.fechaAlta"
-            :error-messages="errores[`unidades[${i}].fechaAlta`]"
-            label="Fecha de alta *"
-            :max="hoy"
-            :rules="[requerido, fechaNoFutura(hoy)]"
-            type="date"
-            @update:model-value="limpiarError(`unidades[${i}].fechaAlta`)"
-          />
-        </v-col>
+          <v-col cols="12" md="3" sm="6">
+            <v-text-field
+              v-model="u.usosPrevios"
+              :error-messages="errores[`unidades[${i}].usosPrevios`]"
+              :hint="u.usos == null ? undefined : `${entero(u.usos)} ${u.usos === 1 ? 'uso' : 'usos'}`"
+              inputmode="numeric"
+              label="Usos previos *"
+              maxlength="6"
+              :persistent-hint="u.usos != null"
+              :rules="[requerido, enteroPositivo]"
+              @update:model-value="limpiarError(`unidades[${i}].usosPrevios`)"
+            />
+          </v-col>
 
-        <v-col cols="4" md="2">
-          <v-text-field
-            v-model="u.usosPrevios"
-            :error-messages="errores[`unidades[${i}].usosPrevios`]"
-            :hint="u.usos == null ? undefined : `${entero(u.usos)} ${u.usos === 1 ? 'uso' : 'usos'}`"
-            inputmode="numeric"
-            label="Usos previos *"
-            maxlength="6"
-            :persistent-hint="u.usos != null"
-            :rules="[requerido, enteroPositivo]"
-            @update:model-value="limpiarError(`unidades[${i}].usosPrevios`)"
-          />
-        </v-col>
-
-        <v-col cols="2" md="1">
-          <btn-icono :aria-label="`Quitar unidad ${u.clave || i + 1}`" icon="$eliminar" @click="datos.unidades.splice(i, 1)" />
-        </v-col>
-      </template>
+        </renglon-lista>
+      </v-col>
 
       <v-col cols="12">
-        <v-btn :disabled="datos.unidades.length >= 200" prepend-icon="$agregar" @click="agregarUnidad">Agregar unidad</v-btn>
+        <btn-secundario :disabled="datos.unidades.length >= 200" prepend-icon="$agregar" @click="agregarUnidad">Agregar unidad</btn-secundario>
       </v-col>
     </seccion-formulario>
 
@@ -236,10 +230,12 @@
   import { computed, defineAsyncComponent, ref, watch } from 'vue'
   import { useRoute, useRouter } from 'vue-router'
   import { useDisplay } from 'vuetify'
+  import CampoFecha from '@/components/CampoFecha.vue'
   import CampoGenerado from '@/components/CampoGenerado.vue'
   import DialogoEliminar from '@/components/DialogoEliminar.vue'
   import ErrorPagina from '@/components/ErrorPagina.vue'
   import FormularioCrud from '@/components/FormularioCrud.vue'
+  import RenglonLista from '@/components/RenglonLista.vue'
   import SeccionFormulario from '@/components/SeccionFormulario.vue'
   import { useBaja } from '@/composables/useBaja'
   import { useFormulario } from '@/composables/useFormulario'

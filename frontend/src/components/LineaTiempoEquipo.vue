@@ -13,7 +13,7 @@
 
     <v-card-text class="d-flex flex-wrap align-center ga-2">
       <btn-icono :aria-label="`${NOMBRE_VISTA[vista]} anterior`" icon="$diaAnterior" @click="mover(-1)" />
-      <v-btn :disabled="esHoy" @click="irA({ fecha: undefined })">Hoy</v-btn>
+      <btn-secundario :disabled="esHoy" @click="irA({ fecha: undefined })">Hoy</btn-secundario>
       <btn-icono :aria-label="`${NOMBRE_VISTA[vista]} siguiente`" icon="$diaSiguiente" @click="mover(1)" />
       <span class="text-title-small">{{ textoPeriodo }}</span>
       <v-spacer />
@@ -35,7 +35,7 @@
         title="No se pudo cargar la línea de tiempo"
       >
         <template #actions>
-          <v-btn prepend-icon="$reintentar" @click="cargar">Reintentar</v-btn>
+          <btn-secundario prepend-icon="$reintentar" @click="cargar">Reintentar</btn-secundario>
         </template>
       </estado-vacio>
 

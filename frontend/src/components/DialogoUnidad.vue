@@ -39,13 +39,12 @@
           </v-col>
 
           <v-col cols="12" md="6">
-            <v-text-field
+            <campo-fecha
               v-model="datos.fecha"
               :error-messages="errores.fecha"
               label="Fecha *"
               :max="hoy"
               :rules="[requerido, fechaNoFutura(hoy)]"
-              type="date"
               @update:model-value="limpiar('fecha')"
             />
           </v-col>
@@ -91,13 +90,12 @@
 
         <!-- Enviar a mantenimiento -->
         <v-col v-if="modo === 'envio'" cols="12" md="6">
-          <v-text-field
+          <campo-fecha
             v-model="datos.regresoEstimado"
             :error-messages="errores.regresoEstimado"
             label="Regreso estimado *"
             :min="hoy"
             :rules="[requerido, fechaDesde(() => hoy, 'El regreso no puede ser antes de hoy')]"
-            type="date"
             @update:model-value="limpiar('regresoEstimado')"
           />
         </v-col>
@@ -124,6 +122,7 @@
 <script lang="ts" setup>
   import type { VForm } from 'vuetify/components'
   import { computed, reactive, ref, useId, watch } from 'vue'
+  import CampoFecha from '@/components/CampoFecha.vue'
   import CampoGenerado from '@/components/CampoGenerado.vue'
   import DialogoBase from '@/components/DialogoBase.vue'
   import { ApiError } from '@/services/api'

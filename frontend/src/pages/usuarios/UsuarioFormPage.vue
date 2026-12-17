@@ -19,10 +19,8 @@
     @guardar="guardar"
   >
     <template v-if="esEdicion" #acciones>
-      <div class="d-flex flex-column flex-sm-row ga-2">
-        <v-btn :block="mobile" prepend-icon="$restablecer" @click="restablecerAbierto = true">Restablecer contraseña</v-btn>
-        <v-btn :block="mobile" color="error" prepend-icon="$eliminar" @click="baja.pedir({ id: id! })">Eliminar</v-btn>
-      </div>
+      <btn-secundario prepend-icon="$restablecer" @click="restablecerAbierto = true">Restablecer contraseña</btn-secundario>
+      <btn-secundario color="error" prepend-icon="$eliminar" @click="baja.pedir({ id: id! })">Eliminar</btn-secundario>
     </template>
 
     <seccion-formulario
@@ -135,7 +133,7 @@
 
       <v-card-actions>
         <v-spacer />
-        <v-btn :disabled="restableciendo" @click="restablecerAbierto = false">Cancelar</v-btn>
+        <btn-secundario :disabled="restableciendo" @click="restablecerAbierto = false">Cancelar</btn-secundario>
 
         <btn-primario :disabled="restableciendo" :loading="restableciendo" @click="restablecer">
           {{ restableciendo ? 'Cargando' : 'Restablecer' }}
@@ -157,7 +155,6 @@
 <script lang="ts" setup>
   import { computed, ref } from 'vue'
   import { useRoute, useRouter } from 'vue-router'
-  import { useDisplay } from 'vuetify'
   import CampoGenerado from '@/components/CampoGenerado.vue'
   import DialogoEliminar from '@/components/DialogoEliminar.vue'
   import DialogoEnlaceActivacion from '@/components/DialogoEnlaceActivacion.vue'
@@ -175,7 +172,6 @@
 
   const route = useRoute()
   const router = useRouter()
-  const { mobile } = useDisplay()
   const avisos = useAvisosStore()
   const id = computed(() => (route.params.id as string | undefined) || undefined)
 

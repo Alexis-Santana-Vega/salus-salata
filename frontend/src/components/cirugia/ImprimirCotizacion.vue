@@ -9,7 +9,7 @@
   en el portal del Doctor (solo lo que él ve: sin costo por hora).
 -->
 <template>
-  <v-btn prepend-icon="$imprimir" @click="imprimir">Imprimir cotización</v-btn>
+  <btn-secundario prepend-icon="$imprimir" @click="imprimir">Imprimir cotización</btn-secundario>
 
   <teleport v-if="hoja" to="body">
     <div class="hoja-cotizacion">

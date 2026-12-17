@@ -48,9 +48,9 @@
         title="No se pudo cargar la información"
       >
         <template #actions>
-          <v-btn :disabled="cargando" :loading="cargando" prepend-icon="$reintentar" @click="emit('reintentar')">
+          <btn-secundario :disabled="cargando" :loading="cargando" prepend-icon="$reintentar" @click="emit('reintentar')">
             {{ cargando ? 'Cargando' : 'Reintentar' }}
-          </v-btn>
+          </btn-secundario>
         </template>
       </estado-vacio>
 
@@ -62,7 +62,7 @@
         title="Sin resultados"
       >
         <template #actions>
-          <v-btn prepend-icon="$limpiar" @click="busqueda = ''; estado = 'todos'; emit('limpiar')">Limpiar filtros</v-btn>
+          <btn-secundario prepend-icon="$limpiar" @click="busqueda = ''; estado = 'todos'; emit('limpiar')">Limpiar filtros</btn-secundario>
         </template>
       </estado-vacio>
 
@@ -73,7 +73,7 @@
         :title="hayBusqueda ? 'Sin resultados' : `Sin ${vacio}`"
       >
         <template #actions>
-          <v-btn v-if="hayBusqueda" prepend-icon="$limpiar" @click="busqueda = ''">Limpiar búsqueda</v-btn>
+          <btn-secundario v-if="hayBusqueda" prepend-icon="$limpiar" @click="busqueda = ''">Limpiar búsqueda</btn-secundario>
           <btn-primario v-else-if="nuevo" prepend-icon="$agregar" :to="nuevo.to">{{ nuevo.texto }}</btn-primario>
         </template>
       </estado-vacio>

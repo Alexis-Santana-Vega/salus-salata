@@ -84,12 +84,11 @@
         </v-col>
 
         <v-col cols="12" md="6">
-          <v-text-field
+          <campo-fecha
             v-model="datos.fecha"
             :error-messages="errores.fecha"
             label="Fecha *"
             :rules="[requerido]"
-            type="date"
             @update:model-value="limpiar('fecha')"
           />
         </v-col>
@@ -114,6 +113,7 @@
   import type { Opcion } from '@/composables/useOpciones'
   import type { VForm } from 'vuetify/components'
   import { computed, reactive, ref, shallowRef, useId, watch } from 'vue'
+  import CampoFecha from '@/components/CampoFecha.vue'
   import DialogoBase from '@/components/DialogoBase.vue'
   import { ApiError } from '@/services/api'
   import { cirugias, nombreDe } from '@/services/cirugias'

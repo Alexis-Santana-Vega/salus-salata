@@ -2,7 +2,7 @@
 <template>
   <page-header subtitulo="Accesos y roles" titulo="Usuarios">
     <template #acciones>
-      <btn-primario :block="mobile" prepend-icon="$agregar" to="/usuarios/alta">Nuevo usuario</btn-primario>
+      <btn-primario prepend-icon="$agregar" to="/usuarios/alta">Nuevo usuario</btn-primario>
     </template>
   </page-header>
 
@@ -48,7 +48,6 @@
 <script lang="ts" setup>
   import type { DataTableHeader } from 'vuetify'
   import { useRouter } from 'vue-router'
-  import { useDisplay } from 'vuetify'
   import Dato from '@/components/Dato.vue'
   import DialogoEliminar from '@/components/DialogoEliminar.vue'
   import ListadoCrud from '@/components/ListadoCrud.vue'
@@ -60,7 +59,6 @@
   import { fechaHora } from '@/utils/formato'
 
   const router = useRouter()
-  const { mobile } = useDisplay()
   const { items, total, cargando, listo, error, busqueda, estado, pagina, porPagina, orden, hayBusqueda, cargar }
     = useListado(usuarios.listar, 'nombre')
   const { reactivar } = useReactivar(usuarios.reactivar, 'Usuario reactivado', cargar)

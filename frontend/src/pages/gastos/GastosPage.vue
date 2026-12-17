@@ -8,7 +8,7 @@
 <template>
   <page-header titulo="Gastos operativos">
     <template #acciones>
-      <btn-primario :block="mobile" prepend-icon="$agregar" @click="abrir(null)">Registrar gasto</btn-primario>
+      <btn-primario prepend-icon="$agregar" @click="abrir(null)">Registrar gasto</btn-primario>
     </template>
   </page-header>
 
@@ -19,7 +19,7 @@
         <btn-icono aria-label="Mes anterior" icon="$diaAnterior" @click="moverMes(-1)" />
         <span class="text-title-medium">{{ textoPeriodo }}</span>
         <btn-icono aria-label="Mes siguiente" icon="$diaSiguiente" @click="moverMes(1)" />
-        <v-btn v-if="!esMesActual" @click="irAMesActual">Mes en curso</v-btn>
+        <btn-secundario v-if="!esMesActual" @click="irAMesActual">Mes en curso</btn-secundario>
       </div>
     </v-col>
 
@@ -34,7 +34,7 @@
         title="No se pudo cargar el resumen"
       >
         <template #actions>
-          <v-btn prepend-icon="$reintentar" @click="cargarResumen">Reintentar</v-btn>
+          <btn-secundario prepend-icon="$reintentar" @click="cargarResumen">Reintentar</btn-secundario>
         </template>
       </estado-vacio>
 
@@ -93,10 +93,10 @@
 
             <component :is="mobile ? VDialog : VMenu" v-model="filtrosAbiertos" v-bind="propsFiltros">
               <template #activator="{ props: activador }">
-                <v-btn v-bind="activador" prepend-icon="$filtros">
+                <btn-secundario v-bind="activador" prepend-icon="$filtros">
                   Filtros
                   <v-badge v-if="activos.length > 0" color="primary" :content="activos.length" inline />
-                </v-btn>
+                </btn-secundario>
               </template>
 
               <v-card>
@@ -112,15 +112,14 @@
                   <v-form :id="idFiltros" ref="formFiltros" @submit.prevent="aplicar">
                     <v-row>
                       <v-col cols="6">
-                        <v-text-field v-model="borrador.desde" label="Desde *" :rules="[requerido]" type="date" />
+                        <campo-fecha v-model="borrador.desde" label="Desde *" :rules="[requerido]" />
                       </v-col>
 
                       <v-col cols="6">
-                        <v-text-field
+                        <campo-fecha
                           v-model="borrador.hasta"
                           label="Hasta *"
                           :rules="[requerido, fechaDesde(() => borrador.desde, 'No puede ser antes de “Desde”')]"
-                          type="date"
                         />
                       </v-col>
 
@@ -150,7 +149,7 @@
 
                 <v-card-actions>
                   <v-spacer />
-                  <v-btn @click="restablecer">Restablecer</v-btn>
+                  <btn-secundario @click="restablecer">Restablecer</btn-secundario>
                   <btn-primario :form="idFiltros" type="submit">Aplicar</btn-primario>
                 </v-card-actions>
               </v-card>
@@ -168,7 +167,7 @@
                 @click:close="quitar(a.clave)"
               />
 
-              <v-btn prepend-icon="$limpiar" @click="limpiarFiltros">Limpiar filtros</v-btn>
+              <btn-secundario prepend-icon="$limpiar" @click="limpiarFiltros">Limpiar filtros</btn-secundario>
             </div>
           </v-expand-transition>
         </v-card-text>
@@ -185,9 +184,9 @@
             title="No se pudieron cargar los gastos"
           >
             <template #actions>
-              <v-btn :disabled="cargando" :loading="cargando" prepend-icon="$reintentar" @click="cargar()">
+              <btn-secundario :disabled="cargando" :loading="cargando" prepend-icon="$reintentar" @click="cargar()">
                 {{ cargando ? 'Cargando' : 'Reintentar' }}
-              </v-btn>
+              </btn-secundario>
             </template>
           </estado-vacio>
 
@@ -198,7 +197,7 @@
             :title="hayFiltros ? 'Sin gastos con esos filtros' : 'Sin gastos en el periodo'"
           >
             <template #actions>
-              <v-btn v-if="hayFiltros" prepend-icon="$limpiar" @click="limpiarTodo">Limpiar filtros</v-btn>
+              <btn-secundario v-if="hayFiltros" prepend-icon="$limpiar" @click="limpiarTodo">Limpiar filtros</btn-secundario>
               <btn-primario v-else prepend-icon="$agregar" @click="abrir(null)">Registrar gasto</btn-primario>
             </template>
           </estado-vacio>
@@ -269,9 +268,9 @@
 
         <v-expand-transition>
           <v-card-actions v-if="listo && (cargandoMas || (cursor && !cargando))" class="justify-center">
-            <v-btn :disabled="cargandoMas" :loading="cargandoMas" @click="cargar(true)">
+            <btn-secundario :disabled="cargandoMas" :loading="cargandoMas" @click="cargar(true)">
               {{ cargandoMas ? 'Cargando' : 'Cargar más' }}
-            </v-btn>
+            </btn-secundario>
           </v-card-actions>
         </v-expand-transition>
       </v-card>
@@ -297,6 +296,7 @@
   import { useDisplay } from 'vuetify'
   import { VDialog, VMenu } from 'vuetify/components'
   import BtnAccion from '@/components/BtnAccion.vue'
+  import CampoFecha from '@/components/CampoFecha.vue'
   import DialogoEliminar from '@/components/DialogoEliminar.vue'
   import EstadoVacio from '@/components/EstadoVacio.vue'
   import DialogoGasto from '@/components/gastos/DialogoGasto.vue'

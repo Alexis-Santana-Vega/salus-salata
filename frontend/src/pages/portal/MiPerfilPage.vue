@@ -5,7 +5,7 @@
 <template>
   <page-header subtitulo="Datos de contacto" titulo="Mi perfil">
     <template #acciones>
-      <btn-primario :block="mobile" prepend-icon="$restablecer" to="/cambiar-contrasena">Cambiar contraseña</btn-primario>
+      <btn-primario prepend-icon="$restablecer" to="/cambiar-contrasena">Cambiar contraseña</btn-primario>
     </template>
   </page-header>
 
@@ -19,7 +19,7 @@
     title="No se pudo cargar el perfil"
   >
     <template #actions>
-      <v-btn prepend-icon="$reintentar" @click="cargar">Reintentar</v-btn>
+      <btn-secundario prepend-icon="$reintentar" @click="cargar">Reintentar</btn-secundario>
     </template>
   </estado-vacio>
 
@@ -63,7 +63,6 @@
 
 <script lang="ts" setup>
   import { computed, onMounted, ref, shallowRef } from 'vue'
-  import { useDisplay } from 'vuetify'
   import Dato from '@/components/Dato.vue'
   import EstadoVacio from '@/components/EstadoVacio.vue'
   import PageHeader from '@/components/PageHeader.vue'
@@ -72,7 +71,6 @@
   import { useAuthStore } from '@/stores/auth'
 
   const auth = useAuthStore()
-  const { mobile } = useDisplay()
 
   const p = shallowRef<MiPerfil>()
   const cargando = ref(true)

@@ -18,7 +18,7 @@
       title="No se pudo cargar la cirugía"
     >
       <template #actions>
-        <v-btn prepend-icon="$reintentar" @click="cargar">Reintentar</v-btn>
+        <btn-secundario prepend-icon="$reintentar" @click="cargar">Reintentar</btn-secundario>
       </template>
     </estado-vacio>
 
@@ -28,11 +28,9 @@
         :titulo="`${c.folio} · ${c.procedimiento}`"
       >
         <template #acciones>
-          <div class="d-flex flex-column flex-sm-row align-sm-center ga-2">
-            <v-chip :color="estado(c.estado).color" :text="estado(c.estado).title" />
-            <imprimir-cotizacion :mi-cirugia="c" />
-            <btn-primario append-icon="$abrir" :block="mobile" :to="`/mi/cirugias/${c.id}/seguimiento`">Ver seguimiento completo</btn-primario>
-          </div>
+          <v-chip :color="estado(c.estado).color" :text="estado(c.estado).title" />
+          <imprimir-cotizacion :mi-cirugia="c" />
+          <btn-primario append-icon="$abrir" :to="`/mi/cirugias/${c.id}/seguimiento`">Ver seguimiento completo</btn-primario>
         </template>
       </page-header>
 
@@ -104,7 +102,6 @@
 <script lang="ts" setup>
   import { computed, ref, shallowRef, watch } from 'vue'
   import { useRoute } from 'vue-router'
-  import { useDisplay } from 'vuetify'
   import ImprimirCotizacion from '@/components/cirugia/ImprimirCotizacion.vue'
   import ErrorPagina from '@/components/ErrorPagina.vue'
   import EstadoVacio from '@/components/EstadoVacio.vue'
@@ -118,7 +115,6 @@
   import { fechaLarga, hora, horario } from '@/utils/formato'
 
   const route = useRoute()
-  const { mobile } = useDisplay()
 
   const c = shallowRef<MiCirugia>()
   const cargando = ref(true)

@@ -14,7 +14,7 @@
     @guardar="guardar"
   >
     <template v-if="esEdicion" #acciones>
-      <v-btn :block="mobile" color="error" prepend-icon="$eliminar" @click="baja.pedir({ id: id! })">Desactivar</v-btn>
+      <btn-secundario color="error" prepend-icon="$eliminar" @click="baja.pedir({ id: id! })">Desactivar</btn-secundario>
     </template>
 
     <seccion-formulario primera :titulo="`Datos ${def.articulo === 'el' ? 'del' : 'de la'} ${def.singular}`">
@@ -46,7 +46,6 @@
 <script lang="ts" setup>
   import { computed } from 'vue'
   import { useRoute, useRouter } from 'vue-router'
-  import { useDisplay } from 'vuetify'
   import DialogoEliminar from '@/components/DialogoEliminar.vue'
   import ErrorPagina from '@/components/ErrorPagina.vue'
   import FormularioCrud from '@/components/FormularioCrud.vue'
@@ -60,7 +59,6 @@
 
   const route = useRoute()
   const router = useRouter()
-  const { mobile } = useDisplay()
   const id = computed(() => (route.params.id as string | undefined) || undefined)
   // La ruta fija el catálogo: no cambia en la vida de la página.
   const def: DefinicionCatalogo = catalogosSimples[props.catalogo]

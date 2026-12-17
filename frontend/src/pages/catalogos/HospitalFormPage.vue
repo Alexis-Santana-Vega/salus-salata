@@ -14,7 +14,7 @@
     @guardar="guardar"
   >
     <template v-if="esEdicion" #acciones>
-      <v-btn :block="mobile" color="error" prepend-icon="$eliminar" @click="pedirBaja({ id: id! })">Eliminar</v-btn>
+      <btn-secundario color="error" prepend-icon="$eliminar" @click="pedirBaja({ id: id! })">Eliminar</btn-secundario>
     </template>
 
     <seccion-formulario primera titulo="Datos generales">
@@ -95,84 +95,81 @@
     <seccion-formulario titulo="Foto">
       <v-col cols="12" md="4">
         <v-fade-transition mode="out-in">
-          <v-img
-            v-if="vistaPrevia"
-            :key="vistaPrevia"
-            alt="Foto del hospital"
-            :aspect-ratio="4 / 3"
-            cover
-            rounded="lg"
-            :src="vistaPrevia"
-          />
+          <v-card v-if="vistaPrevia" :key="vistaPrevia" aria-label="Ver la foto completa" @click="visor = true">
+            <v-img
+              alt="Foto del hospital"
+              :aspect-ratio="4 / 3"
+              cover
+              :src="vistaPrevia"
+            />
+          </v-card>
 
           <estado-vacio v-else icon="$foto" sin-padding title="Sin foto" />
         </v-fade-transition>
       </v-col>
 
       <v-col class="d-flex flex-column ga-2" cols="12" md="8">
-        <v-file-input
+        <carga-fotos
           v-model="archivo"
-          accept="image/jpeg,image/png,image/webp"
           :error-messages="errores.foto"
-          label="Foto (JPEG, PNG o WebP, máx. 2 MB)"
-          prepend-icon=""
-          prepend-inner-icon="$foto"
-          :rules="[imagen(TIPOS_FOTO, FOTO_MAX_BYTES)]"
+          :max-bytes="FOTO_MAX_BYTES"
+          :tipos="TIPOS_FOTO"
           @update:model-value="elegirFoto"
         />
 
         <div v-if="vistaPrevia">
-          <v-btn prepend-icon="$quitarFoto" @click="quitarLaFoto">Quitar foto</v-btn>
+          <btn-secundario prepend-icon="$quitarFoto" @click="quitarLaFoto">Quitar foto</btn-secundario>
         </div>
       </v-col>
+
+      <visor-fotos v-if="vistaPrevia" v-model="visor" :fotos="[vistaPrevia]" titulo="Foto del hospital" />
     </seccion-formulario>
 
     <seccion-formulario titulo="Contactos">
-      <template v-for="(c, i) in datos.contactos" :key="i">
-        <v-col cols="12" md="5">
-          <v-text-field
-            v-model="c.nombre"
-            :error-messages="errores[`contactos[${i}].nombre`]"
-            label="Nombre *"
-            maxlength="120"
-            :rules="[requerido, maximo(120), nombrePersona]"
-            @update:model-value="limpiarError(`contactos[${i}].nombre`)"
-          />
-        </v-col>
+      <v-col v-for="(c, i) in datos.contactos" :key="i" cols="12">
+        <renglon-lista :titulo="`Contacto ${i + 1}`" @quitar="datos.contactos.splice(i, 1)">
+          <v-col cols="12" md="5">
+            <v-text-field
+              v-model="c.nombre"
+              :error-messages="errores[`contactos[${i}].nombre`]"
+              label="Nombre *"
+              maxlength="120"
+              :rules="[requerido, maximo(120), nombrePersona]"
+              @update:model-value="limpiarError(`contactos[${i}].nombre`)"
+            />
+          </v-col>
 
-        <v-col cols="12" md="3">
-          <v-text-field
-            v-model="c.puesto"
-            :error-messages="errores[`contactos[${i}].puesto`]"
-            label="Puesto"
-            maxlength="60"
-            :rules="[maximo(60), textoGeneral]"
-            @update:model-value="limpiarError(`contactos[${i}].puesto`)"
-          />
-        </v-col>
+          <v-col cols="12" md="3">
+            <v-text-field
+              v-model="c.puesto"
+              :error-messages="errores[`contactos[${i}].puesto`]"
+              label="Puesto"
+              maxlength="60"
+              :rules="[maximo(60), textoGeneral]"
+              @update:model-value="limpiarError(`contactos[${i}].puesto`)"
+            />
+          </v-col>
 
-        <v-col cols="10" md="3">
-          <v-text-field
-            v-model="c.telefono"
-            :error-messages="errores[`contactos[${i}].telefono`]"
-            inputmode="tel"
-            label="Teléfono"
-            maxlength="20"
-            :rules="[telefono, maximo(20)]"
-            type="tel"
-            @update:model-value="limpiarError(`contactos[${i}].telefono`)"
-          />
-        </v-col>
+          <v-col cols="12" md="4">
+            <v-text-field
+              v-model="c.telefono"
+              :error-messages="errores[`contactos[${i}].telefono`]"
+              inputmode="tel"
+              label="Teléfono"
+              maxlength="20"
+              :rules="[telefono, maximo(20)]"
+              type="tel"
+              @update:model-value="limpiarError(`contactos[${i}].telefono`)"
+            />
+          </v-col>
 
-        <v-col cols="2" md="1">
-          <btn-icono :aria-label="`Quitar contacto ${i + 1}`" icon="$eliminar" @click="datos.contactos.splice(i, 1)" />
-        </v-col>
-      </template>
+        </renglon-lista>
+      </v-col>
 
       <v-col cols="12">
-        <v-btn :disabled="datos.contactos.length >= 20" prepend-icon="$agregar" @click="datos.contactos.push({ nombre: '', puesto: '', telefono: '' })">
+        <btn-secundario :disabled="datos.contactos.length >= 20" prepend-icon="$agregar" @click="datos.contactos.push({ nombre: '', puesto: '', telefono: '' })">
           Agregar contacto
-        </v-btn>
+        </btn-secundario>
       </v-col>
     </seccion-formulario>
   </formulario-crud>
@@ -189,14 +186,16 @@
 <script lang="ts" setup>
   import { computed, ref } from 'vue'
   import { useRoute, useRouter } from 'vue-router'
-  import { useDisplay } from 'vuetify'
   import CampoGenerado from '@/components/CampoGenerado.vue'
   import CamposDireccion from '@/components/CamposDireccion.vue'
+  import CargaFotos from '@/components/CargaFotos.vue'
   import DialogoEliminar from '@/components/DialogoEliminar.vue'
   import ErrorPagina from '@/components/ErrorPagina.vue'
   import EstadoVacio from '@/components/EstadoVacio.vue'
   import FormularioCrud from '@/components/FormularioCrud.vue'
+  import RenglonLista from '@/components/RenglonLista.vue'
   import SeccionFormulario from '@/components/SeccionFormulario.vue'
+  import VisorFotos from '@/components/VisorFotos.vue'
   import { useBaja } from '@/composables/useBaja'
   import { useFormulario } from '@/composables/useFormulario'
   import { ApiError } from '@/services/api'
@@ -211,7 +210,6 @@
 
   const route = useRoute()
   const router = useRouter()
-  const { mobile } = useDisplay()
   const id = computed(() => (route.params.id as string | undefined) || undefined)
 
   const { datos, errores, error, cargando, guardando, codigoError, esEdicion, cargar, guardar, limpiarError }
@@ -255,7 +253,8 @@
   const avisos = useAvisosStore()
   const fotoGuardada = ref('')
   const tieneFoto = ref(false)
-  const archivo = ref<File | null>(null)
+  const archivo = ref<File[]>([])
+  const visor = ref(false)
   const fotoNueva = ref('')
   const quitar = ref(false)
   const reglaFoto = imagen(TIPOS_FOTO, FOTO_MAX_BYTES)
@@ -270,14 +269,15 @@
     }
   }
 
-  async function elegirFoto (v: File | File[] | null) {
+  async function elegirFoto (v: File[]) {
     limpiarError('foto')
-    const f = Array.isArray(v) ? v[0] ?? null : v
+    const f = v[0] ?? null
+    quitar.value = false
     fotoNueva.value = f && reglaFoto(f) === true ? await comoDataUrl(f) : ''
   }
 
   function quitarLaFoto () {
-    archivo.value = null
+    archivo.value = []
     fotoNueva.value = ''
     quitar.value = true
   }
@@ -285,8 +285,8 @@
   // Tras guardar el hospital: sube la foto elegida o quita la guardada y va a la ficha.
   async function guardarFoto (h: Hospital) {
     try {
-      if (archivo.value && fotoNueva.value) {
-        await subirFoto(h.id, archivo.value)
+      if (archivo.value[0] && fotoNueva.value) {
+        await subirFoto(h.id, archivo.value[0])
       } else if (quitar.value && tieneFoto.value) {
         await quitarFoto(h.id)
       }
