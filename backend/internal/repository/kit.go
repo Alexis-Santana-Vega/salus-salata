@@ -18,24 +18,24 @@ var (
 	indicesKits = map[string]string{"UX_KIT_NOMBRE": "nombre", "UQ_KIT_CLAVE": "clave"}
 )
 
-var selectKit = `SELECT ID, CLAVE, NOMBRE, CREADO_EN, ACTUALIZADO_EN, ` + numElementos("KIT_ID", "KIT") + ` FROM KIT`
+var selectKit = `SELECT ID, CLAVE, NOMBRE, ACTIVO, CREADO_EN, ACTUALIZADO_EN, ` + numElementos("KIT_ID", "KIT") + ` FROM KIT`
 
 func scanKit(s interface{ Scan(...any) error }) (*model.Kit, error) {
 	var k model.Kit
-	err := s.Scan(&k.ID, &k.Clave, &k.Nombre, &k.CreadoEn, &k.ActualizadoEn, &k.NumElementos)
+	err := s.Scan(&k.ID, &k.Clave, &k.Nombre, &k.Activo, &k.CreadoEn, &k.ActualizadoEn, &k.NumElementos)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, ErrNoEncontrado
 	}
 	return &k, err
 }
 
-// Listar devuelve una página de kits activos; busca por clave o nombre.
+// Listar devuelve una página de kits según ?estado; busca por clave o nombre.
 func (r *Kits) Listar(ctx context.Context, q Consulta) ([]model.Kit, int, error) {
 	orden, err := orderBy(q.Orden, ordenKits, "nombre", "ID")
 	if err != nil {
 		return nil, 0, err
 	}
-	where, args := " WHERE ACTIVO = TRUE", []any{}
+	where, args := filtroActivo(q.Estado, "ACTIVO"), []any{}
 	filtro, valores := buscar(q.Q, "NOMBRE", "CLAVE")
 	where += filtro
 	args = append(args, valores...)
@@ -60,8 +60,9 @@ func (r *Kits) Listar(ctx context.Context, q Consulta) ([]model.Kit, int, error)
 	return out, total, rows.Err()
 }
 
+// PorID devuelve el kit aunque esté dado de baja (ver Activo).
 func (r *Kits) PorID(ctx context.Context, id model.ID) (*model.Kit, error) {
-	return scanKit(r.db.QueryRowContext(ctx, selectKit+` WHERE ID = ? AND ACTIVO = TRUE`, id))
+	return scanKit(r.db.QueryRowContext(ctx, selectKit+` WHERE ID = ?`, id))
 }
 
 func (r *Kits) Crear(ctx context.Context, k model.Kit) error {
@@ -90,4 +91,10 @@ func (r *Kits) Baja(ctx context.Context, id model.ID, ahora time.Time) error {
 		return conflictoBloqueo(err)
 	}
 	return unaFila(res)
+}
+
+// Reactivar: el nombre puede chocar con otro activo (409 en nombre); la
+// clave es única para siempre y los elementos se conservaron con la baja.
+func (r *Kits) Reactivar(ctx context.Context, id model.ID, ahora time.Time) error {
+	return reactivar(ctx, r.db, "KIT", id, ahora, indicesKits)
 }

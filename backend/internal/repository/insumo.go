@@ -22,7 +22,7 @@ var (
 // Apartado, proveedor, entradas y usadas salen con subconsultas en la misma
 // consulta (sin N+1). Usadas = salidas − retornos (la salida es negativa).
 const selectInsumo = `
-SELECT ID, CLAVE, DESCRIPCION, UNIDAD, PRECIO, CODIGO_BARRAS, STOCK_ACTUAL, STOCK_MINIMO, CREADO_EN, ACTUALIZADO_EN,
+SELECT ID, CLAVE, DESCRIPCION, UNIDAD, PRECIO, CODIGO_BARRAS, STOCK_ACTUAL, STOCK_MINIMO, ACTIVO, CREADO_EN, ACTUALIZADO_EN,
        ` + apartadoSQL + `, TIPO_MATERIAL_ID, (SELECT T.NOMBRE FROM TIPO_MATERIAL T WHERE T.ID = INSUMO.TIPO_MATERIAL_ID), NOTAS, PROVEEDOR_ID,
        (SELECT P.NOMBRE FROM PROVEEDOR P WHERE P.ID = INSUMO.PROVEEDOR_ID),
        (SELECT COALESCE(SUM(M.CANTIDAD), 0) FROM MOVIMIENTO_INSUMO M WHERE M.INSUMO_ID = INSUMO.ID AND M.TIPO = 'ENTRADA'),
@@ -39,7 +39,7 @@ func scanInsumo(s interface{ Scan(...any) error }) (*model.Insumo, error) {
 	var precio string
 	var codigo, tipo, notas, proveedor sql.NullString
 	var tipoID, proveedorID model.ID
-	err := s.Scan(&i.ID, &i.Clave, &i.Descripcion, &i.Unidad, &precio, &codigo, &i.StockActual, &i.StockMinimo, &i.CreadoEn, &i.ActualizadoEn,
+	err := s.Scan(&i.ID, &i.Clave, &i.Descripcion, &i.Unidad, &precio, &codigo, &i.StockActual, &i.StockMinimo, &i.Activo, &i.CreadoEn, &i.ActualizadoEn,
 		&i.Apartado, &tipoID, &tipo, &notas, &proveedorID, &proveedor, &i.Entradas, &i.Usadas)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, ErrNoEncontrado
@@ -75,13 +75,13 @@ var condicionEstado = map[string]string{
 	model.StockOK:   " AND STOCK_ACTUAL > 0 AND STOCK_ACTUAL >= STOCK_MINIMO",
 }
 
-// Listar devuelve una página de insumos activos; busca por clave, descripción o código de barras.
+// Listar devuelve una página de insumos según ?estado; busca por clave, descripción o código de barras.
 func (r *Insumos) Listar(ctx context.Context, q Consulta, f FiltroInsumos) ([]model.Insumo, int, error) {
 	orden, err := orderBy(q.Orden, ordenInsumos, "clave", "ID")
 	if err != nil {
 		return nil, 0, err
 	}
-	where, args := " WHERE ACTIVO = TRUE", []any{}
+	where, args := filtroActivo(q.Estado, "ACTIVO"), []any{}
 	filtro, valores := buscar(q.Q, "CLAVE", "DESCRIPCION", "CODIGO_BARRAS")
 	where += filtro
 	args = append(args, valores...)
@@ -111,8 +111,9 @@ func (r *Insumos) Listar(ctx context.Context, q Consulta, f FiltroInsumos) ([]mo
 	return out, total, rows.Err()
 }
 
+// PorID devuelve el insumo aunque esté dado de baja (ver Activo).
 func (r *Insumos) PorID(ctx context.Context, id model.ID) (*model.Insumo, error) {
-	return scanInsumo(r.db.QueryRowContext(ctx, selectInsumo+` WHERE ID = ? AND ACTIVO = TRUE`, id))
+	return scanInsumo(r.db.QueryRowContext(ctx, selectInsumo+` WHERE ID = ?`, id))
 }
 
 // PorCodigo busca un insumo activo por código de barras o clave (código ya
@@ -359,4 +360,10 @@ func (r *Insumos) Resumen(ctx context.Context, desde time.Time) (*model.ResumenI
 		       -COALESCE(SUM(CASE WHEN TIPO = 'SALIDA' THEN CANTIDAD ELSE 0 END), 0)
 		FROM MOVIMIENTO_INSUMO WHERE FECHA >= ? AND TIPO IN ('SALIDA', 'RETORNO')`, desde).Scan(&out.Mes.Retornadas, &out.Mes.Llevadas)
 	return out, err
+}
+
+// Reactivar: clave y código de barras son únicos para siempre; el stock se
+// conservó con la baja.
+func (r *Insumos) Reactivar(ctx context.Context, id model.ID, ahora time.Time) error {
+	return reactivar(ctx, r.db, "INSUMO", id, ahora, nil)
 }

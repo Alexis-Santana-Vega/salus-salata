@@ -19,13 +19,13 @@ var (
 	indicesProcedimientos = map[string]string{"UQ_PROCEDIMIENTO_NOMBRE": "nombre"}
 )
 
-var selectProcedimiento = `SELECT ID, NOMBRE, DURACION_HORAS, DESCRIPCION, CREADO_EN, ACTUALIZADO_EN, ` +
+var selectProcedimiento = `SELECT ID, NOMBRE, DURACION_HORAS, DESCRIPCION, ACTIVO, CREADO_EN, ACTUALIZADO_EN, ` +
 	numElementos("PROCEDIMIENTO_ID", "PROCEDIMIENTO") + ` FROM PROCEDIMIENTO`
 
 func scanProcedimiento(s interface{ Scan(...any) error }) (*model.Procedimiento, error) {
 	var p model.Procedimiento
 	var desc sql.NullString
-	err := s.Scan(&p.ID, &p.Nombre, &p.DuracionHoras, &desc, &p.CreadoEn, &p.ActualizadoEn, &p.NumElementos)
+	err := s.Scan(&p.ID, &p.Nombre, &p.DuracionHoras, &desc, &p.Activo, &p.CreadoEn, &p.ActualizadoEn, &p.NumElementos)
 	p.Descripcion = desc.String
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, ErrNoEncontrado
@@ -33,14 +33,14 @@ func scanProcedimiento(s interface{ Scan(...any) error }) (*model.Procedimiento,
 	return &p, err
 }
 
-// Listar devuelve una página de procedimientos activos y el total.
+// Listar devuelve una página de procedimientos según ?estado y el total.
 // La búsqueda usa la colación del campo: sin acentos ni mayúsculas.
 func (r *Procedimientos) Listar(ctx context.Context, q Consulta) ([]model.Procedimiento, int, error) {
 	orden, err := orderBy(q.Orden, ordenProcedimientos, "nombre", "ID")
 	if err != nil {
 		return nil, 0, err
 	}
-	where, args := " WHERE ACTIVO = TRUE", []any{}
+	where, args := filtroActivo(q.Estado, "ACTIVO"), []any{}
 	filtro, valores := buscar(q.Q, "NOMBRE")
 	where += filtro
 	args = append(args, valores...)
@@ -68,9 +68,9 @@ func (r *Procedimientos) Listar(ctx context.Context, q Consulta) ([]model.Proced
 	return out, total, rows.Err()
 }
 
-// PorID busca un procedimiento activo.
+// PorID busca el procedimiento aunque esté dado de baja (ver Activo).
 func (r *Procedimientos) PorID(ctx context.Context, id model.ID) (*model.Procedimiento, error) {
-	return scanProcedimiento(r.db.QueryRowContext(ctx, selectProcedimiento+` WHERE ID = ? AND ACTIVO = TRUE`, id))
+	return scanProcedimiento(r.db.QueryRowContext(ctx, selectProcedimiento+` WHERE ID = ?`, id))
 }
 
 func (r *Procedimientos) Crear(ctx context.Context, p model.Procedimiento) error {
@@ -99,4 +99,10 @@ func (r *Procedimientos) Baja(ctx context.Context, id model.ID, ahora time.Time)
 		return err
 	}
 	return unaFila(res)
+}
+
+// Reactivar: el nombre puede chocar con otro activo (409 en nombre); la
+// plantilla se conservó con la baja.
+func (r *Procedimientos) Reactivar(ctx context.Context, id model.ID, ahora time.Time) error {
+	return reactivar(ctx, r.db, "PROCEDIMIENTO", id, ahora, indicesProcedimientos)
 }

@@ -122,7 +122,7 @@ func (s *Hospitales) Ficha(ctx context.Context, id model.ID, limite int) (*model
 // Cirugias: páginas siguientes de "Cirugías en este hospital".
 func (s *Hospitales) Cirugias(ctx context.Context, id model.ID, limite int, despues *repository.Cursor) ([]model.CirugiaDeHospital, *repository.Cursor, error) {
 	repo := repository.NewHospitales(s.db)
-	if err := repo.Activo(ctx, id, false); err != nil {
+	if _, err := repo.PorID(ctx, id); err != nil { // también dado de baja: su ficha se puede ver
 		return nil, nil, err
 	}
 	return repo.CirugiasDeHospital(ctx, id, limite, despues)

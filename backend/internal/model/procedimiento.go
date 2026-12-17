@@ -11,6 +11,7 @@ type Procedimiento struct {
 	Descripcion   string               `json:"descripcion"`
 	NumElementos  int                  `json:"numElementos"`        // renglones de la plantilla
 	Plantilla     *[]ElementoPlantilla `json:"plantilla,omitempty"` // solo en el detalle (siempre, aunque esté vacía)
+	Activo        bool                 `json:"activo"`
 	CreadoEn      time.Time            `json:"creadoEn"`
 	ActualizadoEn time.Time            `json:"actualizadoEn"`
 }
@@ -23,6 +24,7 @@ type Kit struct {
 	Nombre        string               `json:"nombre"`
 	NumElementos  int                  `json:"numElementos"`
 	Elementos     *[]ElementoPlantilla `json:"elementos,omitempty"` // solo en el detalle
+	Activo        bool                 `json:"activo"`
 	CreadoEn      time.Time            `json:"creadoEn"`
 	ActualizadoEn time.Time            `json:"actualizadoEn"`
 }

@@ -25,6 +25,7 @@ const (
 	CodeStockInsuficiente  = "STOCK_INSUFICIENTE" // un movimiento dejaría el stock negativo o bajo lo apartado
 	CodeGastosCerrados     = "GASTOS_CERRADOS"    // gasto en una cirugía cerrada o cancelada
 	CodeCodigoAjeno        = "CODIGO_AJENO"       // el código leído no es de esa revisión
+	CodeYaActivo           = "YA_ACTIVO"          // reactivar un registro que no está dado de baja
 	CodePayloadTooLarge    = "PAYLOAD_TOO_LARGE"
 	CodeUnsupportedMedia   = "UNSUPPORTED_MEDIA_TYPE"
 	CodeTooManyRequests    = "TOO_MANY_REQUESTS"

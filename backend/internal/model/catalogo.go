@@ -16,6 +16,7 @@ type CatalogoSimple struct {
 	ID            ID        `json:"id"`
 	Nombre        string    `json:"nombre"`
 	Ligados       int       `json:"ligados"`
+	Activo        bool      `json:"activo"`
 	CreadoEn      time.Time `json:"creadoEn"`
 	ActualizadoEn time.Time `json:"actualizadoEn"`
 }

@@ -98,3 +98,10 @@ func (s *Kits) Actualizar(ctx context.Context, id model.ID, d DatosKit) (*model.
 func (s *Kits) Baja(ctx context.Context, id model.ID) error {
 	return repository.NewKits(s.db).Baja(ctx, id, time.Now().UTC())
 }
+
+// Reactivar: vuelve con sus elementos (se conservaron con la baja).
+func (s *Kits) Reactivar(ctx context.Context, id model.ID) (*model.Kit, error) {
+	return reactivar(ctx, s.db,
+		func(tx *sql.Tx, ahora time.Time) error { return repository.NewKits(tx).Reactivar(ctx, id, ahora) },
+		func(tx *sql.Tx) (*model.Kit, error) { return obtenerKit(ctx, tx, id) })
+}

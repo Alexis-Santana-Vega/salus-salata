@@ -46,15 +46,15 @@ func (r *Hospitales) QuitarFoto(ctx context.Context, id model.ID) error {
 	return err
 }
 
-// Foto devuelve tipo, bytes y fecha de la foto de un hospital activo.
+// Foto devuelve tipo, bytes y fecha de la foto (también de un hospital dado
+// de baja: su ficha se puede ver).
 func (r *Hospitales) Foto(ctx context.Context, id model.ID) (string, []byte, time.Time, error) {
 	var tipo string
 	var datos []byte
 	var en time.Time
 	err := r.db.QueryRowContext(ctx, `
 		SELECT F.TIPO, F.CONTENIDO, F.ACTUALIZADO_EN FROM HOSPITAL_FOTO F
-		JOIN HOSPITAL H ON H.ID = F.HOSPITAL_ID
-		WHERE F.HOSPITAL_ID = ? AND H.ACTIVO = TRUE`, id).Scan(&tipo, &datos, &en)
+		WHERE F.HOSPITAL_ID = ?`, id).Scan(&tipo, &datos, &en)
 	if errors.Is(err, sql.ErrNoRows) {
 		return "", nil, time.Time{}, ErrNoEncontrado
 	}

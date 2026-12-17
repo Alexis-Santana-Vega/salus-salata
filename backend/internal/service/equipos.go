@@ -118,6 +118,9 @@ func (s *Equipos) Actualizar(ctx context.Context, id model.ID, d DatosEquipo) (*
 		if err != nil {
 			return err
 		}
+		if !actual.Activo {
+			return repository.ErrNoEncontrado
+		}
 		if err := validarProveedor(ctx, tx, d.ProveedorID, model.SurteEquipo, actual.Proveedor); err != nil {
 			return err
 		}
@@ -256,4 +259,13 @@ func guardarUnidades(ctx context.Context, tx *sql.Tx, e model.Equipo, us []Datos
 		}
 	}
 	return nil
+}
+
+// Reactivar activa solo el modelo: sus unidades (dadas de baja con él)
+// siguen fuera; se agregan de nuevo en la edición. No hay regla en los docs
+// para devolverlas solas.
+func (s *Equipos) Reactivar(ctx context.Context, id model.ID) (*model.Equipo, error) {
+	return reactivar(ctx, s.db,
+		func(tx *sql.Tx, ahora time.Time) error { return repository.NewEquipos(tx).Reactivar(ctx, id, ahora) },
+		func(tx *sql.Tx) (*model.Equipo, error) { return repository.NewEquipos(tx).PorID(ctx, id, model.Hoy()) })
 }

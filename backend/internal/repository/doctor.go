@@ -22,7 +22,7 @@ var (
 // Dirección con LEFT JOIN al catálogo: una sola consulta (sin N+1).
 var selectDoctor = `
 SELECT D.ID, D.NUMERO, D.NOMBRE, D.CORREO, D.TEL_PERSONAL, D.TEL_CONSULTORIO,
-       ` + columnasDireccion("D") + `, D.CREADO_EN, D.ACTUALIZADO_EN
+       ` + columnasDireccion("D") + `, D.ACTIVO, D.CREADO_EN, D.ACTUALIZADO_EN
 FROM DOCTOR D` + joinDireccion("D")
 
 func scanDoctor(s interface{ Scan(...any) error }) (*model.Doctor, error) {
@@ -30,7 +30,7 @@ func scanDoctor(s interface{ Scan(...any) error }) (*model.Doctor, error) {
 	var numero, telP, telC sql.NullString
 	var dir direccionScan
 	dest := append([]any{&d.ID, &numero, &d.Nombre, &d.Correo, &telP, &telC}, dir.destinos()...)
-	dest = append(dest, &d.CreadoEn, &d.ActualizadoEn)
+	dest = append(dest, &d.Activo, &d.CreadoEn, &d.ActualizadoEn)
 	err := s.Scan(dest...)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, ErrNoEncontrado
@@ -43,13 +43,13 @@ func scanDoctor(s interface{ Scan(...any) error }) (*model.Doctor, error) {
 	return &d, nil
 }
 
-// Listar devuelve una página de doctores activos; busca por nombre, número o correo.
+// Listar devuelve una página de doctores según ?estado; busca por nombre, número o correo.
 func (r *Doctores) Listar(ctx context.Context, q Consulta) ([]model.Doctor, int, error) {
 	orden, err := orderBy(q.Orden, ordenDoctores, "nombre", "D.ID")
 	if err != nil {
 		return nil, 0, err
 	}
-	where, args := " WHERE D.ACTIVO = TRUE", []any{}
+	where, args := filtroActivo(q.Estado, "D.ACTIVO"), []any{}
 	filtro, valores := buscar(q.Q, "D.NOMBRE", "D.NUMERO", "D.CORREO")
 	where += filtro
 	args = append(args, valores...)
@@ -97,9 +97,9 @@ func (r *Doctores) Listar(ctx context.Context, q Consulta) ([]model.Doctor, int,
 	return out, total, nil
 }
 
-// PorID devuelve el doctor activo con sus hospitales.
+// PorID devuelve el doctor (aunque esté dado de baja) con sus hospitales.
 func (r *Doctores) PorID(ctx context.Context, id model.ID) (*model.Doctor, error) {
-	d, err := scanDoctor(r.db.QueryRowContext(ctx, selectDoctor+` WHERE D.ID = ? AND D.ACTIVO = TRUE`, id))
+	d, err := scanDoctor(r.db.QueryRowContext(ctx, selectDoctor+` WHERE D.ID = ?`, id))
 	if err != nil {
 		return nil, err
 	}
@@ -219,4 +219,10 @@ func (r *Doctores) ReemplazarHospitales(ctx context.Context, doctor model.ID, ho
 		}
 	}
 	return nil
+}
+
+// Reactivar: el correo puede chocar con otro doctor activo (409 en correo).
+// Su usuario del portal sigue dado de baja: se reactiva aparte.
+func (r *Doctores) Reactivar(ctx context.Context, id model.ID, ahora time.Time) error {
+	return reactivar(ctx, r.db, "DOCTOR", id, ahora, indicesDoctores)
 }

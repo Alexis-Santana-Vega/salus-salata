@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"fmt"
+	"time"
 )
 
 // enTx ejecuta fn en una transacción: si fn falla (o hay panic) se revierte
@@ -27,4 +28,20 @@ func enTx(ctx context.Context, db *sql.DB, fn func(tx *sql.Tx) error) (err error
 		return err
 	}
 	return tx.Commit()
+}
+
+// reactivar vuelve a activar un registro dado de baja y lo relee en la misma
+// transacción (la respuesta es la del GET por id).
+func reactivar[T any](ctx context.Context, db *sql.DB,
+	activar func(tx *sql.Tx, ahora time.Time) error, leer func(tx *sql.Tx) (*T, error)) (*T, error) {
+	var out *T
+	err := enTx(ctx, db, func(tx *sql.Tx) error {
+		if err := activar(tx, time.Now().UTC()); err != nil {
+			return err
+		}
+		var err error
+		out, err = leer(tx)
+		return err
+	})
+	return out, err
 }

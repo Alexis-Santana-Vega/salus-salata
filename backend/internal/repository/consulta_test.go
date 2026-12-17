@@ -66,3 +66,23 @@ func TestIntegridad(t *testing.T) {
 		t.Fatalf("no detectó la llave foránea: %v", err)
 	}
 }
+
+func TestFiltroActivo(t *testing.T) {
+	casos := map[string]string{
+		"":              " WHERE U.ACTIVO = TRUE",
+		EstadoActivos:   " WHERE U.ACTIVO = TRUE",
+		EstadoInactivos: " WHERE U.ACTIVO = FALSE",
+		EstadoTodos:     " WHERE 1 = 1",
+		"otro":          " WHERE U.ACTIVO = TRUE", // el handler ya lo rechazó
+	}
+	for estado, want := range casos {
+		if got := filtroActivo(estado, "U.ACTIVO"); got != want {
+			t.Errorf("filtroActivo(%q) = %q, quiero %q", estado, got, want)
+		}
+	}
+	// La búsqueda se suma con AND detrás del filtro de estado.
+	w, _ := buscar("x", "NOMBRE")
+	if got := filtroActivo(EstadoTodos, "ACTIVO") + w; got != " WHERE 1 = 1 AND (NOMBRE CONTAINING "+parametroBusqueda+")" {
+		t.Errorf("where = %q", got)
+	}
+}

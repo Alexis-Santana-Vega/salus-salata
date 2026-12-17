@@ -66,3 +66,24 @@ func TestCampoConIndice(t *testing.T) {
 		}
 	}
 }
+
+func TestEstadoActivo(t *testing.T) {
+	casos := []struct {
+		v, want string
+		ok      bool
+	}{
+		{"", "activos", true}, // por omisión: compatibilidad
+		{"activos", "activos", true},
+		{"inactivos", "inactivos", true},
+		{"todos", "todos", true},
+		{"Todos", "", false},
+		{"SIN", "", false}, // estado del stock: solo insumos lo traduce antes
+		{"1 = 1", "", false},
+	}
+	for _, c := range casos {
+		got, ok := estadoActivo(c.v)
+		if got != c.want || ok != c.ok {
+			t.Errorf("estadoActivo(%q) = %q, %v", c.v, got, ok)
+		}
+	}
+}

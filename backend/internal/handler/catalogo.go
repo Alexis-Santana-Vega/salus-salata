@@ -1,6 +1,7 @@
 package handler
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"strings"
@@ -19,9 +20,15 @@ import (
 
 const maxBusqueda = 100
 
-// consulta lee ?page, ?pageSize, ?q y ?sort con las mismas reglas en todos
-// los listados. El campo de ?sort lo valida el repositorio (lista blanca).
+// consulta lee ?page, ?pageSize, ?q, ?sort y ?estado con las mismas reglas
+// en todos los listados. El campo de ?sort lo valida el repositorio (lista blanca).
 func consulta(c fiber.Ctx) (repository.Consulta, response.Meta, error) {
+	return consultaEstado(c, c.Query("estado"))
+}
+
+// consultaEstado es consulta con el ?estado ya leído (insumos lo comparte
+// con el estado del stock).
+func consultaEstado(c fiber.Ctx, estado string) (repository.Consulta, response.Meta, error) {
 	page, size, offset, err := paginacion(c)
 	if err != nil {
 		return repository.Consulta{}, response.Meta{}, err
@@ -31,8 +38,40 @@ func consulta(c fiber.Ctx) (repository.Consulta, response.Meta, error) {
 		return repository.Consulta{}, response.Meta{}, response.Validation(
 			response.FieldError{Field: "q", Message: "Usa como máximo 100 caracteres"})
 	}
-	return repository.Consulta{Q: q, Orden: c.Query("sort"), Offset: offset, Limite: size},
+	estado, ok := estadoActivo(estado)
+	if !ok {
+		return repository.Consulta{}, response.Meta{}, response.Validation(
+			response.FieldError{Field: "estado", Message: "Elige una opción de la lista"})
+	}
+	return repository.Consulta{Q: q, Orden: c.Query("sort"), Estado: estado, Offset: offset, Limite: size},
 		response.Meta{Page: page, PageSize: size}, nil
+}
+
+// estadoActivo valida ?estado de los catálogos con baja lógica: activos
+// (por omisión), inactivos o todos.
+func estadoActivo(v string) (string, bool) {
+	switch v {
+	case "":
+		return repository.EstadoActivos, true
+	case repository.EstadoActivos, repository.EstadoInactivos, repository.EstadoTodos:
+		return v, true
+	}
+	return "", false
+}
+
+// reactivar atiende POST /{recurso}/{id}/reactivar: 200 con el registro como
+// en el GET por id; 404 si no existe y 409 si ya está activo o si su nombre
+// (o correo) ya lo usa otro activo.
+func reactivar[T any](c fiber.Ctx, fn func(context.Context, model.ID) (*T, error)) error {
+	id, err := idParam(c)
+	if err != nil {
+		return err
+	}
+	x, err := fn(c.Context(), id)
+	if err != nil {
+		return errorCatalogo(err)
+	}
+	return response.OK(c, x)
 }
 
 // idParam lee el {id} de la ruta. Un id mal formado es un recurso que no existe.
@@ -64,6 +103,8 @@ func errorCatalogo(err error) error {
 	switch {
 	case errors.Is(err, repository.ErrNoEncontrado):
 		return response.NotFound("El registro no existe o ya fue dado de baja")
+	case errors.Is(err, repository.ErrYaActivo):
+		return response.New(fiber.StatusConflict, response.CodeYaActivo, "El registro ya está activo")
 	case errors.Is(err, repository.ErrOrdenInvalido):
 		return response.Validation(response.FieldError{Field: "sort", Message: "No se puede ordenar por ese campo"})
 	case errors.Is(err, repository.ErrConcurrencia):

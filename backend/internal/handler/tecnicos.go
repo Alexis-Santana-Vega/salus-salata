@@ -88,3 +88,6 @@ func (h TecnicosHandler) Baja(c fiber.Ctx) error {
 	}
 	return response.NoContent(c)
 }
+
+// Reactivar: POST /api/v1/tecnicos/{id}/reactivar (200 con el registro).
+func (h TecnicosHandler) Reactivar(c fiber.Ctx) error { return reactivar(c, h.Svc.Reactivar) }

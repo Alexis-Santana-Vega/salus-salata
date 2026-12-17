@@ -122,3 +122,12 @@ func guardarHospitales(ctx context.Context, repo *repository.Doctores, doctor mo
 	}
 	return repo.ReemplazarHospitales(ctx, doctor, *hospitales)
 }
+
+// Reactivar solo al doctor: su usuario del portal (dado de baja con él) se
+// reactiva aparte desde Usuarios, para no abrir un acceso sin que el
+// Sysadmin lo decida.
+func (s *Doctores) Reactivar(ctx context.Context, id model.ID) (*model.Doctor, error) {
+	return reactivar(ctx, s.db,
+		func(tx *sql.Tx, ahora time.Time) error { return repository.NewDoctores(tx).Reactivar(ctx, id, ahora) },
+		func(tx *sql.Tx) (*model.Doctor, error) { return repository.NewDoctores(tx).PorID(ctx, id) })
+}

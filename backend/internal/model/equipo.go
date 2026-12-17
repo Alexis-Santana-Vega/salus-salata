@@ -34,6 +34,7 @@ type Equipo struct {
 	Tarifas       []Tarifa      `json:"tarifas"`   // historial, la más reciente primero (solo en el detalle)
 	NumUnidades   int           `json:"numUnidades"`
 	Unidades      []Unidad      `json:"unidades"` // activas, por clave (solo en el detalle)
+	Activo        bool          `json:"activo"`
 	CreadoEn      time.Time     `json:"creadoEn"`
 	ActualizadoEn time.Time     `json:"actualizadoEn"`
 	Proveedor     *ProveedorRef `json:"proveedor"`

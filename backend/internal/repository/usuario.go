@@ -76,14 +76,14 @@ func (r *Usuarios) PorID(ctx context.Context, id model.ID) (*model.Usuario, erro
 	return scanUsuario(r.db.QueryRowContext(ctx, selectUsuario+` WHERE U.ID = ?`, id))
 }
 
-// Listar devuelve una página de usuarios activos; busca por usuario, nombre o
+// Listar devuelve una página de usuarios según ?estado; busca por usuario, nombre o
 // correo. OFFSET porque la tabla de usuarios es pequeña (docs/09 §4).
 func (r *Usuarios) Listar(ctx context.Context, q Consulta) ([]model.Usuario, int, error) {
 	orden, err := orderBy(q.Orden, ordenUsuarios, "nombre", "U.ID")
 	if err != nil {
 		return nil, 0, err
 	}
-	where, args := " WHERE U.ACTIVO = TRUE", []any{}
+	where, args := filtroActivo(q.Estado, "U.ACTIVO"), []any{}
 	filtro, valores := buscar(q.Q, "U.USUARIO", "U.NOMBRE", "U.CORREO")
 	where += filtro
 	args = append(args, valores...)
@@ -246,4 +246,11 @@ func (r *Usuarios) BajaDeDoctor(ctx context.Context, doctor model.ID, ahora time
 	_, err := r.db.ExecContext(ctx, `
 		UPDATE USUARIO SET ACTIVO = FALSE, ACTUALIZADO_EN = ? WHERE DOCTOR_ID = ? AND ACTIVO = TRUE`, ahora, doctor)
 	return err
+}
+
+// Reactivar solo vuelve a poner ACTIVO: las sesiones siguen revocadas y la
+// contraseña no cambia. Usuario y correo son únicos para siempre; el doctor
+// vinculado puede tener ya otro usuario activo (409 en doctorId).
+func (r *Usuarios) Reactivar(ctx context.Context, id model.ID, ahora time.Time) error {
+	return reactivar(ctx, r.db, "USUARIO", id, ahora, indicesUsuarios)
 }

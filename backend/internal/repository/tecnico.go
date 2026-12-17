@@ -18,12 +18,12 @@ var (
 	indicesTecnicos = map[string]string{"UX_TECNICO_CORREO": "correo"}
 )
 
-const selectTecnico = `SELECT ID, NOMBRE, PUESTO, TELEFONO, CORREO, CREADO_EN, ACTUALIZADO_EN FROM TECNICO`
+const selectTecnico = `SELECT ID, NOMBRE, PUESTO, TELEFONO, CORREO, ACTIVO, CREADO_EN, ACTUALIZADO_EN FROM TECNICO`
 
 func scanTecnico(s interface{ Scan(...any) error }) (*model.Tecnico, error) {
 	var t model.Tecnico
 	var tel, correo sql.NullString
-	err := s.Scan(&t.ID, &t.Nombre, &t.Puesto, &tel, &correo, &t.CreadoEn, &t.ActualizadoEn)
+	err := s.Scan(&t.ID, &t.Nombre, &t.Puesto, &tel, &correo, &t.Activo, &t.CreadoEn, &t.ActualizadoEn)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, ErrNoEncontrado
 	}
@@ -31,13 +31,13 @@ func scanTecnico(s interface{ Scan(...any) error }) (*model.Tecnico, error) {
 	return &t, err
 }
 
-// Listar devuelve una página de técnicos activos; busca por nombre, teléfono o correo.
+// Listar devuelve una página de técnicos según ?estado; busca por nombre, teléfono o correo.
 func (r *Tecnicos) Listar(ctx context.Context, q Consulta) ([]model.Tecnico, int, error) {
 	orden, err := orderBy(q.Orden, ordenTecnicos, "nombre", "ID")
 	if err != nil {
 		return nil, 0, err
 	}
-	where, args := " WHERE ACTIVO = TRUE", []any{}
+	where, args := filtroActivo(q.Estado, "ACTIVO"), []any{}
 	filtro, valores := buscar(q.Q, "NOMBRE", "TELEFONO", "CORREO")
 	where += filtro
 	args = append(args, valores...)
@@ -65,8 +65,9 @@ func (r *Tecnicos) Listar(ctx context.Context, q Consulta) ([]model.Tecnico, int
 	return out, total, rows.Err()
 }
 
+// PorID devuelve el técnico aunque esté dado de baja (ver Activo).
 func (r *Tecnicos) PorID(ctx context.Context, id model.ID) (*model.Tecnico, error) {
-	return scanTecnico(r.db.QueryRowContext(ctx, selectTecnico+` WHERE ID = ? AND ACTIVO = TRUE`, id))
+	return scanTecnico(r.db.QueryRowContext(ctx, selectTecnico+` WHERE ID = ?`, id))
 }
 
 func (r *Tecnicos) Crear(ctx context.Context, t model.Tecnico) error {
@@ -94,4 +95,9 @@ func (r *Tecnicos) Baja(ctx context.Context, id model.ID, ahora time.Time) error
 		return err
 	}
 	return unaFila(res)
+}
+
+// Reactivar: el correo puede chocar con otro activo (409 en correo).
+func (r *Tecnicos) Reactivar(ctx context.Context, id model.ID, ahora time.Time) error {
+	return reactivar(ctx, r.db, "TECNICO", id, ahora, indicesTecnicos)
 }

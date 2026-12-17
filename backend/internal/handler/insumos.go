@@ -50,15 +50,25 @@ type ajusteReq struct {
 	Motivo   string `json:"motivo" validate:"required,max=200,textogeneral"`
 }
 
-// Listar: GET /api/v1/insumos?page=&pageSize=&q=&sort=&estado=&tipoMaterialId=
+// Listar: GET /api/v1/insumos?page=&pageSize=&q=&sort=&estado=&stock=&tipoMaterialId=
 func (h InsumosHandler) Listar(c fiber.Ctx) error {
-	q, meta, err := consulta(c)
+	// ?estado de insumos ya era el del stock (SIN, BAJO, OK) y se respeta; el
+	// de activos/inactivos/todos usa otros valores. ?stock permite combinarlos.
+	estado := c.Query("estado")
+	fl := filtros{c: c}
+	stock := fl.lista("stock", model.StockSin, model.StockBajo, model.StockOK)
+	if estado == model.StockSin || estado == model.StockBajo || estado == model.StockOK {
+		if stock == "" {
+			stock = estado
+		}
+		estado = ""
+	}
+	q, meta, err := consultaEstado(c, estado)
 	if err != nil {
 		return err
 	}
-	fl := filtros{c: c}
 	f := repository.FiltroInsumos{
-		Estado:         fl.lista("estado", model.StockSin, model.StockBajo, model.StockOK),
+		Estado:         stock,
 		TipoMaterialID: fl.id("tipoMaterialId"),
 	}
 	if err := fl.err(); err != nil {
@@ -230,3 +240,6 @@ func (h InsumosHandler) Resumen(c fiber.Ctx) error {
 	}
 	return response.OK(c, r)
 }
+
+// Reactivar: POST /api/v1/insumos/{id}/reactivar (200 con el registro).
+func (h InsumosHandler) Reactivar(c fiber.Ctx) error { return reactivar(c, h.Svc.Reactivar) }

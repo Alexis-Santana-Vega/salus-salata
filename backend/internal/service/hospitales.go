@@ -96,3 +96,10 @@ func (s *Hospitales) guardar(ctx context.Context, h model.Hospital, nuevo bool) 
 func (s *Hospitales) Baja(ctx context.Context, id model.ID) error {
 	return repository.NewHospitales(s.db).Baja(ctx, id, time.Now().UTC())
 }
+
+// Reactivar: vuelve con sus contactos y su foto (se conservaron con la baja).
+func (s *Hospitales) Reactivar(ctx context.Context, id model.ID) (*model.Hospital, error) {
+	return reactivar(ctx, s.db,
+		func(tx *sql.Tx, ahora time.Time) error { return repository.NewHospitales(tx).Reactivar(ctx, id, ahora) },
+		func(tx *sql.Tx) (*model.Hospital, error) { return repository.NewHospitales(tx).PorID(ctx, id) })
+}

@@ -104,6 +104,9 @@ func (s *Insumos) Actualizar(ctx context.Context, id model.ID, d DatosInsumo) (*
 		if err != nil {
 			return err
 		}
+		if !actual.Activo {
+			return repository.ErrNoEncontrado
+		}
 		if err := validarInsumo(ctx, tx, d, actual); err != nil {
 			return err
 		}
@@ -189,4 +192,11 @@ func validarInsumo(ctx context.Context, tx *sql.Tx, d DatosInsumo, actual *model
 		return err
 	}
 	return validarRef(ctx, tx, repository.TablaTiposMaterial, d.TipoMaterialID, tipo, "tipoMaterialId", "Elige un tipo de material activo")
+}
+
+// Reactivar: vuelve con el stock que tenía (la baja no lo toca).
+func (s *Insumos) Reactivar(ctx context.Context, id model.ID) (*model.Insumo, error) {
+	return reactivar(ctx, s.db,
+		func(tx *sql.Tx, ahora time.Time) error { return repository.NewInsumos(tx).Reactivar(ctx, id, ahora) },
+		func(tx *sql.Tx) (*model.Insumo, error) { return repository.NewInsumos(tx).PorID(ctx, id) })
 }

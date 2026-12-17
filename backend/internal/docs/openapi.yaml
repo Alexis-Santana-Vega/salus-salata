@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: SALUS API
-  version: 0.6.0
+  version: 0.7.0
   description: |
     API de SALUS para la renta de equipo médico e insumos.
 
@@ -12,6 +12,7 @@ info:
     - Paginación: `?page=1&pageSize=20` (máximo 100). Las cirugías (tabla que crece) usan cursor: `?pageSize=20&cursor=…` con `meta: { pageSize, nextCursor }`.
     - Error: `{ "error": { code, message, details?, requestId } }` con el código HTTP correcto.
     - Cada respuesta trae la cabecera `X-Request-ID` para rastrearla en el log.
+    - Catálogos con baja lógica: `?estado=activos|inactivos|todos` en el listado (activos por omisión), `activo` en cada registro, el GET por id también devuelve los dados de baja y `POST /{recurso}/{id}/reactivar` deshace la baja (409 `YA_ACTIVO` si no estaba dado de baja). Editar o dar de baja uno dado de baja → 404.
 
     **Sesión**
     - `POST /auth/login` devuelve el token de acceso (15 min) y deja el refresh en una cookie `httpOnly`.
@@ -151,7 +152,7 @@ paths:
   /usuarios:
     get:
       tags: [Usuarios]
-      summary: Listar usuarios activos (solo Sysadmin)
+      summary: Listar usuarios (activos por omisión; ?estado) (solo Sysadmin)
       description: Busca por usuario, nombre o correo. Admin y Doctor reciben 403.
       operationId: listarUsuarios
       security: [{ bearer: [] }]
@@ -159,6 +160,7 @@ paths:
         - $ref: '#/components/parameters/Page'
         - $ref: '#/components/parameters/PageSize'
         - $ref: '#/components/parameters/Q'
+        - $ref: '#/components/parameters/Estado'
         - { name: sort, in: query, description: 'usuario, nombre, correo, rol, ultimoAcceso, creadoEn; con "-" adelante es descendente', schema: { type: string, default: nombre, example: -ultimoAcceso } }
       responses:
         '200':
@@ -222,7 +224,7 @@ paths:
       - $ref: '#/components/parameters/Id'
     get:
       tags: [Usuarios]
-      summary: Consultar un usuario activo
+      summary: Consultar un usuario (también dado de baja)
       operationId: obtenerUsuario
       security: [{ bearer: [] }]
       responses:
@@ -264,6 +266,21 @@ paths:
         '204': { description: Dado de baja }
         '404': { $ref: '#/components/responses/Error' }
         '409': { $ref: '#/components/responses/Error' }
+  /usuarios/{id}/reactivar:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    post:
+      tags: [Usuarios]
+      summary: Reactivar (deshace la baja lógica)
+      description: "Misma autorización que la baja. Devuelve el registro como el GET por id. Los nombres (y correos) son únicos solo entre los activos; las claves, para siempre. Solo vuelve a poner activo = true: sus sesiones siguen cerradas (inicia sesión de nuevo) y la contraseña no cambia. Queda en la auditoría de accesos (USUARIO_REACTIVADO). Solo Sysadmin."
+      operationId: reactivarUsuario
+      security: [{ bearer: [] }]
+      responses:
+        '200': { description: Reactivado, content: { application/json: { schema: { type: object, properties: { data: { $ref: '#/components/schemas/Usuario' } } } } } }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { description: 'Ya está activo (YA_ACTIVO), su doctor está dado de baja o el doctor ya tiene otro usuario activo (doctorId)', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
   /usuarios/{id}/restablecimiento:
     parameters:
       - $ref: '#/components/parameters/Id'
@@ -284,13 +301,14 @@ paths:
   /procedimientos:
     get:
       tags: [Procedimientos]
-      summary: Listar procedimientos activos (Sysadmin y Admin)
+      summary: Listar procedimientos (activos por omisión; ?estado) (Sysadmin y Admin)
       operationId: listarProcedimientos
       security: [{ bearer: [] }]
       parameters:
         - $ref: '#/components/parameters/Page'
         - $ref: '#/components/parameters/PageSize'
         - $ref: '#/components/parameters/Q'
+        - $ref: '#/components/parameters/Estado'
         - { name: sort, in: query, description: 'nombre, creadoEn; con "-" adelante es descendente', schema: { type: string, default: nombre, example: -nombre } }
       responses:
         '200':
@@ -348,16 +366,32 @@ paths:
         '204': { description: Dado de baja }
         '404': { $ref: '#/components/responses/Error' }
 
+  /procedimientos/{id}/reactivar:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    post:
+      tags: [Procedimientos]
+      summary: Reactivar (deshace la baja lógica)
+      description: "Misma autorización que la baja. Devuelve el registro como el GET por id. Los nombres (y correos) son únicos solo entre los activos; las claves, para siempre. Vuelve con su plantilla."
+      operationId: reactivarProcedimiento
+      security: [{ bearer: [] }]
+      responses:
+        '200': { description: Reactivado, content: { application/json: { schema: { type: object, properties: { data: { $ref: '#/components/schemas/Procedimiento' } } } } } }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { description: 'Ya está activo (YA_ACTIVO) u otro activo usa el nombre (nombre)', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
   /kits:
     get:
       tags: [Kits]
-      summary: Listar kits activos con su número de elementos (Sysadmin y Admin)
+      summary: Listar kits con su número de elementos (activos por omisión; ?estado) (Sysadmin y Admin)
       operationId: listarKits
       security: [{ bearer: [] }]
       parameters:
         - $ref: '#/components/parameters/Page'
         - $ref: '#/components/parameters/PageSize'
         - { name: q, in: query, description: Busca en clave o nombre (sin acentos ni mayúsculas), schema: { type: string, maxLength: 100 } }
+        - $ref: '#/components/parameters/Estado'
         - { name: sort, in: query, description: 'clave, nombre, creadoEn; con "-" adelante es descendente', schema: { type: string, default: nombre } }
       responses:
         '200':
@@ -415,16 +449,32 @@ paths:
         '204': { description: Dado de baja }
         '404': { $ref: '#/components/responses/Error' }
 
+  /kits/{id}/reactivar:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    post:
+      tags: [Kits]
+      summary: Reactivar (deshace la baja lógica)
+      description: "Misma autorización que la baja. Devuelve el registro como el GET por id. Los nombres (y correos) son únicos solo entre los activos; las claves, para siempre. Vuelve con sus elementos."
+      operationId: reactivarKit
+      security: [{ bearer: [] }]
+      responses:
+        '200': { description: Reactivado, content: { application/json: { schema: { type: object, properties: { data: { $ref: '#/components/schemas/Kit' } } } } } }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { description: 'Ya está activo (YA_ACTIVO) u otro activo usa el nombre (nombre)', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
   /tecnicos:
     get:
       tags: [Tecnicos]
-      summary: Listar tecnicos activos (Sysadmin y Admin)
+      summary: Listar técnicos (activos por omisión; ?estado) (Sysadmin y Admin)
       operationId: listarTecnicos
       security: [{ bearer: [] }]
       parameters:
         - $ref: '#/components/parameters/Page'
         - $ref: '#/components/parameters/PageSize'
         - $ref: '#/components/parameters/Q'
+        - $ref: '#/components/parameters/Estado'
         - { name: sort, in: query, description: 'nombre, puesto, correo, creadoEn; con "-" adelante es descendente', schema: { type: string, default: nombre, example: -nombre } }
       responses:
         '200':
@@ -480,16 +530,32 @@ paths:
         '204': { description: Dado de baja }
         '404': { $ref: '#/components/responses/Error' }
 
+  /tecnicos/{id}/reactivar:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    post:
+      tags: [Tecnicos]
+      summary: Reactivar (deshace la baja lógica)
+      description: "Misma autorización que la baja. Devuelve el registro como el GET por id. Los nombres (y correos) son únicos solo entre los activos; las claves, para siempre."
+      operationId: reactivarTecnico
+      security: [{ bearer: [] }]
+      responses:
+        '200': { description: Reactivado, content: { application/json: { schema: { type: object, properties: { data: { $ref: '#/components/schemas/Tecnico' } } } } } }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { description: 'Ya está activo (YA_ACTIVO) u otro activo usa el correo (correo)', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
   /doctores:
     get:
       tags: [Doctores]
-      summary: Listar doctores activos (Sysadmin y Admin)
+      summary: Listar doctores (activos por omisión; ?estado) (Sysadmin y Admin)
       operationId: listarDoctores
       security: [{ bearer: [] }]
       parameters:
         - $ref: '#/components/parameters/Page'
         - $ref: '#/components/parameters/PageSize'
         - $ref: '#/components/parameters/Q'
+        - $ref: '#/components/parameters/Estado'
         - { name: sort, in: query, description: 'nombre, numero, correo, municipio, creadoEn; con "-" adelante es descendente', schema: { type: string, default: nombre, example: -nombre } }
       responses:
         '200':
@@ -546,16 +612,32 @@ paths:
         '204': { description: Dado de baja }
         '404': { $ref: '#/components/responses/Error' }
 
+  /doctores/{id}/reactivar:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    post:
+      tags: [Doctores]
+      summary: Reactivar (deshace la baja lógica)
+      description: "Misma autorización que la baja. Devuelve el registro como el GET por id. Los nombres (y correos) son únicos solo entre los activos; las claves, para siempre. Su usuario del portal (dado de baja con él) sigue dado de baja: se reactiva aparte en /usuarios/{id}/reactivar."
+      operationId: reactivarDoctor
+      security: [{ bearer: [] }]
+      responses:
+        '200': { description: Reactivado, content: { application/json: { schema: { type: object, properties: { data: { $ref: '#/components/schemas/Doctor' } } } } } }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { description: 'Ya está activo (YA_ACTIVO) u otro activo usa el correo (correo)', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
   /hospitales:
     get:
       tags: [Hospitales]
-      summary: Listar hospitales activos (Sysadmin y Admin)
+      summary: Listar hospitales (activos por omisión; ?estado) (Sysadmin y Admin)
       operationId: listarHospitales
       security: [{ bearer: [] }]
       parameters:
         - $ref: '#/components/parameters/Page'
         - $ref: '#/components/parameters/PageSize'
         - $ref: '#/components/parameters/Q'
+        - $ref: '#/components/parameters/Estado'
         - { name: sort, in: query, description: 'clave, nombre, municipio, creadoEn; con "-" adelante es descendente', schema: { type: string, default: nombre, example: -nombre } }
       responses:
         '200':
@@ -613,6 +695,21 @@ paths:
         '404': { $ref: '#/components/responses/Error' }
 
 
+  /hospitales/{id}/reactivar:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    post:
+      tags: [Hospitales]
+      summary: Reactivar (deshace la baja lógica)
+      description: "Misma autorización que la baja. Devuelve el registro como el GET por id. Los nombres (y correos) son únicos solo entre los activos; las claves, para siempre. Vuelve con sus contactos y su foto."
+      operationId: reactivarHospital
+      security: [{ bearer: [] }]
+      responses:
+        '200': { description: Reactivado, content: { application/json: { schema: { type: object, properties: { data: { $ref: '#/components/schemas/Hospital' } } } } } }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { description: 'Ya está activo (YA_ACTIVO)', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
   /hospitales/{id}/ficha:
     parameters:
       - $ref: '#/components/parameters/Id'
@@ -686,13 +783,16 @@ paths:
   /insumos:
     get:
       tags: [Insumos]
-      summary: Listar insumos activos (busca por clave, descripción o código de barras)
+      summary: Listar insumos (activos por omisión; ?estado y ?stock; busca por clave, descripción o código de barras)
       operationId: listarInsumos
       security: [{ bearer: [] }]
       parameters:
         - $ref: '#/components/parameters/Page'
         - $ref: '#/components/parameters/PageSize'
         - $ref: '#/components/parameters/Q'
+        - { name: estado, in: query, description: "activos (por omisión), inactivos o todos. Por compatibilidad también acepta el estado del stock (SIN, BAJO, OK) como antes, con los activos.", schema: { type: string, enum: [activos, inactivos, todos, SIN, BAJO, OK], default: activos } }
+        - { name: stock, in: query, description: "Estado del stock: SIN (0), BAJO (menos del mínimo) u OK; se combina con estado (p. ej. ?estado=todos&stock=BAJO)", schema: { type: string, enum: [SIN, BAJO, OK] } }
+        - { name: tipoMaterialId, in: query, schema: { type: string, format: uuid } }
         - { name: sort, in: query, description: 'clave, descripcion, precio, stockActual, stockMinimo, creadoEn; con "-" adelante es descendente', schema: { type: string, default: clave, example: -precio } }
       responses:
         '200':
@@ -752,16 +852,32 @@ paths:
         '404': { $ref: '#/components/responses/Error' }
 
 
+  /insumos/{id}/reactivar:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    post:
+      tags: [Insumos]
+      summary: Reactivar (deshace la baja lógica)
+      description: "Misma autorización que la baja. Devuelve el registro como el GET por id. Los nombres (y correos) son únicos solo entre los activos; las claves, para siempre. Vuelve con su stock."
+      operationId: reactivarInsumo
+      security: [{ bearer: [] }]
+      responses:
+        '200': { description: Reactivado, content: { application/json: { schema: { type: object, properties: { data: { $ref: '#/components/schemas/Insumo' } } } } } }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { description: 'Ya está activo (YA_ACTIVO)', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
   /equipos:
     get:
       tags: [Equipos]
-      summary: Listar equipos activos con su costo por hora vigente
+      summary: Listar equipos con su costo por hora vigente (activos por omisión; ?estado)
       operationId: listarEquipos
       security: [{ bearer: [] }]
       parameters:
         - $ref: '#/components/parameters/Page'
         - $ref: '#/components/parameters/PageSize'
         - $ref: '#/components/parameters/Q'
+        - $ref: '#/components/parameters/Estado'
         - { name: sort, in: query, description: 'clave, nombre, marcaModelo, cicloMax, creadoEn; con "-" adelante es descendente', schema: { type: string, default: clave, example: nombre } }
       responses:
         '200':
@@ -820,6 +936,21 @@ paths:
         '409': { description: 'El equipo está reservado en una cirugía vigente (programada, en entrega o en hospital); el mensaje trae el folio', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
 
 
+  /equipos/{id}/reactivar:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    post:
+      tags: [Equipos]
+      summary: Reactivar (deshace la baja lógica)
+      description: "Misma autorización que la baja. Devuelve el registro como el GET por id. Los nombres (y correos) son únicos solo entre los activos; las claves, para siempre. Solo el modelo: sus unidades (dadas de baja con él) siguen fuera; se agregan de nuevo en la edición."
+      operationId: reactivarEquipo
+      security: [{ bearer: [] }]
+      responses:
+        '200': { description: Reactivado, content: { application/json: { schema: { type: object, properties: { data: { $ref: '#/components/schemas/Equipo' } } } } } }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { description: 'Ya está activo (YA_ACTIVO)', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
   /equipos/{id}/ficha:
     parameters:
       - $ref: '#/components/parameters/Id'
@@ -1564,13 +1695,14 @@ paths:
   /proveedores:
     get:
       tags: [Proveedores]
-      summary: Listar proveedores activos (busca por nombre o contacto)
+      summary: Listar proveedores (activos por omisión; ?estado; busca por nombre o contacto)
       operationId: listarProveedores
       security: [{ bearer: [] }]
       parameters:
         - $ref: '#/components/parameters/Page'
         - $ref: '#/components/parameters/PageSize'
         - $ref: '#/components/parameters/Q'
+        - $ref: '#/components/parameters/Estado'
         - { name: sort, in: query, description: 'nombre, surte, contacto, creadoEn', schema: { type: string, default: nombre } }
         - { name: surte, in: query, description: 'EQUIPO o INSUMO incluyen a los que surten AMBOS', schema: { type: string, enum: [EQUIPO, INSUMO, AMBOS] } }
       responses:
@@ -1617,16 +1749,32 @@ paths:
       responses:
         '204': { description: Dado de baja }
         '404': { $ref: '#/components/responses/Error' }
+  /proveedores/{id}/reactivar:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    post:
+      tags: [Proveedores]
+      summary: Reactivar (deshace la baja lógica)
+      description: "Misma autorización que la baja. Devuelve el registro como el GET por id. Los nombres (y correos) son únicos solo entre los activos; las claves, para siempre."
+      operationId: reactivarProveedor
+      security: [{ bearer: [] }]
+      responses:
+        '200': { description: Reactivado, content: { application/json: { schema: { type: object, properties: { data: { $ref: '#/components/schemas/Proveedor' } } } } } }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { description: 'Ya está activo (YA_ACTIVO) u otro activo usa el nombre (nombre)', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
   /tipos-material:
     get:
       tags: [Catálogos simples]
-      summary: Listar tipos de material activos (mismo contrato que /categorias-gasto)
+      summary: Listar tipos de material (activos por omisión; ?estado; mismo contrato que /categorias-gasto)
       operationId: listarTiposMaterial
       security: [{ bearer: [] }]
       parameters:
         - $ref: '#/components/parameters/Page'
         - $ref: '#/components/parameters/PageSize'
         - $ref: '#/components/parameters/Q'
+        - $ref: '#/components/parameters/Estado'
         - { name: sort, in: query, description: 'nombre, creadoEn', schema: { type: string, default: nombre } }
       responses:
         '200': { description: Página, content: { application/json: { schema: { type: object, properties: { data: { type: array, items: { $ref: '#/components/schemas/CatalogoSimple' } }, meta: { $ref: '#/components/schemas/Meta' } } } } } }
@@ -1646,16 +1794,32 @@ paths:
     get: { tags: [Catálogos simples], summary: Consultar, operationId: obtenerTipoMaterial, security: [{ bearer: [] }], responses: { '200': { $ref: '#/components/responses/CatalogoSimple' }, '404': { $ref: '#/components/responses/Error' } } }
     put: { tags: [Catálogos simples], summary: Editar, operationId: actualizarTipoMaterial, security: [{ bearer: [] }], requestBody: { $ref: '#/components/requestBodies/CatalogoSimple' }, responses: { '200': { $ref: '#/components/responses/CatalogoSimple' }, '404': { $ref: '#/components/responses/Error' }, '409': { $ref: '#/components/responses/Error' } } }
     delete: { tags: [Catálogos simples], summary: 'Baja lógica (también con ligados: lo conservan)', operationId: bajaTipoMaterial, security: [{ bearer: [] }], responses: { '204': { description: Dado de baja }, '404': { $ref: '#/components/responses/Error' } } }
+  /tipos-material/{id}/reactivar:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    post:
+      tags: [Catálogos simples]
+      summary: Reactivar (deshace la baja lógica)
+      description: "Misma autorización que la baja. Devuelve el registro como el GET por id. Los nombres (y correos) son únicos solo entre los activos; las claves, para siempre."
+      operationId: reactivarTipoMaterial
+      security: [{ bearer: [] }]
+      responses:
+        '200': { description: Reactivado, content: { application/json: { schema: { type: object, properties: { data: { $ref: '#/components/schemas/CatalogoSimple' } } } } } }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { description: 'Ya está activo (YA_ACTIVO) u otro activo usa el nombre (nombre)', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
   /categorias-gasto:
     get:
       tags: [Catálogos simples]
-      summary: Listar categorías de gasto activas
+      summary: Listar categorías de gasto (activas por omisión; ?estado)
       operationId: listarCategoriasGasto
       security: [{ bearer: [] }]
       parameters:
         - $ref: '#/components/parameters/Page'
         - $ref: '#/components/parameters/PageSize'
         - $ref: '#/components/parameters/Q'
+        - $ref: '#/components/parameters/Estado'
         - { name: sort, in: query, description: 'nombre, creadoEn', schema: { type: string, default: nombre } }
       responses:
         '200': { description: Página, content: { application/json: { schema: { type: object, properties: { data: { type: array, items: { $ref: '#/components/schemas/CatalogoSimple' } }, meta: { $ref: '#/components/schemas/Meta' } } } } } }
@@ -1675,6 +1839,21 @@ paths:
     get: { tags: [Catálogos simples], summary: Consultar, operationId: obtenerCategoriaGasto, security: [{ bearer: [] }], responses: { '200': { $ref: '#/components/responses/CatalogoSimple' }, '404': { $ref: '#/components/responses/Error' } } }
     put: { tags: [Catálogos simples], summary: Editar, operationId: actualizarCategoriaGasto, security: [{ bearer: [] }], requestBody: { $ref: '#/components/requestBodies/CatalogoSimple' }, responses: { '200': { $ref: '#/components/responses/CatalogoSimple' }, '404': { $ref: '#/components/responses/Error' }, '409': { $ref: '#/components/responses/Error' } } }
     delete: { tags: [Catálogos simples], summary: 'Baja lógica (también con ligados: lo conservan)', operationId: bajaCategoriaGasto, security: [{ bearer: [] }], responses: { '204': { description: Dada de baja }, '404': { $ref: '#/components/responses/Error' } } }
+  /categorias-gasto/{id}/reactivar:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    post:
+      tags: [Catálogos simples]
+      summary: Reactivar (deshace la baja lógica)
+      description: "Misma autorización que la baja. Devuelve el registro como el GET por id. Los nombres (y correos) son únicos solo entre los activos; las claves, para siempre."
+      operationId: reactivarCategoriaGasto
+      security: [{ bearer: [] }]
+      responses:
+        '200': { description: Reactivado, content: { application/json: { schema: { type: object, properties: { data: { $ref: '#/components/schemas/CatalogoSimple' } } } } } }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { description: 'Ya está activa (YA_ACTIVO) u otra activa usa el nombre (nombre)', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
   /insumos/por-codigo/{codigo}:
     parameters: [{ name: codigo, in: path, required: true, schema: { type: string, maxLength: 64 } }]
     get:
@@ -1838,6 +2017,7 @@ components:
     Page: { name: page, in: query, schema: { type: integer, minimum: 1, default: 1 } }
     PageSize: { name: pageSize, in: query, schema: { type: integer, minimum: 1, maximum: 100, default: 20 } }
     Q: { name: q, in: query, description: Contiene el texto, sin importar acentos ni mayúsculas, schema: { type: string, maxLength: 100 } }
+    Estado: { name: estado, in: query, description: "Catálogos con baja lógica: activos (por omisión), inactivos (dados de baja) o todos. Otro valor → 422 en estado. Respeta búsqueda, orden y paginación (total incluido).", schema: { type: string, enum: [activos, inactivos, todos], default: activos } }
     Desde: { name: desde, in: query, required: true, description: "Inicio de la ventana, hora de México (AAAA-MM-DDTHH:MM)", schema: { type: string, example: "2026-12-10T09:20" } }
     Hasta: { name: hasta, in: query, required: true, description: "Fin de la ventana, hora de México; debe ser después de desde (si no, 422 en hasta)", schema: { type: string, example: "2026-12-10T14:20" } }
     CirugiaExcluida: { name: cirugiaId, in: query, description: "Cirugía que no cuenta (la que se reprograma)", schema: { type: string, format: uuid } }
@@ -2275,6 +2455,7 @@ components:
         tarifas: { type: array, items: { $ref: "#/components/schemas/Tarifa" }, description: "Historial (solo en el detalle)" }
         numUnidades: { type: integer, description: Unidades activas }
         unidades: { type: array, items: { $ref: "#/components/schemas/Unidad" }, description: "Activas, por clave (solo en el detalle)" }
+        activo: { type: boolean, description: "false = dado de baja (sale con ?estado=inactivos o todos y se puede reactivar)" }
         creadoEn: { type: string, format: date-time }
         actualizadoEn: { type: string, format: date-time }
         proveedor: { oneOf: [{ type: "null" }, { $ref: "#/components/schemas/Ref" }] }
@@ -2290,6 +2471,7 @@ components:
         stockActual: { type: integer }
         stockMinimo: { type: integer }
         bajoMinimo: { type: boolean }
+        activo: { type: boolean, description: "false = dado de baja (sale con ?estado=inactivos o todos y se puede reactivar)" }
         creadoEn: { type: string, format: date-time }
         actualizadoEn: { type: string, format: date-time }
         apartado: { type: integer, description: "Piezas pedidas en cirugías PROGRAMADA (al iniciar la entrega salen del stock y dejan de estar apartadas)" }
@@ -2320,6 +2502,7 @@ components:
         ligaMapa: { type: string }
         foto: { $ref: "#/components/schemas/FotoHospital" }
         contactos: { type: array, items: { $ref: "#/components/schemas/Contacto" } }
+        activo: { type: boolean, description: "false = dado de baja (sale con ?estado=inactivos o todos y se puede reactivar)" }
         creadoEn: { type: string, format: date-time }
         actualizadoEn: { type: string, format: date-time }
     FotoHospital:
@@ -2411,6 +2594,7 @@ components:
                 id: { type: string, format: uuid }
                 usuario: { type: string }
             - type: 'null'
+        activo: { type: boolean, description: "false = dado de baja (sale con ?estado=inactivos o todos y se puede reactivar)" }
         creadoEn: { type: string, format: date-time }
         actualizadoEn: { type: string, format: date-time }
     Dashboard:
@@ -2829,6 +3013,7 @@ components:
         puesto: { $ref: "#/components/schemas/Puesto" }
         telefono: { type: string, description: Vacío si no se capturó }
         correo: { type: string, description: "Vacío si no se capturó; único entre los activos, en minúsculas" }
+        activo: { type: boolean, description: "false = dado de baja (sale con ?estado=inactivos o todos y se puede reactivar)" }
         creadoEn: { type: string, format: date-time }
         actualizadoEn: { type: string, format: date-time }
     Procedimiento:
@@ -2840,6 +3025,7 @@ components:
         descripcion: { type: string, description: Vacía si no se capturó }
         numElementos: { type: integer, description: Renglones de la plantilla }
         plantilla: { type: array, items: { $ref: "#/components/schemas/ElementoPlantilla" }, description: "Solo en el detalle (siempre presente; puede ir vacía)" }
+        activo: { type: boolean, description: "false = dado de baja (sale con ?estado=inactivos o todos y se puede reactivar)" }
         creadoEn: { type: string, format: date-time }
         actualizadoEn: { type: string, format: date-time }
     Kit:
@@ -2850,6 +3036,7 @@ components:
         nombre: { type: string, example: Instrumental de laparoscopia }
         numElementos: { type: integer }
         elementos: { type: array, items: { $ref: "#/components/schemas/ElementoPlantilla" }, description: Solo en el detalle }
+        activo: { type: boolean, description: "false = dado de baja (sale con ?estado=inactivos o todos y se puede reactivar)" }
         creadoEn: { type: string, format: date-time }
         actualizadoEn: { type: string, format: date-time }
     ElementoPlantillaEntrada:
@@ -3043,6 +3230,7 @@ components:
         correo: { type: string }
         equipos: { type: integer, description: Equipos activos ligados }
         insumos: { type: integer, description: Insumos activos ligados }
+        activo: { type: boolean, description: "false = dado de baja (sale con ?estado=inactivos o todos y se puede reactivar)" }
         creadoEn: { type: string, format: date-time }
         actualizadoEn: { type: string, format: date-time }
     CatalogoSimple:
@@ -3051,6 +3239,7 @@ components:
         id: { type: string, format: uuid }
         nombre: { type: string }
         ligados: { type: integer, description: Insumos (tipo de material) o gastos (categoría) activos que lo usan }
+        activo: { type: boolean, description: "false = dado de baja (sale con ?estado=inactivos o todos y se puede reactivar)" }
         creadoEn: { type: string, format: date-time }
         actualizadoEn: { type: string, format: date-time }
     MovimientoInsumo:

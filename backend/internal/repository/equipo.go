@@ -25,7 +25,7 @@ SELECT E.ID, E.CLAVE, E.NOMBRE, E.MARCA_MODELO, E.CICLO_MAX, E.REQUIERE_PURGA, E
        (SELECT FIRST 1 T.COSTO_HORA FROM TARIFA_EQUIPO T
          WHERE T.EQUIPO_ID = E.ID AND T.VIGENTE_DESDE <= ? ORDER BY T.VIGENTE_DESDE DESC),
        (SELECT COUNT(*) FROM EQUIPO_UNIDAD U WHERE U.EQUIPO_ID = E.ID AND U.ACTIVO = TRUE),
-       E.CREADO_EN, E.ACTUALIZADO_EN, E.PROVEEDOR_ID,
+       E.ACTIVO, E.CREADO_EN, E.ACTUALIZADO_EN, E.PROVEEDOR_ID,
        (SELECT P.NOMBRE FROM PROVEEDOR P WHERE P.ID = E.PROVEEDOR_ID)
 FROM EQUIPO E`
 
@@ -35,7 +35,7 @@ func scanEquipo(s interface{ Scan(...any) error }) (*model.Equipo, error) {
 	var costo, notas sql.NullString
 	var proveedorID model.ID
 	var proveedor sql.NullString
-	err := s.Scan(&e.ID, &e.Clave, &e.Nombre, &e.MarcaModelo, &e.CicloMax, &e.RequierePurga, &purga, &notas, &costo, &e.NumUnidades, &e.CreadoEn, &e.ActualizadoEn, &proveedorID, &proveedor)
+	err := s.Scan(&e.ID, &e.Clave, &e.Nombre, &e.MarcaModelo, &e.CicloMax, &e.RequierePurga, &purga, &notas, &costo, &e.NumUnidades, &e.Activo, &e.CreadoEn, &e.ActualizadoEn, &proveedorID, &proveedor)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, ErrNoEncontrado
 	}
@@ -59,13 +59,13 @@ func scanEquipo(s interface{ Scan(...any) error }) (*model.Equipo, error) {
 	return &e, nil
 }
 
-// Listar devuelve una página de equipos activos con su costo vigente hoy.
+// Listar devuelve una página de equipos según ?estado con su costo vigente hoy.
 func (r *Equipos) Listar(ctx context.Context, q Consulta, hoy time.Time) ([]model.Equipo, int, error) {
 	orden, err := orderBy(q.Orden, ordenEquipos, "clave", "E.ID")
 	if err != nil {
 		return nil, 0, err
 	}
-	where, args := " WHERE E.ACTIVO = TRUE", []any{}
+	where, args := filtroActivo(q.Estado, "E.ACTIVO"), []any{}
 	filtro, valores := buscar(q.Q, "E.CLAVE", "E.NOMBRE", "E.MARCA_MODELO")
 	where += filtro
 	args = append(args, valores...)
@@ -90,9 +90,10 @@ func (r *Equipos) Listar(ctx context.Context, q Consulta, hoy time.Time) ([]mode
 	return out, total, rows.Err()
 }
 
-// PorID devuelve el equipo con su historial de tarifas y sus unidades activas.
+// PorID devuelve el equipo (aunque esté dado de baja) con su historial de
+// tarifas y sus unidades activas.
 func (r *Equipos) PorID(ctx context.Context, id model.ID, hoy time.Time) (*model.Equipo, error) {
-	e, err := scanEquipo(r.db.QueryRowContext(ctx, selectEquipo+` WHERE E.ID = ? AND E.ACTIVO = TRUE`, hoy, id))
+	e, err := scanEquipo(r.db.QueryRowContext(ctx, selectEquipo+` WHERE E.ID = ?`, hoy, id))
 	if err != nil {
 		return nil, err
 	}
@@ -248,4 +249,10 @@ func (r *Equipos) Baja(ctx context.Context, id model.ID, ahora time.Time) error 
 		return err
 	}
 	return unaFila(res)
+}
+
+// Reactivar activa solo el modelo: sus unidades siguen dadas de baja (se
+// agregan de nuevo en la edición). La clave es única para siempre.
+func (r *Equipos) Reactivar(ctx context.Context, id model.ID, ahora time.Time) error {
+	return reactivar(ctx, r.db, "EQUIPO", id, ahora, nil)
 }

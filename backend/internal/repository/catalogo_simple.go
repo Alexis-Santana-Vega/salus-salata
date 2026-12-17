@@ -31,25 +31,25 @@ func NewCatalogos(db DBTX, t TablaCatalogo) *Catalogos { return &Catalogos{db: d
 var ordenCatalogo = map[string]string{"nombre": "T.NOMBRE", "creadoEn": "T.CREADO_EN"}
 
 func (r *Catalogos) selectSQL() string {
-	return `SELECT T.ID, T.NOMBRE, ` + r.t.Ligados + `, T.CREADO_EN, T.ACTUALIZADO_EN FROM ` + r.t.Tabla + ` T`
+	return `SELECT T.ID, T.NOMBRE, ` + r.t.Ligados + `, T.ACTIVO, T.CREADO_EN, T.ACTUALIZADO_EN FROM ` + r.t.Tabla + ` T`
 }
 
 func scanCatalogo(s interface{ Scan(...any) error }) (*model.CatalogoSimple, error) {
 	var c model.CatalogoSimple
-	err := s.Scan(&c.ID, &c.Nombre, &c.Ligados, &c.CreadoEn, &c.ActualizadoEn)
+	err := s.Scan(&c.ID, &c.Nombre, &c.Ligados, &c.Activo, &c.CreadoEn, &c.ActualizadoEn)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, ErrNoEncontrado
 	}
 	return &c, err
 }
 
-// Listar: página de activos; busca por nombre.
+// Listar: página según ?estado; busca por nombre.
 func (r *Catalogos) Listar(ctx context.Context, q Consulta) ([]model.CatalogoSimple, int, error) {
 	orden, err := orderBy(q.Orden, ordenCatalogo, "nombre", "T.ID")
 	if err != nil {
 		return nil, 0, err
 	}
-	where, args := " WHERE T.ACTIVO = TRUE", []any{}
+	where, args := filtroActivo(q.Estado, "T.ACTIVO"), []any{}
 	filtro, valores := buscar(q.Q, "T.NOMBRE")
 	where += filtro
 	args = append(args, valores...)
@@ -74,7 +74,7 @@ func (r *Catalogos) Listar(ctx context.Context, q Consulta) ([]model.CatalogoSim
 }
 
 func (r *Catalogos) PorID(ctx context.Context, id model.ID) (*model.CatalogoSimple, error) {
-	return scanCatalogo(r.db.QueryRowContext(ctx, r.selectSQL()+` WHERE T.ID = ? AND T.ACTIVO = TRUE`, id))
+	return scanCatalogo(r.db.QueryRowContext(ctx, r.selectSQL()+` WHERE T.ID = ?`, id))
 }
 
 func (r *Catalogos) Crear(ctx context.Context, c model.CatalogoSimple) error {
@@ -99,6 +99,11 @@ func (r *Catalogos) Baja(ctx context.Context, id model.ID, ahora time.Time) erro
 		return conflictoBloqueo(err)
 	}
 	return unaFila(res)
+}
+
+// Reactivar: el nombre puede chocar con otro activo (409 en nombre).
+func (r *Catalogos) Reactivar(ctx context.Context, id model.ID, ahora time.Time) error {
+	return reactivar(ctx, r.db, r.t.Tabla, id, ahora, map[string]string{r.t.Indice: "nombre"})
 }
 
 // Activo dice si el registro existe y no está dado de baja.

@@ -90,8 +90,9 @@ func activo(ctx context.Context, repo *repository.Usuarios, id model.ID) (*model
 	return u, err
 }
 
+// Obtener devuelve el usuario aunque esté dado de baja (ver Activo).
 func (s *Usuarios) Obtener(ctx context.Context, id model.ID) (*model.Usuario, error) {
-	return activo(ctx, repository.NewUsuarios(s.db), id)
+	return repository.NewUsuarios(s.db).PorID(ctx, id)
 }
 
 // validarDoctor: con rol Doctor, el doctor existe, está activo y no tiene ya
@@ -262,6 +263,39 @@ func (s *Usuarios) Baja(ctx context.Context, actor, id model.ID, o model.Origen)
 		}
 		return auditarAdmin(ctx, tx, model.EventoUsuarioBaja, id, actor, o, ahora)
 	})
+}
+
+// Reactivar vuelve a activar al usuario. Solo cambia ACTIVO: sus sesiones
+// siguen revocadas (inicia sesión de nuevo) y la contraseña no se toca. Con
+// rol Doctor, su doctor debe estar activo y sin otro usuario activo.
+func (s *Usuarios) Reactivar(ctx context.Context, actor, id model.ID, o model.Origen) (*model.Usuario, error) {
+	ahora := time.Now().UTC()
+	var out *model.Usuario
+	err := enTx(ctx, s.db, func(tx *sql.Tx) error {
+		repo := repository.NewUsuarios(tx)
+		u, err := repo.PorID(ctx, id)
+		if err != nil {
+			return err
+		}
+		if u.Rol == model.RolDoctor && !u.Activo {
+			ok, err := repository.NewCirugias(tx).Activo(ctx, "DOCTOR", u.DoctorID())
+			if err != nil {
+				return err
+			}
+			if !ok {
+				return ErrConflicto{"Su doctor está dado de baja: reactive primero al doctor"}
+			}
+		}
+		if err := repo.Reactivar(ctx, id, ahora); err != nil {
+			return err
+		}
+		if err := auditarAdmin(ctx, tx, model.EventoUsuarioReactivado, id, actor, o, ahora); err != nil {
+			return err
+		}
+		out, err = repo.PorID(ctx, id)
+		return err
+	})
+	return out, err
 }
 
 // auditarAdmin registra en AUDITORIA_ACCESO una acción del Sysadmin sobre un

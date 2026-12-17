@@ -20,6 +20,7 @@ type Doctor struct {
 	Direccion      Direccion      `json:"direccion"`
 	Hospitales     []HospitalRef  `json:"hospitales"` // activos, por nombre
 	Usuario        *DoctorUsuario `json:"usuario"`    // acceso al portal (usuario activo) o null
+	Activo         bool           `json:"activo"`
 	CreadoEn       time.Time      `json:"creadoEn"`
 	ActualizadoEn  time.Time      `json:"actualizadoEn"`
 }

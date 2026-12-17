@@ -14,6 +14,7 @@ type Hospital struct {
 	LigaMapa      string     `json:"ligaMapa"`
 	Foto          *FotoRef   `json:"foto"` // null = sin foto; la imagen va en /hospitales/{id}/foto
 	Contactos     []Contacto `json:"contactos"`
+	Activo        bool       `json:"activo"`
 	CreadoEn      time.Time  `json:"creadoEn"`
 	ActualizadoEn time.Time  `json:"actualizadoEn"`
 }

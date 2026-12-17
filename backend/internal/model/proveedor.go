@@ -20,6 +20,7 @@ type Proveedor struct {
 	Correo        string    `json:"correo"`
 	Equipos       int       `json:"equipos"`
 	Insumos       int       `json:"insumos"`
+	Activo        bool      `json:"activo"`
 	CreadoEn      time.Time `json:"creadoEn"`
 	ActualizadoEn time.Time `json:"actualizadoEn"`
 }

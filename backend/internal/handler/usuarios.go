@@ -71,7 +71,7 @@ func errorUsuario(err error) error {
 // sinCache: la contraseña temporal no se guarda en ninguna caché.
 func sinCache(c fiber.Ctx) { c.Set(fiber.HeaderCacheControl, "no-store") }
 
-// Listar: GET /api/v1/usuarios?page=&pageSize=&q=&sort= (solo activos).
+// Listar: GET /api/v1/usuarios?page=&pageSize=&q=&sort=&estado= (activos por omisión).
 func (h UsuariosHandler) Listar(c fiber.Ctx) error {
 	q, meta, err := consulta(c)
 	if err != nil {
@@ -156,4 +156,18 @@ func (h UsuariosHandler) Baja(c fiber.Ctx) error {
 		return errorUsuario(err)
 	}
 	return response.NoContent(c)
+}
+
+// Reactivar: POST /api/v1/usuarios/{id}/reactivar (200 con el usuario). Sus
+// sesiones siguen cerradas y la contraseña no cambia.
+func (h UsuariosHandler) Reactivar(c fiber.Ctx) error {
+	id, err := idParam(c)
+	if err != nil {
+		return err
+	}
+	u, err := h.Svc.Reactivar(c.Context(), middleware.Sesion(c).UsuarioID, id, origen(c))
+	if err != nil {
+		return errorUsuario(err)
+	}
+	return response.OK(c, u)
 }

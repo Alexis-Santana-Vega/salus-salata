@@ -113,3 +113,6 @@ func (h HospitalesHandler) Baja(c fiber.Ctx) error {
 	}
 	return response.NoContent(c)
 }
+
+// Reactivar: POST /api/v1/hospitales/{id}/reactivar (200 con el registro).
+func (h HospitalesHandler) Reactivar(c fiber.Ctx) error { return reactivar(c, h.Svc.Reactivar) }

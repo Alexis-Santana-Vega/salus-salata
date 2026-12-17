@@ -30,7 +30,7 @@ func (s *Tecnicos) Obtener(ctx context.Context, id model.ID) (*model.Tecnico, er
 
 func (s *Tecnicos) Crear(ctx context.Context, d DatosTecnico) (*model.Tecnico, error) {
 	d, ahora := d.limpio(), time.Now().UTC()
-	t := model.Tecnico{ID: model.NuevoID(), Nombre: d.Nombre, Puesto: d.Puesto, Telefono: d.Telefono, Correo: d.Correo, CreadoEn: ahora, ActualizadoEn: ahora}
+	t := model.Tecnico{ID: model.NuevoID(), Nombre: d.Nombre, Puesto: d.Puesto, Telefono: d.Telefono, Correo: d.Correo, Activo: true, CreadoEn: ahora, ActualizadoEn: ahora}
 	if err := repository.NewTecnicos(s.db).Crear(ctx, t); err != nil {
 		return nil, err
 	}
@@ -55,4 +55,10 @@ func (s *Tecnicos) Actualizar(ctx context.Context, id model.ID, d DatosTecnico) 
 
 func (s *Tecnicos) Baja(ctx context.Context, id model.ID) error {
 	return repository.NewTecnicos(s.db).Baja(ctx, id, time.Now().UTC())
+}
+
+func (s *Tecnicos) Reactivar(ctx context.Context, id model.ID) (*model.Tecnico, error) {
+	return reactivar(ctx, s.db,
+		func(tx *sql.Tx, ahora time.Time) error { return repository.NewTecnicos(tx).Reactivar(ctx, id, ahora) },
+		func(tx *sql.Tx) (*model.Tecnico, error) { return repository.NewTecnicos(tx).PorID(ctx, id) })
 }

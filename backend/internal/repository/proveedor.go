@@ -20,7 +20,7 @@ var (
 
 // Los registros ligados salen con subconsultas en la misma consulta (sin N+1).
 const selectProveedor = `
-SELECT ID, NOMBRE, SURTE, CONTACTO, TELEFONO, CORREO, CREADO_EN, ACTUALIZADO_EN,
+SELECT ID, NOMBRE, SURTE, CONTACTO, TELEFONO, CORREO, ACTIVO, CREADO_EN, ACTUALIZADO_EN,
        (SELECT COUNT(*) FROM EQUIPO E WHERE E.PROVEEDOR_ID = PROVEEDOR.ID AND E.ACTIVO = TRUE),
        (SELECT COUNT(*) FROM INSUMO I WHERE I.PROVEEDOR_ID = PROVEEDOR.ID AND I.ACTIVO = TRUE)
 FROM PROVEEDOR`
@@ -28,7 +28,7 @@ FROM PROVEEDOR`
 func scanProveedor(s interface{ Scan(...any) error }) (*model.Proveedor, error) {
 	var p model.Proveedor
 	var contacto, tel, correo sql.NullString
-	err := s.Scan(&p.ID, &p.Nombre, &p.Surte, &contacto, &tel, &correo, &p.CreadoEn, &p.ActualizadoEn, &p.Equipos, &p.Insumos)
+	err := s.Scan(&p.ID, &p.Nombre, &p.Surte, &contacto, &tel, &correo, &p.Activo, &p.CreadoEn, &p.ActualizadoEn, &p.Equipos, &p.Insumos)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, ErrNoEncontrado
 	}
@@ -36,14 +36,14 @@ func scanProveedor(s interface{ Scan(...any) error }) (*model.Proveedor, error) 
 	return &p, err
 }
 
-// Listar devuelve una página de proveedores activos; busca por nombre o
+// Listar devuelve una página de proveedores según ?estado; busca por nombre o
 // contacto. surte=EQUIPO o INSUMO incluye a los que surten AMBOS.
 func (r *Proveedores) Listar(ctx context.Context, q Consulta, surte string) ([]model.Proveedor, int, error) {
 	orden, err := orderBy(q.Orden, ordenProveedores, "nombre", "ID")
 	if err != nil {
 		return nil, 0, err
 	}
-	where, args := " WHERE ACTIVO = TRUE", []any{}
+	where, args := filtroActivo(q.Estado, "ACTIVO"), []any{}
 	filtro, valores := buscar(q.Q, "NOMBRE", "CONTACTO")
 	where += filtro
 	args = append(args, valores...)
@@ -75,8 +75,9 @@ func (r *Proveedores) Listar(ctx context.Context, q Consulta, surte string) ([]m
 	return out, total, rows.Err()
 }
 
+// PorID devuelve el proveedor aunque esté dado de baja (ver Activo).
 func (r *Proveedores) PorID(ctx context.Context, id model.ID) (*model.Proveedor, error) {
-	return scanProveedor(r.db.QueryRowContext(ctx, selectProveedor+` WHERE ID = ? AND ACTIVO = TRUE`, id))
+	return scanProveedor(r.db.QueryRowContext(ctx, selectProveedor+` WHERE ID = ?`, id))
 }
 
 func (r *Proveedores) Crear(ctx context.Context, p model.Proveedor) error {
@@ -105,6 +106,11 @@ func (r *Proveedores) Baja(ctx context.Context, id model.ID, ahora time.Time) er
 		return conflictoBloqueo(err)
 	}
 	return unaFila(res)
+}
+
+// Reactivar: el nombre puede chocar con otro activo (409 en nombre).
+func (r *Proveedores) Reactivar(ctx context.Context, id model.ID, ahora time.Time) error {
+	return reactivar(ctx, r.db, "PROVEEDOR", id, ahora, indicesProveedores)
 }
 
 // Bloquear toma el candado del proveedor activo y devuelve qué surte: así

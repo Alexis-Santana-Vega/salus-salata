@@ -94,3 +94,6 @@ func (h ProcedimientosHandler) Baja(c fiber.Ctx) error {
 	}
 	return response.NoContent(c)
 }
+
+// Reactivar: POST /api/v1/procedimientos/{id}/reactivar (200 con el registro).
+func (h ProcedimientosHandler) Reactivar(c fiber.Ctx) error { return reactivar(c, h.Svc.Reactivar) }

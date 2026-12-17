@@ -72,7 +72,7 @@ func (s *Proveedores) Obtener(ctx context.Context, id model.ID) (*model.Proveedo
 
 func (s *Proveedores) Crear(ctx context.Context, d DatosProveedor) (*model.Proveedor, error) {
 	p := d.modelo(model.NuevoID())
-	p.CreadoEn = time.Now().UTC()
+	p.Activo, p.CreadoEn = true, time.Now().UTC()
 	p.ActualizadoEn = p.CreadoEn
 	if err := repository.NewProveedores(s.db).Crear(ctx, p); err != nil {
 		return nil, err
@@ -114,4 +114,13 @@ func (s *Proveedores) Actualizar(ctx context.Context, id model.ID, d DatosProvee
 // esos conservan su proveedor, pero ya no se puede elegir en altas ni ediciones.
 func (s *Proveedores) Baja(ctx context.Context, id model.ID) error {
 	return repository.NewProveedores(s.db).Baja(ctx, id, time.Now().UTC())
+}
+
+// Reactivar: vuelve a elegirse en altas y ediciones de equipo e insumos.
+func (s *Proveedores) Reactivar(ctx context.Context, id model.ID) (*model.Proveedor, error) {
+	return reactivar(ctx, s.db,
+		func(tx *sql.Tx, ahora time.Time) error {
+			return repository.NewProveedores(tx).Reactivar(ctx, id, ahora)
+		},
+		func(tx *sql.Tx) (*model.Proveedor, error) { return repository.NewProveedores(tx).PorID(ctx, id) })
 }

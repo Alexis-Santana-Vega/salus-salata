@@ -1,18 +1,67 @@
 package repository
 
 import (
+	"context"
 	"database/sql"
 	"errors"
 	"regexp"
 	"strings"
+	"time"
+
+	"salus/backend/internal/model"
 )
 
 // Consulta son los parámetros comunes de todos los listados.
 type Consulta struct {
 	Q      string // texto a buscar (vacío = sin filtro)
 	Orden  string // campo de la API, con "-" adelante si es descendente
+	Estado string // ?estado de los catálogos con baja lógica (vacío = activos)
 	Offset int
 	Limite int
+}
+
+// Valores de ?estado en los catálogos con baja lógica (docs/09 §5).
+const (
+	EstadoActivos   = "activos"
+	EstadoInactivos = "inactivos"
+	EstadoTodos     = "todos"
+)
+
+// filtroActivo abre el WHERE del listado según ?estado sobre la columna
+// ACTIVO (con su alias). Cualquier otro valor cuenta como activos: el
+// handler ya lo validó.
+func filtroActivo(estado, columna string) string {
+	switch estado {
+	case EstadoInactivos:
+		return " WHERE " + columna + " = FALSE"
+	case EstadoTodos:
+		return " WHERE 1 = 1"
+	}
+	return " WHERE " + columna + " = TRUE"
+}
+
+// ErrYaActivo: se pidió reactivar un registro que no está dado de baja.
+var ErrYaActivo = errors.New("ya está activo")
+
+// reactivar vuelve a activar un registro dado de baja (la tabla sale del
+// código, nunca de la petición). Toma su candado para distinguir inexistente
+// (ErrNoEncontrado) de ya activo (ErrYaActivo); el choque con un único
+// parcial (nombre o correo entre activos) sale como ErrDuplicado. Va dentro
+// de la transacción del servicio.
+func reactivar(ctx context.Context, db DBTX, tabla string, id model.ID, ahora time.Time, unicos map[string]string) error {
+	var activo bool
+	err := db.QueryRowContext(ctx, `SELECT ACTIVO FROM `+tabla+` WHERE ID = ? WITH LOCK`, id).Scan(&activo)
+	if errors.Is(err, sql.ErrNoRows) {
+		return ErrNoEncontrado
+	}
+	if err != nil {
+		return conflictoBloqueo(err)
+	}
+	if activo {
+		return ErrYaActivo
+	}
+	_, err = db.ExecContext(ctx, `UPDATE `+tabla+` SET ACTIVO = TRUE, ACTUALIZADO_EN = ? WHERE ID = ?`, ahora, id)
+	return conflictoBloqueo(duplicado(err, unicos))
 }
 
 // ErrOrdenInvalido: el campo pedido en ?sort no se puede ordenar.

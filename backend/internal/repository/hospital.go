@@ -23,7 +23,7 @@ var (
 
 var selectHospital = `
 SELECT H.ID, H.CLAVE, H.NOMBRE, H.TELEFONO, ` + columnasDireccion("H") + `,
-       H.LATITUD, H.LONGITUD, H.LIGA_MAPA, H.CREADO_EN, H.ACTUALIZADO_EN,
+       H.LATITUD, H.LONGITUD, H.LIGA_MAPA, H.ACTIVO, H.CREADO_EN, H.ACTUALIZADO_EN,
        HF.TIPO, HF.TAMANO, HF.ACTUALIZADO_EN
 FROM HOSPITAL H` + joinDireccion("H") + `
 LEFT JOIN HOSPITAL_FOTO HF ON HF.HOSPITAL_ID = H.ID`
@@ -35,7 +35,7 @@ func scanHospital(s interface{ Scan(...any) error }) (*model.Hospital, error) {
 	var fotoEn sql.NullTime
 	var dir direccionScan
 	dest := append([]any{&h.ID, &h.Clave, &h.Nombre, &tel}, dir.destinos()...)
-	dest = append(dest, &lat, &lon, &liga, &h.CreadoEn, &h.ActualizadoEn, &fotoTipo, &fotoTamano, &fotoEn)
+	dest = append(dest, &lat, &lon, &liga, &h.Activo, &h.CreadoEn, &h.ActualizadoEn, &fotoTipo, &fotoTamano, &fotoEn)
 	err := s.Scan(dest...)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, ErrNoEncontrado
@@ -64,14 +64,14 @@ func decimal(s sql.NullString) *float64 {
 	return &f
 }
 
-// Listar devuelve una página de hospitales activos con sus contactos (los
+// Listar devuelve una página de hospitales según ?estado con sus contactos (los
 // contactos de toda la página en una sola consulta con IN: sin N+1).
 func (r *Hospitales) Listar(ctx context.Context, q Consulta) ([]model.Hospital, int, error) {
 	orden, err := orderBy(q.Orden, ordenHospitales, "nombre", "H.ID")
 	if err != nil {
 		return nil, 0, err
 	}
-	where, args := " WHERE H.ACTIVO = TRUE", []any{}
+	where, args := filtroActivo(q.Estado, "H.ACTIVO"), []any{}
 	filtro, valores := buscar(q.Q, "H.NOMBRE", "H.CLAVE", "M.NOMBRE")
 	where += filtro
 	args = append(args, valores...)
@@ -135,8 +135,9 @@ func (r *Hospitales) cargarContactos(ctx context.Context, hs []model.Hospital) e
 	return rows.Err()
 }
 
+// PorID devuelve el hospital aunque esté dado de baja (ver Activo).
 func (r *Hospitales) PorID(ctx context.Context, id model.ID) (*model.Hospital, error) {
-	h, err := scanHospital(r.db.QueryRowContext(ctx, selectHospital+` WHERE H.ID = ? AND H.ACTIVO = TRUE`, id))
+	h, err := scanHospital(r.db.QueryRowContext(ctx, selectHospital+` WHERE H.ID = ?`, id))
 	if err != nil {
 		return nil, err
 	}
@@ -205,4 +206,9 @@ func (r *Hospitales) Baja(ctx context.Context, id model.ID, ahora time.Time) err
 		return err
 	}
 	return unaFila(res)
+}
+
+// Reactivar: la clave es única para siempre; el nombre no es único.
+func (r *Hospitales) Reactivar(ctx context.Context, id model.ID, ahora time.Time) error {
+	return reactivar(ctx, r.db, "HOSPITAL", id, ahora, nil)
 }

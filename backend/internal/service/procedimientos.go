@@ -93,3 +93,12 @@ func (s *Procedimientos) Baja(ctx context.Context, id model.ID) error {
 
 // limpiar quita espacios de los extremos y deja uno solo entre palabras.
 func limpiar(s string) string { return strings.Join(strings.Fields(s), " ") }
+
+// Reactivar: vuelve con la plantilla que tenía (se conservó con la baja).
+func (s *Procedimientos) Reactivar(ctx context.Context, id model.ID) (*model.Procedimiento, error) {
+	return reactivar(ctx, s.db,
+		func(tx *sql.Tx, ahora time.Time) error {
+			return repository.NewProcedimientos(tx).Reactivar(ctx, id, ahora)
+		},
+		func(tx *sql.Tx) (*model.Procedimiento, error) { return obtenerProcedimiento(ctx, tx, id) })
+}

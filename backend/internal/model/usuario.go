@@ -62,9 +62,10 @@ const (
 	EventoCambioClave    = "CAMBIO_CONTRASENA"
 	// Administración de usuarios (Sysadmin): el usuario afectado va en
 	// USUARIO_ID y el usuario del Sysadmin en IDENTIFICADOR.
-	EventoUsuarioAlta = "USUARIO_ALTA"
-	EventoRestablecer = "CONTRASENA_RESTABLECIDA"
-	EventoUsuarioBaja = "USUARIO_BAJA"
+	EventoUsuarioAlta       = "USUARIO_ALTA"
+	EventoRestablecer       = "CONTRASENA_RESTABLECIDA"
+	EventoUsuarioBaja       = "USUARIO_BAJA"
+	EventoUsuarioReactivado = "USUARIO_REACTIVADO"
 )
 
 // Origen describe desde dónde llega una petición (para auditoría).

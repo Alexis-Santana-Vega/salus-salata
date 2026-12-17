@@ -35,7 +35,7 @@ func (s *Catalogos) Obtener(ctx context.Context, id model.ID) (*model.CatalogoSi
 
 func (s *Catalogos) Crear(ctx context.Context, nombre string) (*model.CatalogoSimple, error) {
 	ahora := time.Now().UTC()
-	c := model.CatalogoSimple{ID: model.NuevoID(), Nombre: limpiar(nombre), CreadoEn: ahora, ActualizadoEn: ahora}
+	c := model.CatalogoSimple{ID: model.NuevoID(), Nombre: limpiar(nombre), Activo: true, CreadoEn: ahora, ActualizadoEn: ahora}
 	if err := repository.NewCatalogos(s.db, s.t).Crear(ctx, c); err != nil {
 		return nil, err
 	}
@@ -71,4 +71,14 @@ func validarRef(ctx context.Context, db repository.DBTX, t repository.TablaCatal
 		return ErrCampo{campo, msg}
 	}
 	return err
+}
+
+func (s *Catalogos) Reactivar(ctx context.Context, id model.ID) (*model.CatalogoSimple, error) {
+	return reactivar(ctx, s.db,
+		func(tx *sql.Tx, ahora time.Time) error {
+			return repository.NewCatalogos(tx, s.t).Reactivar(ctx, id, ahora)
+		},
+		func(tx *sql.Tx) (*model.CatalogoSimple, error) {
+			return repository.NewCatalogos(tx, s.t).PorID(ctx, id)
+		})
 }

@@ -19,6 +19,7 @@ type Tecnico struct {
 	Puesto        string    `json:"puesto"`
 	Telefono      string    `json:"telefono"`
 	Correo        string    `json:"correo"`
+	Activo        bool      `json:"activo"`
 	CreadoEn      time.Time `json:"creadoEn"`
 	ActualizadoEn time.Time `json:"actualizadoEn"`
 }

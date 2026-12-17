@@ -175,16 +175,17 @@ func Setup(app *fiber.App, d Deps) {
 	})
 }
 
-// Recurso es lo que implementa cada catálogo con baja lógica.
+// Recurso es lo que implementa cada catálogo con baja lógica (y reactivación).
 type recurso interface {
 	Listar(fiber.Ctx) error
 	Obtener(fiber.Ctx) error
 	Crear(fiber.Ctx) error
 	Actualizar(fiber.Ctx) error
 	Baja(fiber.Ctx) error
+	Reactivar(fiber.Ctx) error
 }
 
-// crud registra las cinco rutas estándar de un catálogo bajo su grupo y lo
+// crud registra las seis rutas estándar de un catálogo bajo su grupo y lo
 // devuelve (para rutas propias del recurso).
 func crud(r fiber.Router, ruta string, mw []any, h recurso) fiber.Router {
 	g := r.Group(ruta, mw...)
@@ -193,5 +194,6 @@ func crud(r fiber.Router, ruta string, mw []any, h recurso) fiber.Router {
 	g.Get("/:id", h.Obtener)
 	g.Put("/:id", h.Actualizar)
 	g.Delete("/:id", h.Baja)
+	g.Post("/:id/reactivar", h.Reactivar)
 	return g
 }
