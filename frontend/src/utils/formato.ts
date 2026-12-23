@@ -29,7 +29,7 @@ export const hora = (h: string) => h.replace(/^0(\d)/, '$1')
 
 // "14:05" → "2:05 p. m." (campos de hora y su entorno, docs/09 §26)
 export function hora12 (h: string) {
-  const m = /^(d{2}):(d{2})$/.exec(h)
+  const m = /^(\d{2}):(\d{2})$/.exec(h)
   if (!m) {
     return ''
   }
