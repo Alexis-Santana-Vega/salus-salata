@@ -62,4 +62,4 @@ Las oleadas van en orden porque cada una usa los datos de la anterior. Dentro de
 1. Cada agente entrega `hallazgos-<agente>.md` y `datos-<agente>.md`.
 2. Se consolidan en un solo reporte, sin duplicados y ordenado por severidad, con la pantalla y los pasos para reproducir.
 3. Las correcciones se hacen después, en `pruebas`, y cada una se vuelve a probar.
-4. `docker compose down -v` del entorno funcional cuando el usuario lo indique.
+4. **Los datos del entorno funcional se conservan** para seguir probando: al terminar solo se detiene (`docker compose stop` o `down` **sin** `-v`); nunca `down -v` ni borrar su volumen. Los `datos-*.md` y `credenciales.md` también se guardan.
