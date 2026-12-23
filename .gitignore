@@ -36,3 +36,6 @@ infra/certs/
 
 # Respaldos de la base (nunca se suben)
 respaldos/
+
+# Entorno funcional: credenciales y datos de los agentes (docs/15)
+pruebas-funcionales/

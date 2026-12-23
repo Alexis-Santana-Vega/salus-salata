@@ -6,11 +6,11 @@ Objetivo: encontrar defectos en formularios, flujos, navegación, permisos y dat
 
 - **Entorno aislado `salus-funcional`**: base nueva, sin datos ni usuarios de prueba, para no tocar `pruebas` ni `produccion`. Mismo `docker-compose.yml` con su propio archivo de variables (fuera del repositorio), sus puertos (BD 13050, API 18080, front **18081**) y su red.
   ```bash
-  export COMPOSE_PROJECT_NAME=salus-funcional COMPOSE_FILE=docker-compose.yml COMPOSE_ENV_FILES=<ruta>/.env.funcional
-  docker compose up -d --build   # al terminar: docker compose down -v
+  export COMPOSE_PROJECT_NAME=salus-funcional COMPOSE_FILE=docker-compose.yml COMPOSE_ENV_FILES="$PWD/pruebas-funcionales/.env.funcional"
+  docker compose up -d --build   # al terminar: docker compose stop (nunca down -v: los datos se conservan)
   ```
 - **Un host por agente** para que cada uno tenga su propia sesión (las cookies van por host, no por puerto): `http://<letra>.localhost:18081` (el navegador resuelve `*.localhost` a la máquina local). Cada agente abre **su propia pestaña** y siempre pasa su `tabId`.
-- Las contraseñas de prueba viven solo en la carpeta de trabajo del entorno funcional (`credenciales.md`); nunca en el repositorio ni en los reportes.
+- Las contraseñas de prueba viven en `pruebas-funcionales/credenciales.md` (ignorada por git, junto con los `datos-*.md` y `hallazgos-*.md` de cada agente); nunca en el repositorio ni en los reportes.
 - Fotos de prueba en la misma carpeta (`fotos/`): dos PNG, un WebP, un `.txt` y un PNG de 9 MB (pasa el límite de 2 MB).
 
 ## Reglas para los agentes
