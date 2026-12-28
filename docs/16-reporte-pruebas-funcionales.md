@@ -73,6 +73,62 @@ Se juntaron los duplicados (entre paréntesis, los IDs originales en `hallazgos-
 - Que el bloqueo por intentos se libere solo a los 15 min (la cuenta regresiva sí es correcta).
 - Teclado y lector de pantalla.
 
+## Segunda vuelta (27 dic 2026)
+
+Después de corregir A1 y A2 y subirlas a producción, se repitió el recorrido completo sobre los mismos datos, sin borrar nada: la mitad del volumen (10 altas por catálogo) o con registros ya existentes. Un agente a la vez (el navegador integrado ya solo admite una pestaña). Detalle por agente en `pruebas-funcionales/r2-hallazgos-*.md`.
+
+**Altas de la vuelta 2**:
+- 10 usuarios, de los que se activaron 3.
+- 10 de cada catálogo: procedimientos, técnicos, tipos, categorías, hospitales y doctores.
+- 10 proveedores, 10 insumos y 10 modelos de equipo.
+- 10 kits y 4 cirugías.
+- 3 cirugías llevadas a Cerrada.
+
+**Correcciones confirmadas**:
+- **A1:** ninguna caída de sesión ni 429 en ~1.5 h de uso, también con dos sesiones a la vez.
+- **A2:** doctor con 2 hospitales; se dio de baja uno, se guardó el doctor y se reactivó el hospital: conserva los 2.
+- **A3:** horas en AM/PM en los campos y en la devolución.
+
+**Ya no se reproducen** (sin cambio de código, así que pudieron ser intermitentes o depender de los datos):
+- A-04: pérdida de teclas al activar.
+- A-06.
+- H-07: error de hora pegado.
+- H3-12 y H3-13.
+- K-04 y K-08.
+- El mensaje duplicado de foto.
+- Proveedores ya dicen "Desactivar" y nombran el recurso al reactivar.
+- M16 tampoco se reprodujo, pero no es concluyente: el usuario inexistente llegó al bloqueo **por IP**, después de los intentos con el existente.
+
+**Persisten**:
+- Medias: M1 a M14.
+- Casi todas las Bajas (el "·", las celdas vacías, los mensajes, las notas con ":", el orden, el Dashboard y la agenda).
+- M11 mejoró en parte: la ficha y el tooltip de la agenda ya rotulan Cirugía, Entrega y Devolución.
+
+**Defectos nuevos**:
+
+| Severidad | Defecto | Dónde |
+|---|---|---|
+| Media | Entrada de inventario con −5 registra +1 (variante de M3) (R2C-01) | Insumos › Registrar entrada |
+| Media | Horas en 24 h fuera de los campos: ficha, listado, tablero de entregas, Dashboard, agenda, cotización y portal del Doctor; Disponibilidad y el historial ya usan a. m./p. m. (R2D-03, R2E-04, R2F-03) | Varias |
+| Media | El tablero de Entregas ofrece "Iniciar devolución" con la entrega pendiente (por confirmar si es la regla) (R2E-01) | Entregas |
+| Baja | El selector de hospitales del doctor no muestra el hospital inactivo ligado (el vínculo sí se conserva) (R2B-01) | Doctores › Editar |
+| Baja | Columna Ciudad de hospitales con el código del estado ("HGO", "MEX") (R2B-02) | Hospitales |
+| Baja | Vista previa de la foto del hospital más alta que la pantalla (R2B-03) | Hospitales › Alta y edición |
+| Baja | Ajuste de stock reabierto reusa el motivo anterior (R2C-02); botón "Eliminar" en el formulario de equipo (R2C-03) | Insumos, Equipos |
+| Baja | Reprogramar con choque: el aviso queda abajo y "Cancelar" sale sin confirmar (R2D-01); la devolución queda vacía y obligatoria al cambiar la entrega (R2D-02) | Reprogramar |
+| Baja | "Quién recibe" rechaza dígitos y solo avisa al confirmar; su "obligatorio" queda pegado (R2E-02, R2E-03) | Entrega |
+| Baja | "Semana del 21 al 27" no cuenta las cirugías del 28 y 29 (R2E-05) | Dashboard |
+| Baja | Bloques de 27 px en la semana de la agenda, ahora con tooltip (R2F-01); chips del mes con hora de entrega y "·" sin etiqueta (R2F-02) | Agenda |
+| Baja | Error de "usuario repetido" que queda pegado (R2A-01) | Usuarios |
+
+**No verificado en la vuelta 2**:
+- A-05: los usuarios nuevos fijan su contraseña con el enlace, así que no pasan por el cambio obligatorio.
+- El semáforo amarillo o rojo.
+- I-06.
+- El seguimiento del Doctor en En entrega y En hospital.
+- H3-06, H3-14 y H3-15.
+- K-02.
+
 ## Siguiente paso sugerido
 
-Corregir primero A1 y A2 y las Medias, en `pruebas`, y volver a probar cada una en este mismo entorno funcional.
+A1, A2 y A3 ya están corregidos y en producción. Sigue corregir las Medias (M1–M15 y las tres nuevas), en `pruebas`, y volver a probar cada una en este mismo entorno funcional.
