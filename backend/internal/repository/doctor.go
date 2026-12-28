@@ -207,9 +207,13 @@ func (r *Doctores) HospitalesActivos(ctx context.Context, ids []model.ID) (map[m
 	return out, rows.Err()
 }
 
-// ReemplazarHospitales deja exactamente esos hospitales al doctor.
+// ReemplazarHospitales deja esos hospitales activos al doctor. Los vínculos con
+// hospitales dados de baja no se ven en el formulario ni pueden venir en la
+// petición, así que se conservan: vuelven solos al reactivar el hospital.
 func (r *Doctores) ReemplazarHospitales(ctx context.Context, doctor model.ID, hospitales []model.ID) error {
-	if _, err := r.db.ExecContext(ctx, `DELETE FROM DOCTOR_HOSPITAL WHERE DOCTOR_ID = ?`, doctor); err != nil {
+	if _, err := r.db.ExecContext(ctx, `
+		DELETE FROM DOCTOR_HOSPITAL
+		WHERE DOCTOR_ID = ? AND HOSPITAL_ID IN (SELECT ID FROM HOSPITAL WHERE ACTIVO = TRUE)`, doctor); err != nil {
 		return err
 	}
 	for _, h := range hospitales {

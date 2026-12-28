@@ -39,6 +39,12 @@ export function codigoPagina (e: unknown): CodigoError | null {
   return e.status >= 500 ? '500' : null
 }
 
+// Fallo que no dice nada de los datos ni de la sesión: sin respuesta del
+// servidor, límite de peticiones o error del servidor. Se reintenta igual.
+export function esPasajero (e: ApiError) {
+  return e.status === 0 || e.status === 429 || e.status >= 500
+}
+
 interface Hooks {
   token: () => string | null
   renovar: () => Promise<boolean>
@@ -98,7 +104,11 @@ export async function api<T> (ruta: string, op: Opciones = {}): Promise<T> {
     if (res.status === 401 && !op.sinRenovar && hooks.token() && await renovarUnaVez()) {
       res = await enviar()
     }
-  } catch {
+  } catch (error_) {
+    // La renovación falló por algo pasajero (p. ej. 429): llega tal cual.
+    if (error_ instanceof ApiError) {
+      throw error_
+    }
     conexion.marcar(false)
     throw new ApiError(0, 'NETWORK_ERROR', 'Sin conexión con el servidor. Reintente.')
   }

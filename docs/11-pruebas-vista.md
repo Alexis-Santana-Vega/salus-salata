@@ -569,3 +569,15 @@ Revisión móvil 2026-12-01 (375 px), sin desbordes horizontales: formulario de 
 | UI10 | Foto del hospital (alta y edición) | Zona de arrastrar y soltar (o tocar para elegir), vista previa, tipo y tamaño validados con mensaje claro, quitar foto | ✔ |
 | UI11 | Visor de fotos (ficha del hospital) | Al tocar la foto se abre a pantalla completa con botón de girar; con varias fotos: flechas en web, deslizar en móvil y tira de miniaturas abajo | ✔ con una foto (girar, cabe completa también de lado). Varias fotos: el componente las soporta, ninguna pantalla las usa todavía |
 | UI12 | Móvil 375 px y modo oscuro | Todo lo anterior sin desbordes y legible | ✔ |
+
+## Correcciones de las pruebas funcionales (2026-12-27, docs/16 A1 y A2)
+
+| # | Caso | Esperado | Estado |
+|---|---|---|---|
+| PF1 | Guardar un formulario cuando la renovación de sesión responde 429 (simulado) | Sigue en el formulario con la alerta "Demasiadas peticiones. Espere un momento.", sin ir al login y con lo capturado intacto; al volver a guardar se renueva y guarda | ✔ |
+| PF2 | Renovación rechazada (401) | Cierra la sesión y va al login con `?volver=` | ✔ |
+| PF3 | 30+ escrituras por minuto desde la misma IP | Las escrituras dan 429, pero `POST /auth/refresh` sigue renovando | ✔ |
+| PF4 | Editar y guardar un doctor cuyo hospital está dado de baja | El vínculo se conserva; al reactivar el hospital el doctor lo vuelve a tener | ✔ |
+| PF5 | Quitar un hospital activo del doctor | Se quita normalmente | ✔ |
+
+Recorrido 2026-12-27 en el entorno funcional (`i.localhost:18081`): PF1 y PF2 simulando la respuesta del refresh en el navegador; PF3 con 35 POST inválidos seguidos; PF4 y PF5 con DOC-0022 y HGO-018.

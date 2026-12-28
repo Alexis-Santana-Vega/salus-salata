@@ -79,7 +79,7 @@ Registro de lo que **ya está decidido y validado**. Antes de proponer algo, rev
 | Cambio de contraseña | Cierra todas las sesiones del usuario y abre una nueva. |
 | Roles | En BD (`ROL`). El token lleva el rol; `RequireRole` autoriza en cada ruta. El back es la autoridad; el front solo oculta. |
 | Auditoría | `AUDITORIA_ACCESO`: login correcto, fallido, bloqueado, logout, reuso de refresh y cambio de contraseña, con IP y User-Agent. |
-| Protección general | Límite por IP con ventana deslizante (120/min general, 30/min escrituras), `User-Agent` obligatorio en `/api`, escrituras solo JSON, helmet, 1 MB por petición, timeouts y tope de conexiones. |
+| Protección general | Límite por IP con ventana deslizante (120/min general, 30/min escrituras; `POST /auth/refresh` no cuenta como escritura para que los demás usuarios de la misma IP no tiren la sesión), `User-Agent` obligatorio en `/api`, escrituras solo JSON, helmet, 1 MB por petición, timeouts y tope de conexiones. |
 | CORS | Solo orígenes exactos; sin `*`; https obligatorio en producción. En producción no se usa. |
 | IP real | nginx manda `X-Real-IP`; el backend solo la lee si la petición viene de `TRUSTED_PROXIES` (la IP fija de nginx, `172.28.0.10` en la red `salus`). Directo al backend se ignora. |
 
@@ -120,7 +120,7 @@ Registro de lo que **ya está decidido y validado**. Antes de proponer algo, rev
 | Build del front | Node 24 + corepack (instala el pnpm fijado en `package.json`); `pnpm install --frozen-lockfile`. |
 | Desarrollo | Vite reenvía `/api` a `localhost:8080`: mismo origen que producción, sin CORS. |
 | Cliente HTTP | `src/services/api.ts`: único punto de llamadas; normaliza errores a `ApiError` con mensaje amigable; ante 401 renueva una sola vez (promesa compartida) y reintenta. |
-| Sesión en el front | `src/stores/auth.ts`: token en memoria; al abrir la app se recupera con `/auth/refresh`; si la sesión se pierde trabajando, vuelve al login con `?volver=` (solo rutas internas). |
+| Sesión en el front | `src/stores/auth.ts`: token en memoria; al abrir la app se recupera con `/auth/refresh`; si la sesión se pierde trabajando, vuelve al login con `?volver=` (solo rutas internas). Solo un refresh rechazado (401/403) cierra la sesión; si falla por algo pasajero (429, red, 5xx) se lanza el error sin cerrarla y la pantalla lo muestra conservando lo capturado (`esPasajero` en `api.ts`). |
 | Guardas | `meta.publica` y `meta.roles` en las rutas; primer acceso obliga a `/cambiar-contrasena`; rol sin permiso → página 403 dentro del layout. |
 | Pruebas | `scripts/prueba-integracion.sh`: SPA, CSP, IP real detrás de nginx, cookie, sesión completa y limpieza de datos de prueba. |
 
@@ -166,7 +166,7 @@ Decisiones tomadas el 2026-11-26 mientras el usuario no estaba; las marcadas **(
 | Disponibilidad | `GET /api/v1/disponibilidad/equipos?desde=AAAA-MM-DDTHH:MM&hasta=…&cirugiaId=` (hora de México; `cirugiaId` excluye a esa cirugía al reprogramar): cada modelo activo con `numUnidades`, `libres`, `unidadesLibres` y `ocupadas` (unidad + folio). `GET /api/v1/disponibilidad/tecnicos?desde&hasta&cirugiaId`: cada técnico activo con `libre` y `folios`. Los usa el formulario de cirugía y la consulta "¿qué está libre de A a B?" del tablero. |
 | Tablero de unidades | `GET /api/v1/disponibilidad/unidades`: cada unidad activa con su estado derivado de sus cirugías: **En tránsito** (cirugía `EN_ENTREGA`), **En hospital** (`EN_HOSPITAL`, con el hospital), **Reservado** (tiene una cirugía `PROGRAMADA` cuya entrega cae en los próximos 7 días, "sale esta semana", como dice el mock) y **Disponible** (lo demás, en almacén). Con "libre a partir de" y "próxima reserva". Mantenimiento y Fuera de servicio llegan en la Fase 4. **(provisional: la ventana de 7 días de Reservado)** |
 | Duración típica (2.1) | `PROCEDIMIENTO.DURACION_HORAS` opcional, entero 1–24. Al programar, elegir el procedimiento con inicio capturado llena el fin = inicio + duración. |
-| Hospitales del doctor (2.1) | Tabla `DOCTOR_HOSPITAL` (doctor, hospital, único por par). El alta y la edición del doctor mandan la lista completa `hospitales` (ids), en la misma transacción. Al programar, elegir un doctor con un solo hospital lo propone; con varios, los suyos salen primero en la lista. |
+| Hospitales del doctor (2.1) | Tabla `DOCTOR_HOSPITAL` (doctor, hospital, único por par). El alta y la edición del doctor mandan la lista completa `hospitales` (ids), en la misma transacción. La edición solo reemplaza los vínculos con hospitales **activos**: los de un hospital dado de baja se conservan (no se ven ni se pueden mandar) y vuelven al reactivarlo. Al programar, elegir un doctor con un solo hospital lo propone; con varios, los suyos salen primero en la lista. |
 
 ## 11. Entregas y devoluciones (Fase 3)
 Decisiones tomadas el 2026-11-26 sin el usuario (se marcan **(provisional)** las que conviene confirmar).

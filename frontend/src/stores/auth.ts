@@ -5,7 +5,7 @@
  */
 import { defineStore } from 'pinia'
 import { computed, ref } from 'vue'
-import { api, configurarApi } from '@/services/api'
+import { api, ApiError, configurarApi, esPasajero } from '@/services/api'
 
 export type Rol = 'SYSADMIN' | 'ADMIN' | 'DOCTOR'
 
@@ -61,20 +61,27 @@ export const useAuthStore = defineStore('auth', () => {
     guardar(await api<Sesion>('/auth/login', { metodo: 'POST', cuerpo: { usuario: ident, contrasena }, sinRenovar: true }))
   }
 
-  // Renueva con la cookie. Devuelve false si no hay sesión válida.
+  // Renueva con la cookie. Devuelve false si la sesión ya no es válida (y la
+  // cierra). Un fallo pasajero (límite de peticiones, red, servidor) no dice
+  // nada de la sesión: se lanza el error sin cerrarla, para que la pantalla
+  // lo muestre y conserve lo capturado.
   async function renovar (): Promise<boolean> {
     try {
       guardar(await api<Sesion>('/auth/refresh', { metodo: 'POST', sinRenovar: true }))
       return true
-    } catch {
+    } catch (error_) {
+      if (error_ instanceof ApiError && esPasajero(error_)) {
+        throw error_
+      }
       limpiar()
       return false
     }
   }
 
-  // Se llama una sola vez al abrir la app (desde la guarda del router).
+  // Se llama una sola vez al abrir la app (desde la guarda del router). Si la
+  // renovación falla por algo pasajero, se entra como sin sesión (al login).
   function iniciar () {
-    iniciada ??= renovar().then(() => undefined)
+    iniciada ??= renovar().then(() => undefined, () => undefined)
     return iniciada
   }
 

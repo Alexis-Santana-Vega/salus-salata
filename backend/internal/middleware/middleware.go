@@ -27,6 +27,8 @@ const (
 	limiteEscritura = 30  // POST, PUT, PATCH, DELETE
 )
 
+const rutaRefresh = "/api/v1/auth/refresh"
+
 // Register aplica los middlewares globales. El orden importa: primero se
 // identifica y protege la petición, al final se limita.
 func Register(app *fiber.App, cfg config.Config, log *slog.Logger) {
@@ -70,7 +72,12 @@ func Register(app *fiber.App, cfg config.Config, log *slog.Logger) {
 
 	// Límite general y límite extra para escrituras, por IP.
 	app.Use(newLimiter(limiteGeneral, "g:", func(c fiber.Ctx) bool { return esHealthcheckLocal(c) }))
-	app.Use(newLimiter(limiteEscritura, "w:", func(c fiber.Ctx) bool { return !esEscritura(c.Method()) }))
+	// La renovación de sesión no cuenta como escritura: si los demás usuarios de
+	// la misma IP agotan el límite, nadie debe perder su sesión por eso. Sigue
+	// dentro del límite general y el token se rota y revoca en cada uso.
+	app.Use(newLimiter(limiteEscritura, "w:", func(c fiber.Ctx) bool {
+		return !esEscritura(c.Method()) || c.Path() == rutaRefresh
+	}))
 }
 
 // LoginLimiter: 10 intentos de login por minuto por IP. Es la primera barrera;
@@ -89,7 +96,7 @@ func newLimiter(max int, prefijo string, saltar func(fiber.Ctx) bool) fiber.Hand
 		Next:              saltar,
 		KeyGenerator:      func(c fiber.Ctx) string { return prefijo + c.IP() },
 		LimitReached: func(fiber.Ctx) error {
-			return response.TooManyRequests("Demasiadas peticiones. Espera un momento.")
+			return response.TooManyRequests("Demasiadas peticiones. Espere un momento.")
 		},
 	})
 }

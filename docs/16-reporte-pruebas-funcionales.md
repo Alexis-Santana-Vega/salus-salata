@@ -23,8 +23,8 @@ Se juntaron los duplicados (entre paréntesis, los IDs originales en `hallazgos-
 
 | # | Defecto | Dónde | Detalle |
 |---|---|---|---|
-| A1 | **La sesión se cae y lo capturado se pierde sin aviso** (B-01, B-02, C-03, D-01) | Todas las pantallas | `stores/auth.ts › renovar()` limpia la sesión ante **cualquier** error del refresh, también un 429 o un corte de red, y manda al login. Al guardar con la sesión caída el formulario no muestra nada. En las pruebas lo disparó el límite por IP compartido entre agentes; en producción pasa igual con varios usuarios detrás de la misma IP (red del hospital) o un corte momentáneo. |
-| A2 | **Editar un doctor con su hospital dado de baja borra el vínculo en silencio** (F-01) | Doctores › Editar | El selector sale vacío; al guardar se pierde el hospital y no vuelve al reactivarlo. |
+| A1 | ~~La sesión se cae y lo capturado se pierde sin aviso~~ **Corregido** (27 dic) (B-01, B-02, C-03, D-01) | Todas las pantallas | `stores/auth.ts › renovar()` limpia la sesión ante **cualquier** error del refresh, también un 429 o un corte de red, y manda al login. Al guardar con la sesión caída el formulario no muestra nada. En las pruebas lo disparó el límite por IP compartido entre agentes; en producción pasa igual con varios usuarios detrás de la misma IP (red del hospital) o un corte momentáneo. |
+| A2 | ~~Editar un doctor con su hospital dado de baja borra el vínculo en silencio~~ **Corregido** (27 dic) (F-01) | Doctores › Editar | El selector sale vacío; al guardar se pierde el hospital y no vuelve al reactivarlo. |
 | A3 | ~~Campos de hora en blanco~~ **Corregido** (G-01, H-01, H-05 en parte) | Programar y reprogramar | Regex de `hora12` sin `\d`. Corregido en `9e3e240` y subido a producción el 22 dic. |
 
 ### Media

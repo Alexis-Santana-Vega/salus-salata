@@ -127,7 +127,7 @@ func fromFiber(fe *fiber.Error) *Error {
 	case http.StatusRequestEntityTooLarge:
 		return New(fe.Code, CodePayloadTooLarge, "La petición es demasiado grande")
 	case http.StatusTooManyRequests:
-		return TooManyRequests("Demasiadas peticiones. Espera un momento.")
+		return TooManyRequests("Demasiadas peticiones. Espere un momento.")
 	case http.StatusBadRequest:
 		return BadRequest("Petición inválida")
 	}
